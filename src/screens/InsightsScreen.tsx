@@ -1,0 +1,703 @@
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import {
+  Activity,
+  BedDouble,
+  Clock,
+  Footprints,
+  HeartPulse,
+  Camera,
+  Music2,
+  PlugZap,
+  Smartphone,
+  Sunrise,
+  CirclePlay,
+} from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+
+import AccessibilityReader, {
+  type ContentApp,
+  type ContentCategory,
+  type ContentTone,
+  type DailyAggregate,
+} from '../../modules/accessibility-reader';
+import { config } from '../config';
+import { getDailyHealth, type DailyHealth } from '../db/health';
+import { getGrantedTypes, requestTypes, syncHealth } from '../health';
+import { t } from '../i18n';
+import { addDays, dayKey, minutesOfDay } from '../streak/dayKey';
+import { effectiveBrainrotLimit, rotMinutes } from '../plan/brainrot';
+import { useApp } from '../state/AppState';
+import { color, font, leading, radius, space, text } from '../theme';
+import { Body, EmptyState, ErrorState, Label, Screen, Skeleton } from '../ui';
+import { Reveal } from '../ui/Atmosphere';
+import { Card } from '../ui/Card';
+import { IconBadge } from '../ui/IconBadge';
+import { NightCard } from '../ui/NightCard';
+import { WeekBars } from '../ui/WeekBars';
+import { Chip, SectionHeader, StatTile, TileGrid } from '../ui/Widgets';
+
+const APPS: ContentApp[] = ['instagram', 'youtube', 'tiktok'];
+
+const APP_ICON: Record<ContentApp, LucideIcon> = { instagram: Camera, youtube: CirclePlay, tiktok: Music2 };
+
+const CATEGORY_FILL: Record<ContentCategory, string> = {
+  food_nutrition: color.nutrition,
+  fitness_movement: color.movement,
+  sleep_disrupting_late_night: color.sleep,
+  motivational_educational: color.brass,
+  passive_entertainment: color.screen,
+  smoking_vaping: color.smoking,
+  other: color.muted,
+};
+
+const BAR_TONES: ContentTone[] = [
+  'brainrot',
+  'low_mood',
+  'distress',
+  'rage_bait',
+  'doom_news',
+  'comparison',
+  'uplifting',
+];
+
+const TONE_FILL: Record<ContentTone, string> = {
+  brainrot: color.screen,
+  low_mood: color.sleep,
+  distress: color.rose,
+  rage_bait: color.warnInk,
+  doom_news: color.ink2,
+  comparison: color.smoking,
+  uplifting: color.nutrition,
+  neutral: color.muted,
+};
+
+type AppTotals = { minutes: number; opens: number; lateNight: number };
+
+type Data = {
+  days: string[];
+  dailyMinutes: number[];
+  hasUsage: boolean;
+  appTotals: Record<ContentApp, AppTotals>;
+  categories: [ContentCategory, number][];
+  tones: Partial<Record<ContentTone, number>>;
+  checkIns: number;
+  brainrotByDay: number[];
+  brainrotBoxes: number;
+  reels: number;
+  health: DailyHealth[];
+  healthConnected: boolean;
+};
+
+type ViewState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: Data };
+
+const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+
+function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
+}
+
+const clock = (min: number) =>
+  `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> {
+  const to = dayKey(new Date());
+  const from = addDays(to, -6);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
+
+  let hasUsage = false;
+  try {
+    hasUsage = wantUsage && (await AccessibilityReader.hasUsageAccess());
+  } catch {
+    hasUsage = false;
+  }
+
+  let aggs: DailyAggregate[] = [];
+  if (wantUsage) aggs = await AccessibilityReader.getDailyAggregates(from, to);
+
+  const appTotals = Object.fromEntries(APPS.map((a) => [a, { minutes: 0, opens: 0, lateNight: 0 }])) as Record<
+    ContentApp,
+    AppTotals
+  >;
+  const byDay = new Map<string, number>();
+  const cats = new Map<ContentCategory, number>();
+  let reels = 0;
+  let checkIns = 0;
+  const tones: Partial<Record<ContentTone, number>> = {};
+  const brainrotDay = new Map<string, number>();
+  let brainrotBoxes = 0;
+  for (const agg of aggs) {
+    reels += agg.reels ?? 0;
+    brainrotDay.set(agg.day, (brainrotDay.get(agg.day) ?? 0) + rotMinutes(agg));
+    brainrotBoxes += agg.nudges?.brainrot ?? 0;
+    for (const [tone, m] of Object.entries(agg.toneMinutes ?? {}) as [ContentTone, number][]) {
+      if (m > 0) tones[tone] = (tones[tone] ?? 0) + m;
+    }
+    for (const n of Object.values(agg.nudges ?? {})) checkIns += n ?? 0;
+    let dayMin = 0;
+    for (const a of APPS) {
+      const s = agg.screenTime?.[a];
+      if (!s) continue;
+      appTotals[a].minutes += Math.round(s.minutes);
+      appTotals[a].opens += s.opens;
+      appTotals[a].lateNight += Math.round(s.lateNightMinutes);
+      dayMin += Math.round(s.minutes);
+    }
+    byDay.set(agg.day, dayMin);
+    for (const [c, m] of Object.entries(agg.categoryMinutes ?? {}) as [ContentCategory, number][]) {
+      if (m > 0) cats.set(c, (cats.get(c) ?? 0) + m);
+    }
+  }
+  const categories = [...cats.entries()]
+    .map(([c, m]) => [c, Math.round(m)] as [ContentCategory, number])
+    .sort((a, b) => b[1] - a[1]);
+  const dailyMinutes = days.map((d) => byDay.get(d) ?? 0);
+  const brainrotByDay = days.map((d) => Math.round(brainrotDay.get(d) ?? 0));
+
+  let health: DailyHealth[] = [];
+  let healthConnected = false;
+  if (wantHealth) {
+    health = await getDailyHealth(from, to);
+    const granted = await getGrantedTypes();
+    healthConnected = Object.values(granted).some(Boolean);
+  }
+  return {
+    days,
+    dailyMinutes,
+    hasUsage,
+    appTotals,
+    categories,
+    tones,
+    checkIns,
+    brainrotByDay,
+    brainrotBoxes,
+    reels,
+    health,
+    healthConnected,
+  };
+}
+
+export default function InsightsScreen() {
+  const { settings, update, dataVersion, bumpData } = useApp();
+  const navigation = useNavigation();
+  const [view, setView] = useState<ViewState>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    try {
+      const data = await loadData(settings.sources.usage || settings.sources.capture, settings.sources.health);
+      setView({ kind: 'ready', data });
+    } catch {
+      setView({ kind: 'error' });
+    }
+  }, [settings.sources.usage, settings.sources.capture, settings.sources.health]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load, dataVersion]),
+  );
+
+  const connectHealth = async () => {
+    const res = await requestTypes(['steps', 'sleep']);
+    if (res.outcome === 'granted') {
+      await update('health', { ...settings.health, steps: res.granted.steps, sleep: res.granted.sleep });
+      await syncHealth({ ...settings.health, steps: res.granted.steps, sleep: res.granted.sleep }).catch(() => []);
+      bumpData();
+    }
+  };
+
+  return (
+    <Screen contentStyle={styles.content}>
+      <View style={styles.headerText}>
+        <Label>{t.insights.week}</Label>
+        <Text accessibilityRole="header" style={styles.title}>
+          {t.insights.title}
+        </Text>
+      </View>
+      {view.kind === 'loading' ? (
+        <View style={styles.gap} accessibilityLabel={t.common.loading} accessibilityRole="progressbar">
+          <Skeleton height={250} />
+          <Skeleton height={140} />
+          <Skeleton height={140} />
+        </View>
+      ) : view.kind === 'error' ? (
+        <Card>
+          <ErrorState
+            title={t.insights.errorTitle}
+            body={t.insights.errorBody}
+            retryLabel={t.common.tryAgain}
+            onRetry={() => {
+              setView({ kind: 'loading' });
+              void load();
+            }}
+          />
+        </Card>
+      ) : (
+        <>
+          <ScreenTimeSection
+            data={view.data}
+            enabled={settings.sources.usage}
+            onOpenUsage={() => AccessibilityReader.openUsageAccessSettings()}
+            onOpenCapture={() => navigation.navigate('Capture' as never)}
+          />
+          {/* Single focus for now: brainrot. The topic and mood sections come back with the other labels. */}
+          {!config.focusTwoLabels && view.data.categories.length > 0 ? (
+            <CategorySection categories={view.data.categories} />
+          ) : null}
+          {settings.sources.capture && !config.focusTwoLabels ? (
+            <ToneSection tones={view.data.tones} checkIns={view.data.checkIns} />
+          ) : null}
+          {settings.sources.capture && config.focusTwoLabels ? <BrainrotSection data={view.data} /> : null}
+          {settings.sources.health ? <HealthSection data={view.data} onConnect={connectHealth} /> : null}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function NoticeCard({
+  icon,
+  title,
+  body,
+  actionLabel,
+  onAction,
+  mascot,
+}: {
+  icon: LucideIcon;
+  title: string;
+  body: string;
+  actionLabel: string;
+  onAction: () => void;
+  mascot?: boolean;
+}) {
+  return (
+    <Card>
+      <View style={styles.notice}>
+        {mascot ? null : <IconBadge icon={icon} fg={color.brassInk} bg={color.brassSoft} size={56} shape="circle" />}
+        <EmptyState mascot={mascot} title={title} body={body} actionLabel={actionLabel} onAction={onAction} />
+      </View>
+    </Card>
+  );
+}
+
+function ScreenTimeSection({
+  data,
+  enabled,
+  onOpenUsage,
+  onOpenCapture,
+}: {
+  data: Data;
+  enabled: boolean;
+  onOpenUsage: () => void;
+  onOpenCapture: () => void;
+}) {
+  if (!enabled) return null;
+  const total = APPS.reduce((s, a) => s + data.appTotals[a].minutes, 0);
+  if (!data.hasUsage) {
+    return (
+      <Reveal index={0}>
+        <NoticeCard
+          icon={PlugZap}
+          title={t.insights.noAccessTitle}
+          body={t.insights.noAccessBody}
+          actionLabel={t.insights.noAccessAction}
+          onAction={onOpenUsage}
+        />
+      </Reveal>
+    );
+  }
+  if (total === 0 && data.reels === 0) {
+    return (
+      <Reveal index={0}>
+        <NoticeCard
+          mascot
+          icon={Smartphone}
+          title={t.insights.noDataTitle}
+          body={t.insights.noDataBody}
+          actionLabel={t.insights.noDataAction}
+          onAction={onOpenCapture}
+        />
+      </Reveal>
+    );
+  }
+  const maxApp = Math.max(...APPS.map((a) => data.appTotals[a].minutes), 1);
+  return (
+    <>
+      <Reveal index={0}>
+        <NightCard>
+          <View accessible accessibilityLabel={`${t.insights.screenTime}, ${t.insights.totalWeek(total)}`}>
+            <Text style={styles.heroLabel}>{t.insights.weekLabel}</Text>
+            <View style={styles.heroFigure}>
+              <Text style={styles.heroNumber}>{total}</Text>
+              <Text style={styles.heroUnit}>{t.common.min}</Text>
+            </View>
+            <Text style={styles.heroCaption}>
+              {t.insights.todayOfWeek(data.dailyMinutes[data.dailyMinutes.length - 1] ?? 0, total)}
+            </Text>
+          </View>
+          <View style={styles.heroChart}>
+            <WeekBars
+              days={data.days}
+              values={data.dailyMinutes}
+              surface="night"
+              accessibilityLabel={`${t.insights.screenTime}: ${data.days
+                .map((d, i) => `${d}, ${t.common.minutes(data.dailyMinutes[i] ?? 0)}`)
+                .join('. ')}`}
+            />
+          </View>
+        </NightCard>
+      </Reveal>
+
+      <Reveal index={1} style={styles.gap}>
+        <SectionHeader title={t.insights.byAppWeek} />
+        <Card>
+          {APPS.map((a, i) => {
+            const v = data.appTotals[a];
+            return (
+              <View
+                key={a}
+                accessible
+                accessibilityLabel={t.insights.screenTimeApp(t.apps[a], v.minutes, v.opens)}
+                style={[styles.appRow, i > 0 && styles.appRule]}
+              >
+                <View style={styles.appLine}>
+                  <IconBadge icon={APP_ICON[a]} fg={color.screen} bg={color.screenSoft} size={36} />
+                  <View style={styles.appText}>
+                    <Body>{t.apps[a]}</Body>
+                    <Label>{t.insights.opens(v.opens)}</Label>
+                  </View>
+                  <View style={styles.figureEnd}>
+                    <Text style={styles.appMinutes}>{v.minutes}</Text>
+                    <Label>{t.common.min}</Label>
+                  </View>
+                </View>
+                <View style={styles.barTrack}>
+                  <View style={[styles.barFill, { width: `${Math.max(2, (v.minutes / maxApp) * 100)}%` }]} />
+                </View>
+                {v.lateNight > 0 ? (
+                  <Chip icon={Clock} label={t.insights.lateNight(v.lateNight)} fg={color.sleep} bg={color.sleepSoft} />
+                ) : null}
+              </View>
+            );
+          })}
+        </Card>
+      </Reveal>
+    </>
+  );
+}
+
+function CategorySection({ categories }: { categories: [ContentCategory, number][] }) {
+  const max = Math.max(...categories.map(([, m]) => m), 1);
+  return (
+    <Reveal index={2} style={styles.gap}>
+      <View style={styles.sectionHead}>
+        <SectionHeader title={t.insights.categories} />
+        <Label>{t.insights.categoriesHint}</Label>
+      </View>
+      <Card>
+        <View style={styles.catList}>
+          {categories.map(([cat, minutes]) => (
+            <View
+              key={cat}
+              accessible
+              accessibilityLabel={`${t.categories[cat]}, ${t.common.minutes(minutes)}`}
+              style={styles.barBlock}
+            >
+              <View style={styles.barHead}>
+                <View style={styles.catName}>
+                  <View style={[styles.dot, { backgroundColor: CATEGORY_FILL[cat] }]} />
+                  <Body>{t.categories[cat]}</Body>
+                </View>
+                <Text style={styles.catMinutes}>{t.common.minShort(minutes)}</Text>
+              </View>
+              <View style={styles.barTrack}>
+                <View
+                  style={[
+                    styles.barFill,
+                    { width: `${Math.max(2, (minutes / max) * 100)}%`, backgroundColor: CATEGORY_FILL[cat] },
+                  ]}
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+      </Card>
+    </Reveal>
+  );
+}
+
+/** The app's one category for now: minutes of brainrot, the session limit and why it is set there. */
+function BrainrotSection({ data }: { data: Data }) {
+  const b = t.insights.brainrot;
+  const week = data.brainrotByDay.reduce((s, m) => s + m, 0);
+  const watched = Math.round(Object.values(data.tones).reduce((s, m) => s + (m ?? 0), 0));
+  const pct = watched > 0 ? Math.round((week / watched) * 100) : null;
+  const { settings } = useApp();
+  const limit = effectiveBrainrotLimit(settings);
+  return (
+    <Reveal index={2} style={styles.gap}>
+      <View style={styles.sectionHead}>
+        <SectionHeader title={b.title} />
+        <Label>{b.hint}</Label>
+      </View>
+      <Card>
+        {watched === 0 ? (
+          <Body tone="ink2">{b.empty}</Body>
+        ) : (
+          <View style={styles.catList}>
+            <View accessible accessibilityLabel={`${b.week}: ${t.common.minutes(week)}`} style={styles.sectionHead}>
+              <Label tone="ink2">{b.week}</Label>
+              <View style={styles.brainrotFigure}>
+                <Text style={styles.brainrotNumber}>{week}</Text>
+                <Text style={styles.catMinutes}>{t.common.minUnit}</Text>
+              </View>
+              {pct != null ? <Body tone="ink2">{b.share(pct)}</Body> : null}
+            </View>
+            <WeekBars
+              days={data.days}
+              values={data.brainrotByDay}
+              accessibilityLabel={`${b.chart}: ${data.days
+                .map((d, i) => `${d}, ${t.common.minutes(data.brainrotByDay[i] ?? 0)}`)
+                .join('. ')}`}
+            />
+            {data.brainrotBoxes > 0 ? <Body tone="ink2">{b.boxes(data.brainrotBoxes)}</Body> : null}
+          </View>
+        )}
+        <View style={[styles.sectionHead, styles.footnote]}>
+          {limit > 0 ? <Body>{b.limit(limit)}</Body> : null}
+          {limit > 0 && settings.brainrotLimitMin != null ? <Label>{b.limitFromPlan}</Label> : null}
+          <Label>{b.why}</Label>
+          <Label>{b.source}</Label>
+        </View>
+      </Card>
+    </Reveal>
+  );
+}
+
+function ToneSection({ tones, checkIns }: { tones: Partial<Record<ContentTone, number>>; checkIns: number }) {
+  const rows = BAR_TONES.map((tone) => [tone, Math.round(tones[tone] ?? 0)] as [ContentTone, number])
+    .filter(([, m]) => m > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const neutral = Math.round(tones.neutral ?? 0);
+  const total = rows.reduce((s, [, m]) => s + m, 0) + neutral;
+  const uplifting = Math.round(tones.uplifting ?? 0);
+  const upliftingPct = total > 0 ? Math.round((uplifting / total) * 100) : 0;
+  const max = Math.max(...rows.map(([, m]) => m), 1);
+  return (
+    <Reveal index={2} style={styles.gap}>
+      <View style={styles.sectionHead}>
+        <SectionHeader title={t.insights.feedFelt} />
+        <Label>{t.insights.feedFeltHint}</Label>
+      </View>
+      <Card>
+        {total === 0 ? (
+          <Body tone="ink2">{t.insights.feedFeltEmpty}</Body>
+        ) : (
+          <View style={styles.catList}>
+            {rows.map(([tone, minutes]) => (
+              <View
+                key={tone}
+                accessible
+                accessibilityLabel={`${t.tones[tone]}, ${t.common.minutes(minutes)}`}
+                style={styles.barBlock}
+              >
+                <View style={styles.barHead}>
+                  <View style={styles.catName}>
+                    <View style={[styles.dot, { backgroundColor: TONE_FILL[tone] }]} />
+                    <Body>{t.tones[tone]}</Body>
+                  </View>
+                  <Text style={styles.catMinutes}>{t.common.minShort(minutes)}</Text>
+                </View>
+                <View style={styles.barTrack}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      { width: `${Math.max(2, (minutes / max) * 100)}%`, backgroundColor: TONE_FILL[tone] },
+                    ]}
+                  />
+                </View>
+              </View>
+            ))}
+            {neutral > 0 ? <Label>{t.insights.neutralMinutes(neutral)}</Label> : null}
+            {uplifting > 0 && upliftingPct > 0 ? (
+              <Body tone="ink2">{t.insights.upliftingShare(upliftingPct)}</Body>
+            ) : null}
+            {checkIns > 0 ? <Body tone="ink2">{t.insights.checkInsSent(checkIns)}</Body> : null}
+          </View>
+        )}
+      </Card>
+    </Reveal>
+  );
+}
+
+function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void }) {
+  const rows = data.health;
+  const has = rows.some((r) => r.steps != null || r.sleep_min != null || r.active_min != null || r.resting_hr != null);
+  if (!data.healthConnected && !has) {
+    return (
+      <Reveal index={3} style={styles.gap}>
+        <SectionHeader title={t.insights.health} />
+        <NoticeCard
+          icon={HeartPulse}
+          title={t.insights.noHealthTitle}
+          body={t.insights.noHealthBody}
+          actionLabel={t.insights.noHealthAction}
+          onAction={onConnect}
+        />
+      </Reveal>
+    );
+  }
+  const steps = rows.filter((r) => r.steps != null).map((r) => r.steps as number);
+  const sleep = rows.filter((r) => r.sleep_min != null).map((r) => r.sleep_min as number);
+  const bed = median(rows.filter((r) => r.sleep_start != null).map((r) => minutesOfDay(r.sleep_start as number)));
+  const wake = median(rows.filter((r) => r.sleep_end != null).map((r) => minutesOfDay(r.sleep_end as number)));
+  const active = rows.filter((r) => r.active_min != null).map((r) => r.active_min as number);
+  const hr = rows.filter((r) => r.resting_hr != null).map((r) => r.resting_hr as number);
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const stepValues = data.days.map((d) => byDay.get(d)?.steps ?? 0);
+
+  return (
+    <Reveal index={3} style={styles.gap}>
+      <View style={styles.sectionHead}>
+        <SectionHeader title={t.insights.health} />
+        <Label>{t.insights.week}</Label>
+      </View>
+      <TileGrid>
+        {sleep.length > 0 ? (
+          <StatTile
+            icon={BedDouble}
+            fg={color.sleep}
+            bg={color.sleepSoft}
+            label={t.insights.sleepAvg}
+            value={t.common.hoursMinutes(avg(sleep) ?? 0)}
+          />
+        ) : null}
+        {sleep.length > 0 && bed != null ? (
+          <StatTile
+            icon={BedDouble}
+            fg={color.sleep}
+            bg={color.sleepSoft}
+            label={t.insights.bedtime}
+            value={clock(bed)}
+          />
+        ) : null}
+        {sleep.length > 0 && wake != null ? (
+          <StatTile icon={Sunrise} fg={color.sleep} bg={color.sleepSoft} label={t.insights.wake} value={clock(wake)} />
+        ) : null}
+        {active.length > 0 ? (
+          <StatTile
+            icon={Activity}
+            fg={color.movement}
+            bg={color.movementSoft}
+            label={t.insights.activeMin}
+            value={String(active.reduce((a, b) => a + b, 0))}
+            unit={t.common.min}
+          />
+        ) : null}
+        {hr.length > 0 ? (
+          <StatTile
+            icon={HeartPulse}
+            fg={color.roseInk}
+            bg={color.smokingSoft}
+            label={t.insights.restingHr}
+            value={t.insights.bpm(avg(hr) ?? 0)}
+          />
+        ) : null}
+      </TileGrid>
+      {steps.length > 0 ? (
+        <Card>
+          <View style={styles.stepsHead}>
+            <IconBadge icon={Footprints} fg={color.movement} bg={color.movementSoft} size={36} />
+            <View style={styles.appText}>
+              <Body>{t.insights.steps}</Body>
+              <Label>{`${t.insights.stepsAvg}: ${avg(steps)?.toLocaleString() ?? ''}`}</Label>
+            </View>
+          </View>
+          <WeekBars
+            days={data.days}
+            values={stepValues}
+            accessibilityLabel={`${t.insights.steps}: ${data.days.map((d, i) => `${d}, ${stepValues[i]}`).join('. ')}`}
+          />
+        </Card>
+      ) : null}
+      {!has ? (
+        <Card tone="sunk" flat>
+          <View style={styles.appLine}>
+            <IconBadge icon={HeartPulse} fg={color.brassInk} bg={color.brassSoft} size={36} />
+            <Body tone="ink2" style={styles.appText}>
+              {t.insights.healthSyncing}
+            </Body>
+          </View>
+        </Card>
+      ) : null}
+    </Reveal>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: space.md },
+  headerText: { gap: 2, marginBottom: space['2xs'] },
+  title: { fontFamily: font.display, fontSize: 40, lineHeight: 46, color: color.ink, letterSpacing: -0.8 },
+  gap: { gap: space.md },
+  sectionHead: { gap: space['2xs'] },
+  notice: { alignItems: 'center', gap: space.xs, paddingTop: space.sm },
+
+  heroLabel: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
+  heroFigure: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
+  heroNumber: {
+    fontFamily: font.hero,
+    fontSize: 64,
+    lineHeight: 70,
+    letterSpacing: -2,
+    color: color.onNight,
+    fontVariant: ['tabular-nums'],
+  },
+  heroUnit: { fontFamily: font.bodyMedium, fontSize: text.body, color: color.brassGlow },
+  heroCaption: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
+  heroChart: {
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.nightLine,
+  },
+
+  appRow: { gap: space.xs, paddingVertical: space.sm },
+  appRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.hairline },
+  appLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  appText: { flex: 1, gap: space['3xs'] },
+  figureEnd: { alignItems: 'flex-end' },
+  appMinutes: {
+    fontFamily: font.display,
+    fontSize: 28,
+    lineHeight: 32,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  catList: { gap: space.md },
+  footnote: {
+    marginTop: space.md,
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.hairline,
+  },
+  brainrotFigure: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
+  brainrotNumber: {
+    fontFamily: font.hero,
+    fontSize: 56,
+    lineHeight: 62,
+    letterSpacing: -1.5,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  barBlock: { gap: space.xs },
+  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  catName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  catMinutes: { fontFamily: font.bodyMedium, fontSize: text.sm, color: color.ink2, fontVariant: ['tabular-nums'] },
+  barTrack: { height: 10, borderRadius: radius.pill, backgroundColor: color.surfaceSunk, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: radius.pill, backgroundColor: color.brass },
+  stepsHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
+});

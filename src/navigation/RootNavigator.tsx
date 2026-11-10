@@ -1,0 +1,135 @@
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CalendarCheck, ChartColumn, Gauge, Settings as SettingsIcon } from 'lucide-react-native';
+
+import { t } from '../i18n';
+import AppsScreen from '../screens/setup/AppsScreen';
+import BaselineScreen from '../screens/setup/BaselineScreen';
+import CaptureScreen from '../screens/CaptureScreen';
+import EditGoalsScreen from '../screens/EditGoalsScreen';
+import EvalsScreen from '../screens/EvalsScreen';
+import FeedScreen from '../screens/FeedScreen';
+import GoalsScreen from '../screens/setup/GoalsScreen';
+import InsightsScreen from '../screens/InsightsScreen';
+import ModelScreen from '../screens/setup/ModelScreen';
+import PermissionsScreen from '../screens/setup/PermissionsScreen';
+import ReadinessScreen from '../screens/setup/ReadinessScreen';
+import SettingsScreen from '../screens/SettingsScreen';
+import TodayScreen from '../screens/TodayScreen';
+import WelcomeScreen from '../screens/setup/WelcomeScreen';
+import { color, font, radius, shadow, space, text } from '../theme';
+import type { RootParamList, SetupParamList, TabParamList } from './types';
+
+const Root = createNativeStackNavigator<RootParamList>();
+const SetupStack = createNativeStackNavigator<SetupParamList>();
+const Tabs = createBottomTabNavigator<TabParamList>();
+
+function SetupNavigator() {
+  return (
+    <SetupStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
+      <SetupStack.Screen name="Welcome" component={WelcomeScreen} />
+      <SetupStack.Screen name="Goals" component={GoalsScreen} />
+      <SetupStack.Screen name="Baseline" component={BaselineScreen} />
+      <SetupStack.Screen name="Readiness" component={ReadinessScreen} />
+      <SetupStack.Screen name="Permissions" component={PermissionsScreen} />
+      <SetupStack.Screen name="Model" component={ModelScreen} />
+      <SetupStack.Screen name="Apps" component={AppsScreen} />
+    </SetupStack.Navigator>
+  );
+}
+
+const ICONS = {
+  Today: CalendarCheck,
+  Insights: ChartColumn,
+  Feed: Gauge,
+  Settings: SettingsIcon,
+} as const;
+
+function TabNavigator() {
+  // Room for the system navigation bar (3-button or gesture), which differs per phone.
+  const insets = useSafeAreaInsets();
+  return (
+    <Tabs.Navigator
+      screenOptions={({ route }) => {
+        const Icon = ICONS[route.name];
+        return {
+          headerShown: false,
+          tabBarActiveTintColor: color.brassInk,
+          tabBarInactiveTintColor: color.muted,
+          tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: text.xs, marginTop: 2 },
+          tabBarItemStyle: { paddingTop: 2 },
+          tabBarStyle: {
+            backgroundColor: color.surface,
+            borderTopWidth: 0,
+            borderTopLeftRadius: radius.card,
+            borderTopRightRadius: radius.card,
+            height: 68 + insets.bottom,
+            paddingTop: space.xs,
+            paddingBottom: Math.max(insets.bottom, space.xs),
+            ...shadow.lift,
+          },
+          tabBarIcon: ({ focused }) => (
+            <View style={[styles.iconPill, focused && styles.iconPillOn]}>
+              <Icon size={20} color={focused ? color.brassInk : color.muted} strokeWidth={focused ? 2.4 : 2} />
+            </View>
+          ),
+        };
+      }}
+    >
+      <Tabs.Screen
+        name="Today"
+        component={TodayScreen}
+        options={{ title: t.tabs.today, tabBarAccessibilityLabel: t.tabs.today }}
+      />
+      <Tabs.Screen
+        name="Insights"
+        component={InsightsScreen}
+        options={{ title: t.tabs.insights, tabBarAccessibilityLabel: t.tabs.insights }}
+      />
+      <Tabs.Screen
+        name="Feed"
+        component={FeedScreen}
+        options={{ title: t.tabs.feed, tabBarAccessibilityLabel: t.tabs.feed }}
+      />
+      <Tabs.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{ title: t.tabs.settings, tabBarAccessibilityLabel: t.tabs.settings }}
+      />
+    </Tabs.Navigator>
+  );
+}
+
+export function RootNavigator({ initial }: { initial: 'Setup' | 'Tabs' }) {
+  return (
+    <Root.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, animation: 'fade' }}>
+      <Root.Screen name="Setup" component={SetupNavigator} />
+      <Root.Screen name="Tabs" component={TabNavigator} />
+      <Root.Screen
+        name="EditGoals"
+        component={EditGoalsScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <Root.Screen name="Capture" component={CaptureScreen} options={{ animation: 'slide_from_right' }} />
+      <Root.Screen
+        name="Evals"
+        component={EvalsScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+    </Root.Navigator>
+  );
+}
+
+const styles = StyleSheet.create({
+  // A small soft-brass pill behind the active icon only, centred in its tab and clear of the label.
+  iconPill: {
+    width: 48,
+    height: 28,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconPillOn: { backgroundColor: color.brassSoft },
+});

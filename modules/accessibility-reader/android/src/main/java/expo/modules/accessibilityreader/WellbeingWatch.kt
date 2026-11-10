@@ -1,0 +1,289 @@
+package expo.modules.accessibilityreader
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import java.util.Calendar
+import kotlin.math.roundToInt
+
+/**
+ * Watches what the user scrolls, per session, and sends a gentle nudge when a pattern crosses
+ * its threshold (see ServicePrefs.NudgeConfig). Runs in the accessibility service, so it works
+ * with the app swiped away. Called on the store thread for every finished reel.
+ *
+ * Guards: master switch, per-type switch, pause, a cooldown between nudges, a daily cap, and each
+ * type at most once per session. A distress check-in skips the cooldown and cap but is sent at
+ * most once a day.
+ */
+object WellbeingWatch {
+  private const val SESSION_GAP_MS = 10 * 60_000L
+  private const val CHANNEL_ID = "sukoon_nudges"
+  private const val KEY_LAST_NUDGE = "nudge_last_ts"
+
+  /** Checked in this order; the first that is due wins, so heavier patterns come first. */
+  private val ORDER = listOf("distress", "low_mood", "rage_bait", "doom_news", "brainrot", "comparison", "late_night", "long_session")
+
+  private var lastEnd = 0L
+  private var sessionStart = 0L
+  private var sessionMs = 0L
+  private var lateNightMs = 0L
+  private val toneMs = HashMap<String, Long>()
+  /** Minutes of brainrot or AI-made videos (Labels.isRot): the brainrot level and its box. */
+  private var rotMs = 0L
+  private var distressReels = 0
+  private val sentThisSession = HashSet<String>()
+
+  @Synchronized
+  fun onReel(ctx: Context, reel: FinishedReel, tone: String, ai: Boolean? = null) {
+    if (lastEnd > 0 && reel.startTs - lastEnd > SESSION_GAP_MS) reset()
+    if (sessionStart == 0L) sessionStart = reel.startTs
+    lastEnd = maxOf(lastEnd, reel.endTs)
+    sessionMs += reel.dwellMs
+    toneMs[tone] = (toneMs[tone] ?: 0L) + reel.dwellMs
+    if (Labels.isRot(tone, ai)) rotMs += reel.dwellMs
+    if (tone == "distress") distressReels += 1
+    if (isLateNight(reel.startTs)) lateNightMs += reel.dwellMs
+
+    val cfg = ServicePrefs.nudgeConfig(ctx)
+    if (ServicePrefs.isPaused(ctx)) return
+    // The daily video limit is the user's own number, so it works even with check-ins switched off.
+    checkReelLimit(ctx, cfg, reel.endTs)
+    checkScreenTime(ctx, cfg, reel.endTs)
+    checkDue(ctx, cfg, reel.endTs)
+  }
+
+  /**
+   * The model labels a video a little after it was stored. Its minutes move to the new tone, so
+   * brainrot found by the model counts toward the session's brainrot level too. Videos from an
+   * earlier session are ignored.
+   */
+  @Synchronized
+  fun onRelabel(
+    ctx: Context,
+    reel: FinishedReel,
+    oldTone: String,
+    newTone: String,
+    oldAi: Boolean? = null,
+    newAi: Boolean? = null
+  ) {
+    val oldRot = Labels.isRot(oldTone, oldAi)
+    val newRot = Labels.isRot(newTone, newAi)
+    if ((oldTone == newTone && oldRot == newRot) || sessionStart == 0L || reel.startTs < sessionStart) return
+    toneMs[oldTone] = ((toneMs[oldTone] ?: 0L) - reel.dwellMs).coerceAtLeast(0L)
+    toneMs[newTone] = (toneMs[newTone] ?: 0L) + reel.dwellMs
+    if (oldRot && !newRot) rotMs = (rotMs - reel.dwellMs).coerceAtLeast(0L)
+    if (newRot && !oldRot) rotMs += reel.dwellMs
+    if (newTone == "distress") distressReels += 1
+    if (oldTone == "distress") distressReels = (distressReels - 1).coerceAtLeast(0)
+    if (ServicePrefs.isPaused(ctx)) return
+    checkDue(ctx, ServicePrefs.nudgeConfig(ctx), System.currentTimeMillis())
+  }
+
+  /** Brainrot minutes in the current session, for the app's live level. */
+  @Synchronized
+  fun brainrotMinutes(): Double = rotMs / 60_000.0
+
+  private fun checkDue(ctx: Context, cfg: ServicePrefs.NudgeConfig, now: Long) {
+    if (!cfg.enabled) return
+    val due = ORDER.firstOrNull { type ->
+      val threshold = cfg.thresholds[type] ?: 0.0
+      threshold > 0 && type !in cfg.off && type !in sentThisSession && value(type) >= threshold
+    } ?: return
+
+    val store = NativeStore.get(ctx)
+    val today = DayKeys.of(now)
+    val counts = store.nudgeCounts(today)
+    if (due == "distress") {
+      if ((counts["distress"] ?: 0) > 0) {
+        sentThisSession.add(due)
+        return
+      }
+    } else if (due != "brainrot") {
+      // The brainrot box is the app's main check-in: once per session, whatever the daily cap.
+      val sentToday = counts.filterKeys { it != "distress" && it != "brainrot" && !it.startsWith("reel_limit") }.values.sum()
+      val last = ServicePrefs.prefs(ctx).getLong(KEY_LAST_NUDGE, 0L)
+      if (sentToday >= cfg.maxPerDay) return
+      if (now - last < cfg.cooldownMin * 60_000L) return
+    }
+
+    val minutes = if (due == "distress") 0.0 else value(due)
+    sentThisSession.add(due)
+    ServicePrefs.prefs(ctx).edit().putLong(KEY_LAST_NUDGE, now).apply()
+    store.logNudge(now, due, minutes)
+    Diagnostics.log("nudge $due after ${minutes.roundToInt()} min")
+    val limit = cfg.thresholds["brainrot"]?.roundToInt() ?: 0
+    if (due == "brainrot" && BrainrotBox.show(ctx, minutes.roundToInt(), limit, onFailed = { post(ctx, due, minutes.roundToInt()) })) {
+      AccessibilityReaderModule.emitNudge(due, minutes.roundToInt())
+      return
+    }
+    post(ctx, due, minutes.roundToInt())
+  }
+
+  /** Once a day each: a heads-up at reelWarnPercent of the limit, and a note when it is reached. */
+  private fun checkReelLimit(ctx: Context, cfg: ServicePrefs.NudgeConfig, now: Long) {
+    val limit = cfg.reelDailyLimit
+    if (limit <= 0 || "reel_limit" in cfg.off) return
+    val store = NativeStore.get(ctx)
+    val today = DayKeys.of(now)
+    val count = store.reelCount(today)
+    val sent = store.nudgeCounts(today)
+    val warnAt = if (cfg.reelWarnPercent > 0) (limit * cfg.reelWarnPercent + 99) / 100 else Int.MAX_VALUE
+    // Past the limit, one more note each time another half of it goes by (limit 50: at 75, 100...).
+    val overStep = ((limit + 1) / 2).coerceAtLeast(1)
+    val oversSent = sent["reel_limit_over"] ?: 0
+    val type = when {
+      count >= limit && (sent["reel_limit"] ?: 0) == 0 -> "reel_limit"
+      count >= limit + (oversSent + 1) * overStep && (sent["reel_limit"] ?: 0) > 0 -> "reel_limit_over"
+      count in warnAt until limit && (sent["reel_limit_near"] ?: 0) == 0 && (sent["reel_limit"] ?: 0) == 0 -> "reel_limit_near"
+      else -> return
+    }
+    store.logNudge(now, type, count.toDouble())
+    Diagnostics.log("nudge $type at $count of $limit videos")
+    val (title, body) = when (type) {
+      "reel_limit" -> "You reached your daily limit" to
+        "$count videos today, and your limit is $limit. A good moment for something off-screen. Your plan has a few small ideas."
+      "reel_limit_over" -> "$count videos today" to
+        "That is ${count - limit} past your limit of $limit. Even a short walk resets your head."
+      else -> "Almost at your limit" to "$count of your $limit videos today. Now is a good time to decide how many more."
+    }
+    notify(ctx, type, title, body, count)
+  }
+
+  private var lastScreenCheck = 0L
+
+  /**
+   * Today's screen time in the target apps (Android usage stats), checked at most every two
+   * minutes: a heads-up at reelWarnPercent of the limit, a note at the limit, then one every
+   * SCREEN_OVER_STEP_MIN over it.
+   */
+  private fun checkScreenTime(ctx: Context, cfg: ServicePrefs.NudgeConfig, now: Long) {
+    val limit = cfg.screenTimeDailyLimit
+    if (limit <= 0 || "screen_time" in cfg.off) return
+    if (now - lastScreenCheck < SCREEN_CHECK_MS) return
+    lastScreenCheck = now
+    val today = DayKeys.of(now)
+    val usage = try {
+      UsageStatsCollector.screenTime(ctx, DayKeys.startOf(today), DayKeys.endOf(today))
+    } catch (e: Exception) {
+      Diagnostics.log("screen time check failed: ${e.message}")
+      return
+    }
+    val minutes = usage.values.sumOf { it.minutes }.roundToInt()
+    val store = NativeStore.get(ctx)
+    val sent = store.nudgeCounts(today)
+    val reached = (sent["screen_time"] ?: 0) > 0
+    val oversSent = sent["screen_time_over"] ?: 0
+    val warnAt = if (cfg.reelWarnPercent > 0) (limit * cfg.reelWarnPercent + 99) / 100 else Int.MAX_VALUE
+    val type = when {
+      minutes >= limit && !reached -> "screen_time"
+      reached && minutes >= limit + (oversSent + 1) * SCREEN_OVER_STEP_MIN -> "screen_time_over"
+      minutes in warnAt until limit && (sent["screen_time_near"] ?: 0) == 0 && !reached -> "screen_time_near"
+      else -> return
+    }
+    store.logNudge(now, type, minutes.toDouble())
+    Diagnostics.log("nudge $type at $minutes of $limit min")
+    val (title, body) = when (type) {
+      "screen_time" -> "${hm(minutes)} on short videos today" to
+        "You reached your daily limit of ${hm(limit)}. Your plan has a few small things to do instead."
+      "screen_time_over" -> "${hm(minutes)} today" to
+        "That is ${hm(minutes - limit)} past your limit. A few minutes away from the screen helps your focus come back."
+      else -> "Almost at your screen time limit" to
+        "${hm(minutes)} of your ${hm(limit)} today. A good moment to decide how much more."
+    }
+    notify(ctx, type, title, body, minutes)
+  }
+
+  private fun hm(min: Int): String = when {
+    min < 60 -> "$min min"
+    min % 60 == 0 -> "${min / 60} h"
+    else -> "${min / 60} h ${min % 60} min"
+  }
+
+  private const val SCREEN_CHECK_MS = 2 * 60_000L
+  private const val SCREEN_OVER_STEP_MIN = 30
+
+  @Synchronized
+  fun reset() {
+    sessionStart = 0L
+    sessionMs = 0
+    rotMs = 0
+    lateNightMs = 0
+    distressReels = 0
+    toneMs.clear()
+    sentThisSession.clear()
+  }
+
+  /** Minutes for most types; for distress, the number of heavy videos. */
+  private fun value(type: String): Double = when (type) {
+    "distress" -> distressReels.toDouble()
+    "long_session" -> sessionMs / 60_000.0
+    "late_night" -> lateNightMs / 60_000.0
+    "brainrot" -> rotMs / 60_000.0
+    else -> (toneMs[type] ?: 0L) / 60_000.0
+  }
+
+  private fun isLateNight(ts: Long): Boolean {
+    val h = Calendar.getInstance().apply { timeInMillis = ts }.get(Calendar.HOUR_OF_DAY)
+    return h >= 23 || h < 5
+  }
+
+  /** No em dashes, exclamation marks or shaming words; the camel is the large icon. */
+  private fun copy(type: String, n: Int): Pair<String, String> = when (type) {
+    "brainrot" -> BrainrotBox.TITLE to BrainrotBox.body(n)
+    "low_mood" -> "Checking in" to
+      "A lot of what you watched in the last $n minutes felt heavy. Something lighter, or a few minutes outside, might help."
+    "rage_bait" -> "Your feed is getting heated" to
+      "$n minutes of drama and outrage so far. Your calm is worth protecting."
+    "doom_news" -> "That is a lot of hard news" to
+      "$n minutes of worrying news this session. It is okay to step away and come back later."
+    "comparison" -> "Real life is not a highlight reel" to
+      "$n minutes of flexing and body comparison videos. You are doing better than your feed suggests."
+    "distress" -> "We are here for you" to
+      "Some videos you watched touched on very heavy topics. If you are having a hard time, talking to someone you trust can really help."
+    "late_night" -> "It is getting late" to
+      "$n minutes of videos after 23:00. Putting the phone down now makes tomorrow easier."
+    else -> "$n minutes of scrolling" to
+      "A good moment to stretch or drink some water. Your streak counts small steps like that."
+  }
+
+  private fun post(ctx: Context, type: String, minutes: Int) {
+    val (title, body) = copy(type, minutes)
+    notify(ctx, type, title, body, minutes)
+  }
+
+  private fun notify(ctx: Context, type: String, title: String, body: String, value: Int) {
+    val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      manager.createNotificationChannel(
+        NotificationChannel(CHANNEL_ID, "Scrolling check-ins", NotificationManager.IMPORTANCE_DEFAULT).apply {
+          description = "Gentle nudges when your feed turns heavy, heated or endless"
+        }
+      )
+    }
+    val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
+      PendingIntent.getActivity(ctx, type.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
+    }
+    val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+      .setSmallIcon(R.drawable.ic_stat_sukoon)
+      .setLargeIcon(BitmapFactory.decodeResource(ctx.resources, R.drawable.mascot))
+      .setContentIntent(open)
+      .setAutoCancel(true)
+      .setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .build()
+    try {
+      manager.notify(NOTIFICATION_BASE + type.hashCode().mod(1000), notification)
+    } catch (_: SecurityException) {
+      // Notifications not allowed.
+    }
+    AccessibilityReaderModule.emitNudge(type, value)
+  }
+
+  private const val NOTIFICATION_BASE = 7300
+}

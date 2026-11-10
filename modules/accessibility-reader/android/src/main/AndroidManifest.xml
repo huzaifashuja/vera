@@ -1,0 +1,58 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Model download: keep the CPU and Wi-Fi awake while the user is in another app. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission
+    android:name="android.permission.PACKAGE_USAGE_STATS"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="ProtectedPermissions" />
+
+  <!-- Whole-phone screen time leaves out the home screen, so the app needs to see which apps are launchers. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.HOME" />
+    </intent>
+  </queries>
+
+  <application>
+    <service
+      android:name="expo.modules.accessibilityreader.AccessibilityReaderService"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+      android:exported="true"
+      android:label="Sukoon">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.accessibilityservice"
+        android:resource="@xml/accessibility_service_config" />
+    </service>
+
+    <receiver
+      android:name="expo.modules.accessibilityreader.ControlReceiver"
+      android:exported="false" />
+
+    <receiver
+      android:name="expo.modules.accessibilityreader.StreakAlarmReceiver"
+      android:exported="false" />
+
+    <receiver
+      android:name="expo.modules.accessibilityreader.BootReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+    <!-- Developer eval tool: only senders holding DUMP (adb shell) can trigger it. -->
+    <receiver
+      android:name="expo.modules.accessibilityreader.EvalReceiver"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
+  </application>
+</manifest>

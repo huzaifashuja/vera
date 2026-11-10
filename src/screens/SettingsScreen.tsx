@@ -1,0 +1,339 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import {
+  BedDouble,
+  Bell,
+  Clock,
+  Dumbbell,
+  Eye,
+  Flame,
+  Footprints,
+  HeartHandshake,
+  HeartPulse,
+  ShieldCheck,
+  ScanText,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+
+import AccessibilityReader from '../../modules/accessibility-reader';
+import { config } from '../config';
+import { clearAllData } from '../db';
+import { HEALTH_TYPES, requestTypes, syncHealth, type HealthType } from '../health';
+import { t } from '../i18n';
+import { navigationRef, resetTo } from '../navigation/types';
+import { useApp } from '../state/AppState';
+import { signOutCloud } from '../sync/client';
+import { color, font, space } from '../theme';
+import { Body, Button, Label, Screen } from '../ui';
+import { Reveal } from '../ui/Atmosphere';
+import { Card } from '../ui/Card';
+import { IconBadge } from '../ui/IconBadge';
+import { Stepper } from '../ui/Stepper';
+import { Toggle } from '../ui/Toggle';
+import { ListGroup, ListItem, SectionHeader } from '../ui/Widgets';
+import { clearThumbnails } from '../utils/fileLogger';
+import { DEFAULT_REMINDER_MIN } from '../streak/notificationPlan';
+
+const STEP = 15;
+const DAY = 24 * 60;
+const wrap = (m: number) => ((m % DAY) + DAY) % DAY;
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+const TYPE_ICON: Record<string, LucideIcon> = {
+  reminder: Bell,
+  atRisk: Flame,
+  recovery: HeartHandshake,
+  reengage: Sparkles,
+};
+
+const SOURCE_ICON: Record<'capture' | 'usage' | 'health', LucideIcon> = {
+  capture: Eye,
+  usage: Smartphone,
+  health: HeartPulse,
+};
+
+const HEALTH_ICON: Record<string, LucideIcon> = {
+  steps: Footprints,
+  sleep: BedDouble,
+  exercise: Dumbbell,
+  restingHr: HeartPulse,
+};
+
+/** Gives a Stepper the same side padding as a ListItem. */
+function StepRow({ children }: { children: React.ReactNode }) {
+  return <View style={styles.stepRow}>{children}</View>;
+}
+
+export default function SettingsScreen() {
+  const { settings, update, reloadSettings, bumpData } = useApp();
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const s = t.settings;
+
+  const setHealthType = async (type: HealthType, on: boolean) => {
+    if (!on) {
+      await update('health', { ...settings.health, [type]: false });
+      return;
+    }
+    const res = await requestTypes([type]);
+    const granted = res.granted[type];
+    const next = { ...settings.health, [type]: granted };
+    await update('health', next);
+    if (granted)
+      void syncHealth(next)
+        .then(() => bumpData())
+        .catch(() => {});
+  };
+
+  const setSource = async (key: 'capture' | 'usage' | 'health', on: boolean) => {
+    await update('sources', { ...settings.sources, [key]: on });
+    if (key === 'capture') {
+      try {
+        await AccessibilityReader.setPaused(!on);
+      } catch {
+        // The service may not be running yet.
+      }
+    }
+  };
+
+  const deleteEverything = async () => {
+    setDeleting(true);
+    setError(null);
+    try {
+      await AccessibilityReader.cancelStreakNotifications().catch(() => {});
+      await AccessibilityReader.deleteAllCaptured();
+      await AccessibilityReader.deleteModel().catch(() => {});
+      clearThumbnails();
+      await signOutCloud();
+      await clearAllData();
+      await reloadSettings();
+      setConfirming(false);
+      resetTo('Setup');
+    } catch {
+      setError(s.deleteFailed);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const auto = settings.reminderMinutes == null;
+  const reminder = settings.reminderMinutes ?? DEFAULT_REMINDER_MIN;
+
+  return (
+    <Screen contentStyle={styles.content}>
+      <View style={styles.headerText}>
+        <Label>{s.kicker}</Label>
+        <Text accessibilityRole="header" style={styles.title}>
+          {s.title}
+        </Text>
+      </View>
+
+      <Reveal index={1} style={styles.gap}>
+        <SectionHeader title={s.reminders} />
+        <ListGroup>
+          <ListItem
+            icon={Clock}
+            fg={color.brassInk}
+            bg={color.brassSoft}
+            title={s.reminderAuto}
+            subtitle={s.reminderAutoHint}
+            right={
+              <Toggle
+                accessibilityLabel={s.reminderAuto}
+                value={auto}
+                onValueChange={(v) => void update('reminderMinutes', v ? null : reminder)}
+              />
+            }
+          />
+          {!auto ? (
+            <StepRow>
+              <Stepper
+                label={s.reminderTime}
+                valueText={clock(reminder)}
+                decrementLabel={`${s.reminderTime}, ${s.earlier}`}
+                incrementLabel={`${s.reminderTime}, ${s.later}`}
+                onDecrement={() => void update('reminderMinutes', wrap(reminder - STEP))}
+                onIncrement={() => void update('reminderMinutes', wrap(reminder + STEP))}
+              />
+            </StepRow>
+          ) : null}
+          <StepRow>
+            <Stepper
+              label={s.quietStart}
+              hint={s.quietHint}
+              valueText={clock(settings.quietStartMin)}
+              decrementLabel={`${s.quietStart}, ${s.earlier}`}
+              incrementLabel={`${s.quietStart}, ${s.later}`}
+              onDecrement={() => void update('quietStartMin', wrap(settings.quietStartMin - STEP))}
+              onIncrement={() => void update('quietStartMin', wrap(settings.quietStartMin + STEP))}
+            />
+          </StepRow>
+          <StepRow>
+            <Stepper
+              label={s.quietEnd}
+              valueText={clock(settings.quietEndMin)}
+              decrementLabel={`${s.quietEnd}, ${s.earlier}`}
+              incrementLabel={`${s.quietEnd}, ${s.later}`}
+              onDecrement={() => void update('quietEndMin', wrap(settings.quietEndMin - STEP))}
+              onIncrement={() => void update('quietEndMin', wrap(settings.quietEndMin + STEP))}
+            />
+          </StepRow>
+          <StepRow>
+            <Stepper
+              label={s.maxPerDay}
+              valueText={String(settings.maxPerDay)}
+              decrementLabel={`${s.maxPerDay}, ${s.fewer}`}
+              incrementLabel={`${s.maxPerDay}, ${s.more}`}
+              canDecrement={settings.maxPerDay > 1}
+              canIncrement={settings.maxPerDay < 2}
+              onDecrement={() => void update('maxPerDay', Math.max(1, settings.maxPerDay - 1))}
+              onIncrement={() => void update('maxPerDay', Math.min(2, settings.maxPerDay + 1))}
+            />
+          </StepRow>
+        </ListGroup>
+      </Reveal>
+
+      <Reveal index={2} style={styles.gap}>
+        <SectionHeader title={s.types} />
+        <ListGroup>
+          {(Object.keys(s.typeLabels) as (keyof typeof s.typeLabels)[]).map((k) => (
+            <ListItem
+              key={k}
+              icon={TYPE_ICON[k] ?? Bell}
+              fg={color.brassInk}
+              bg={color.brassSoft}
+              title={s.typeLabels[k]}
+              right={
+                <Toggle
+                  accessibilityLabel={s.typeLabels[k]}
+                  value={settings.types[k]}
+                  onValueChange={(v) => void update('types', { ...settings.types, [k]: v })}
+                />
+              }
+            />
+          ))}
+        </ListGroup>
+      </Reveal>
+
+      <Reveal index={3} style={styles.gap}>
+        <SectionHeader title={s.dataSources} />
+        <ListGroup>
+          <ListItem
+            icon={ScanText}
+            fg={color.brassInk}
+            bg={color.brassSoft}
+            title={s.captureRow}
+            subtitle={s.captureRowHint}
+            onPress={() => navigationRef.navigate('Capture')}
+            chevron
+          />
+          {(['capture', 'usage', 'health'] as const).map((k) => (
+            <ListItem
+              key={k}
+              icon={SOURCE_ICON[k]}
+              fg={color.screen}
+              bg={color.screenSoft}
+              title={s.sourceLabels[k]}
+              subtitle={s.sourceHints[k]}
+              right={
+                <Toggle
+                  accessibilityLabel={s.sourceLabels[k]}
+                  value={settings.sources[k]}
+                  onValueChange={(v) => void setSource(k, v)}
+                />
+              }
+            />
+          ))}
+        </ListGroup>
+        {settings.sources.health ? (
+          <View style={styles.gap}>
+            <SectionHeader title={s.healthTypes} />
+            <ListGroup>
+              {HEALTH_TYPES.map((k) => (
+                <ListItem
+                  key={k}
+                  icon={HEALTH_ICON[k] ?? HeartPulse}
+                  fg={color.sleep}
+                  bg={color.sleepSoft}
+                  title={s.healthLabels[k]}
+                  right={
+                    <Toggle
+                      accessibilityLabel={s.healthLabels[k]}
+                      value={settings.health[k]}
+                      onValueChange={(v) => void setHealthType(k, v)}
+                    />
+                  }
+                />
+              ))}
+            </ListGroup>
+          </View>
+        ) : null}
+      </Reveal>
+
+      <Reveal index={4} style={styles.gap}>
+        <SectionHeader title={s.privacy} />
+        <Card>
+          <View style={styles.privacy}>
+            <IconBadge icon={ShieldCheck} fg={color.nutrition} bg={color.nutritionSoft} size={44} />
+            <View style={styles.privacyText}>
+              <Body tone="ink2">{s.privacyBody}</Body>
+              <Body tone="ink2">{s.privacyGemini}</Body>
+              <Label>{config.cloudConfigured ? s.cloudOn : s.cloudOff}</Label>
+            </View>
+          </View>
+        </Card>
+      </Reveal>
+
+      <Reveal index={5} style={styles.gap}>
+        <SectionHeader title={s.deleteTitle} />
+        {!confirming ? (
+          <ListGroup>
+            <ListItem
+              icon={Trash2}
+              fg={color.warnInk}
+              bg={color.roseSoft}
+              tone="warn"
+              title={s.deleteAction}
+              subtitle={s.deleteBody}
+              onPress={() => setConfirming(true)}
+              chevron
+            />
+          </ListGroup>
+        ) : (
+          <Card tone="rose" flat>
+            <View style={styles.privacy}>
+              <IconBadge icon={TriangleAlert} fg={color.night} bg={color.rose} size={44} />
+              <Body style={styles.privacyText}>{s.deleteConfirmBody}</Body>
+            </View>
+            <View style={styles.buttons}>
+              <Button label={deleting ? s.deleting : s.deleteConfirm} onPress={deleteEverything} loading={deleting} />
+              <Button
+                variant="secondary"
+                label={t.common.cancel}
+                onPress={() => setConfirming(false)}
+                disabled={deleting}
+              />
+            </View>
+          </Card>
+        )}
+        {error ? <Body tone="warn">{error}</Body> : null}
+      </Reveal>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: space.lg },
+  headerText: { gap: 2 },
+  title: { fontFamily: font.display, fontSize: 40, lineHeight: 46, color: color.ink, letterSpacing: -0.8 },
+  gap: { gap: space.sm },
+  stepRow: { paddingHorizontal: space.md },
+  privacy: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  privacyText: { flex: 1, gap: space.xs },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.md },
+});

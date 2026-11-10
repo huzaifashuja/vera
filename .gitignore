@@ -1,0 +1,63 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# VS Code
+.vscode/
+
+# Gradle (local cache, per machine)
+/modules/accessibility-reader/android/.gradle/*
+.gradle/
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# Sukoon: secrets and the 3 GB model never go into git
+.env
+models/
+modules/*/android/build/
+modules/*/android/.cxx/
+supabase/.temp/
+supabase/functions/.env
+
+# editor
+.idea/
+
+# Model eval: screenshots and captions captured from real feeds stay local
+tools/model-eval/data/
+tools/model-eval/results/

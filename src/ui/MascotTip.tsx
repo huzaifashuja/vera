@@ -1,0 +1,64 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { color, font, leading, radius, shadow, space, text } from '../theme';
+import { MascotImage } from './MascotImage';
+
+type Props = {
+  message: string;
+  /** Optional second line, smaller. */
+  detail?: string;
+  size?: number;
+  /** Gentle bob, for moments that celebrate. */
+  bob?: boolean;
+  tone?: 'surface' | 'rose';
+};
+
+/**
+ * The camel talking. It is the app's companion, not its logo: it appears where it has
+ * something to say (a nudge on Today, a welcome, a milestone, an empty state, notifications).
+ */
+export function MascotTip({ message, detail, size = 76, bob = false, tone = 'surface' }: Props) {
+  const bg = tone === 'rose' ? color.roseSoft : color.surface;
+  return (
+    <View
+      style={styles.row}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={detail ? `${message} ${detail}` : message}
+    >
+      <MascotImage size={size} bob={bob} style={[styles.mascot, { borderRadius: size / 2 }]} />
+      <View style={[styles.bubble, { backgroundColor: bg }, tone === 'surface' && shadow.card]}>
+        <View style={[styles.tail, { borderRightColor: bg }]} />
+        <Text style={styles.message}>{message}</Text>
+        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  mascot: { borderWidth: 2, borderColor: color.brass },
+  bubble: {
+    flex: 1,
+    borderRadius: radius.tile,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    gap: 2,
+  },
+  tail: {
+    position: 'absolute',
+    start: -9,
+    top: '50%',
+    marginTop: -9,
+    width: 0,
+    height: 0,
+    borderTopWidth: 9,
+    borderBottomWidth: 9,
+    borderRightWidth: 10,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+  },
+  message: { fontFamily: font.bodyMedium, fontSize: text.body - 1, lineHeight: leading.body - 2, color: color.ink },
+  detail: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.muted },
+});

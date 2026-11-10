@@ -1,0 +1,44 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.accessibilityreader'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.accessibilityreader"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+    // SmolVLM2 runs through llama.cpp on 64-bit ARM only. Other builds simply do not offer it.
+    ndk {
+      abiFilters 'arm64-v8a'
+    }
+    externalNativeBuild {
+      cmake {
+        arguments '-DANDROID_STL=c++_static'
+        targets 'sukoon_llama'
+      }
+    }
+  }
+  externalNativeBuild {
+    cmake {
+      path 'src/main/cpp/CMakeLists.txt'
+    }
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  implementation 'com.google.mlkit:text-recognition:16.0.0'
+  // On-device Gemma 3n E2B (vision) via MediaPipe LLM Inference. tasks-core provides MPImage.
+  implementation 'com.google.mediapipe:tasks-genai:0.10.35'
+  implementation 'com.google.mediapipe:tasks-core:0.10.35'
+
+  testImplementation 'junit:junit:4.13.2'
+  // Real org.json for JVM unit tests (android.jar only has stubs).
+  testImplementation 'org.json:json:20240303'
+}

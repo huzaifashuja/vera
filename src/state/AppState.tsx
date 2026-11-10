@@ -1,0 +1,167 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState as RNAppState } from 'react-native';
+
+import { config } from '../config';
+import AccessibilityReader from '../../modules/accessibility-reader';
+import { syncHealth } from '../health';
+import { DEFAULT_SETTINGS, loadSettings, saveSetting, type Settings } from '../db/settings';
+import { recomputeStreak } from '../db/streak';
+import { autoCompleteActions } from '../plan/autoComplete';
+import { clampBrainrotLimit, effectiveBrainrotLimit } from '../plan/brainrot';
+import { rescheduleNotifications } from '../streak/notifications';
+import { ensureTodayActions, syncAndPlan, type SyncResult } from '../sync';
+
+type AppContextValue = {
+  settings: Settings;
+  /** Reloads settings from the database. */
+  reloadSettings: () => Promise<Settings>;
+  /** Saves one setting, updates state and reschedules notifications. */
+  update: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<void>;
+  /** Increments after any data change so screens can reload. */
+  dataVersion: number;
+  bumpData: () => void;
+  /** Health read, cloud sync, plan, streak and notifications. Safe to call on every foreground. */
+  runCycle: () => Promise<SyncResult | null>;
+  lastSync: SyncResult | null;
+};
+
+function pushNudgeConfig(s: Settings) {
+  try {
+    void Promise.resolve(
+      AccessibilityReader.setConfig({
+        nudgesEnabled: s.nudgesEnabled,
+        nudgesOff: s.nudgesOff,
+        reelDailyLimit: s.reelDailyLimit,
+        reelWarnPercent: config.reelWarnPercent,
+        screenTimeDailyLimit: s.screenTimeDailyLimit,
+        nudgeThresholds: { brainrot: effectiveBrainrotLimit(s) },
+      }),
+    ).catch(() => {});
+  } catch {
+    // The native module may not be available yet.
+  }
+}
+
+const Ctx = createContext<AppContextValue | null>(null);
+
+export function AppStateProvider({ initial, children }: { initial: Settings; children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(initial ?? DEFAULT_SETTINGS);
+  const [dataVersion, setDataVersion] = useState(0);
+  const [lastSync, setLastSync] = useState<SyncResult | null>(null);
+  const running = useRef(false);
+
+  useEffect(() => {
+    pushNudgeConfig(initial ?? DEFAULT_SETTINGS);
+  }, [initial]);
+
+  const bumpData = useCallback(() => setDataVersion((v) => v + 1), []);
+
+  // Live numbers: refresh screens when the app comes back to the front (for example after
+  // scrolling Instagram) and whenever the service finishes a video or sends a check-in while
+  // the app is open. Video events come in bursts, so they are batched to one refresh a second.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const soon = () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        bumpData();
+      }, 1000);
+    };
+    const appSub = RNAppState.addEventListener('change', (state) => {
+      if (state === 'active') bumpData();
+    });
+    const contentSub = AccessibilityReader.addListener('onContentEvent', soon);
+    const nudgeSub = AccessibilityReader.addListener('onNudge', soon);
+    return () => {
+      if (timer) clearTimeout(timer);
+      appSub.remove();
+      contentSub.remove();
+      nudgeSub.remove();
+    };
+  }, [bumpData]);
+
+  const reloadSettings = useCallback(async () => {
+    const s = await loadSettings();
+    setSettings(s);
+    return s;
+  }, []);
+
+  const update = useCallback(async <K extends keyof Settings>(key: K, value: Settings[K]) => {
+    await saveSetting(key, value);
+    setSettings((prev) => {
+      const next = { ...prev, [key]: value };
+      if (
+        key === 'nudgesEnabled' ||
+        key === 'nudgesOff' ||
+        key === 'reelDailyLimit' ||
+        key === 'screenTimeDailyLimit' ||
+        key === 'brainrotLimitMin'
+      )
+        pushNudgeConfig(next);
+      return next;
+    });
+    void rescheduleNotifications();
+  }, []);
+
+  const runCycle = useCallback(async () => {
+    if (running.current) return null;
+    running.current = true;
+    try {
+      const s = await loadSettings();
+      setSettings(s);
+      if (!s.onboardingDone) return null;
+      const anyHealth = s.health.steps || s.health.sleep || s.health.exercise || s.health.restingHr;
+      if (s.sources.health && anyHealth) {
+        try {
+          await syncHealth(s.health);
+        } catch {
+          // Health is optional; carry on.
+        }
+      }
+      // Settle measurable tasks from the day's data before anything reaches the plan agent.
+      try {
+        await autoCompleteActions(s);
+      } catch {
+        // Auto-completion is optional; carry on.
+      }
+      await ensureTodayActions();
+      const result = await syncAndPlan();
+      // The new plan's own measurable tasks can already be met (steps walked this morning).
+      try {
+        await autoCompleteActions(s);
+      } catch {
+        // As above.
+      }
+      const limit = clampBrainrotLimit(result.brainrotLimitMin);
+      if (limit != null && limit !== s.brainrotLimitMin) {
+        await saveSetting('brainrotLimitMin', limit);
+        const next = { ...s, brainrotLimitMin: limit };
+        setSettings(next);
+        pushNudgeConfig(next);
+      }
+      await recomputeStreak();
+      await rescheduleNotifications();
+      setLastSync(result);
+      setDataVersion((v) => v + 1);
+      return result;
+    } catch (e) {
+      console.log(`[sync] cycle stopped: ${String(e)}`);
+      return null;
+    } finally {
+      running.current = false;
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ settings, reloadSettings, update, dataVersion, bumpData, runCycle, lastSync }),
+    [settings, reloadSettings, update, dataVersion, bumpData, runCycle, lastSync],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useApp must be used inside AppStateProvider');
+  return v;
+}
