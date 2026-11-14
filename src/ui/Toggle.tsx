@@ -22,7 +22,8 @@ export function Toggle({
       value={value}
       onValueChange={onValueChange}
       trackColor={{ false: color.paper3, true: color.brass }}
-      thumbColor={color.surface}
+      // Off: an oud thumb on a light track (6:1 on a card), so the off state reads without colour.
+      thumbColor={value ? color.surface : color.muted}
     />
   );
 }

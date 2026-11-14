@@ -87,6 +87,21 @@ object WellbeingWatch {
   @Synchronized
   fun brainrotMinutes(): Double = rotMs / 60_000.0
 
+  /**
+   * The scrolling session right now, for the app's live brainrot level. A session is still open
+   * when the last video ended less than SESSION_GAP_MS ago; otherwise everything reads zero.
+   */
+  @Synchronized
+  fun sessionStatus(now: Long = System.currentTimeMillis()): Map<String, Any> {
+    val open = lastEnd > 0 && now - lastEnd <= SESSION_GAP_MS
+    return mapOf(
+      "active" to open,
+      "brainrotMinutes" to if (open) rotMs / 60_000.0 else 0.0,
+      "sessionMinutes" to if (open) sessionMs / 60_000.0 else 0.0,
+      "lastVideoAt" to lastEnd.toDouble()
+    )
+  }
+
   private fun checkDue(ctx: Context, cfg: ServicePrefs.NudgeConfig, now: Long) {
     if (!cfg.enabled) return
     val due = ORDER.firstOrNull { type ->
@@ -264,21 +279,15 @@ object WellbeingWatch {
         }
       )
     }
-    val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
-      PendingIntent.getActivity(ctx, type.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
-    }
-    val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-      .setSmallIcon(R.drawable.ic_stat_sukoon)
-      .setLargeIcon(BitmapFactory.decodeResource(ctx.resources, R.drawable.mascot))
-      .setContentIntent(open)
-      .setAutoCancel(true)
-      .setCategory(NotificationCompat.CATEGORY_REMINDER)
+    // Suki checks in while the user scrolls, with two answers: a break (home screen) or keep going.
+    val notificationId = NOTIFICATION_BASE + type.hashCode().mod(1000)
+    val notification = Suki.builder(ctx, CHANNEL_ID, title, body)
+      // Opens Suki's break hub, where she picks a short break for this moment.
+      .addAction(Suki.breakAction(ctx, "Take a break", notificationId))
+      .addAction(Suki.action(ctx, "Keep going", SukiActionReceiver.ACTION_OK, notificationId))
       .build()
     try {
-      manager.notify(NOTIFICATION_BASE + type.hashCode().mod(1000), notification)
+      manager.notify(notificationId, notification)
     } catch (_: SecurityException) {
       // Notifications not allowed.
     }

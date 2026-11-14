@@ -8,6 +8,8 @@ import { t } from '../i18n';
 import AppsScreen from '../screens/setup/AppsScreen';
 import BaselineScreen from '../screens/setup/BaselineScreen';
 import CaptureScreen from '../screens/CaptureScreen';
+import BreakHubScreen from '../screens/breaks/BreakHubScreen';
+import BreakScreen from '../screens/breaks/BreakScreen';
 import EditGoalsScreen from '../screens/EditGoalsScreen';
 import EvalsScreen from '../screens/EvalsScreen';
 import FeedScreen from '../screens/FeedScreen';
@@ -19,7 +21,7 @@ import ReadinessScreen from '../screens/setup/ReadinessScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import TodayScreen from '../screens/TodayScreen';
 import WelcomeScreen from '../screens/setup/WelcomeScreen';
-import { color, font, radius, shadow, space, text } from '../theme';
+import { color, font, hitTarget, leading, radius, shadow, space, text } from '../theme';
 import type { RootParamList, SetupParamList, TabParamList } from './types';
 
 const Root = createNativeStackNavigator<RootParamList>();
@@ -58,8 +60,8 @@ function TabNavigator() {
           headerShown: false,
           tabBarActiveTintColor: color.brassInk,
           tabBarInactiveTintColor: color.muted,
-          tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: text.xs, marginTop: 2 },
-          tabBarItemStyle: { paddingTop: 2 },
+          tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: text.xs, lineHeight: leading.xs, marginTop: space['3xs'] },
+          tabBarItemStyle: { paddingTop: space['3xs'] },
           tabBarStyle: {
             backgroundColor: color.surface,
             borderTopWidth: 0,
@@ -113,6 +115,8 @@ export function RootNavigator({ initial }: { initial: 'Setup' | 'Tabs' }) {
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
       />
       <Root.Screen name="Capture" component={CaptureScreen} options={{ animation: 'slide_from_right' }} />
+      <Root.Screen name="Breaks" component={BreakHubScreen} options={{ animation: 'slide_from_bottom' }} />
+      <Root.Screen name="Break" component={BreakScreen} options={{ animation: 'fade' }} />
       <Root.Screen
         name="Evals"
         component={EvalsScreen}
@@ -125,8 +129,8 @@ export function RootNavigator({ initial }: { initial: 'Setup' | 'Tabs' }) {
 const styles = StyleSheet.create({
   // A small soft-brass pill behind the active icon only, centred in its tab and clear of the label.
   iconPill: {
-    width: 48,
-    height: 28,
+    width: hitTarget,
+    height: space.lg + space['2xs'],
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,19 +1,16 @@
 import { Check, Flame, Snowflake, Trophy } from 'lucide-react-native';
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../i18n';
 import type { StreakState, StripDay } from '../streak/streakEngine';
-import { color, font, leading, radius, shadow, space, text } from '../theme';
-import { Aurora } from './Atmosphere';
+import { color, font, leading, radius, space, text } from '../theme';
+import { NightCard } from './NightCard';
 import { ProgressRing } from './ProgressRing';
 import { Chip } from './Widgets';
 
-function weekday(key: string): string {
+function weekday(key: string, style: 'narrow' | 'long'): string {
   const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-    weekday: 'narrow',
-  });
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: style });
 }
 
 function DayDot({ day }: { day: StripDay }) {
@@ -22,7 +19,7 @@ function DayDot({ day }: { day: StripDay }) {
   const filled = s === 'done' || (isToday && day.done);
   return (
     <View style={styles.dayCell}>
-      <Text style={[styles.dayLetter, isToday && styles.dayLetterToday]}>{weekday(day.day)}</Text>
+      <Text style={[styles.dayLetter, isToday && styles.dayLetterToday]}>{weekday(day.day, 'narrow')}</Text>
       <View
         style={[
           styles.dot,
@@ -55,23 +52,14 @@ export function StreakHero({ state, strip, done, total }: Props) {
   );
   const week = strip.slice(Math.max(0, todayIdx - 6), todayIdx + 1);
   const progress = total > 0 ? done / total : 0;
-  const [box, setBox] = useState({ w: 0, h: 0 });
+  const showBest = state.longest > state.current;
+  // Read as weekday names ("Monday done"), not the stored date keys.
   const summary = week
-    .map((d) => `${d.day} ${t.today.stripStatus[d.status === 'today' && d.done ? 'todayDone' : d.status]}`)
+    .map((d) => `${weekday(d.day, 'long')} ${t.today.stripStatus[d.status === 'today' && d.done ? 'todayDone' : d.status]}`)
     .join(', ');
 
   return (
-    <View
-      style={[styles.card, shadow.lift]}
-      onLayout={(e) =>
-        setBox({
-          w: e.nativeEvent.layout.width,
-          h: e.nativeEvent.layout.height,
-        })
-      }
-    >
-      {box.w > 0 ? <Aurora id="streak" width={box.w} height={box.h} /> : null}
-
+    <NightCard>
       <View style={styles.top}>
         <View
           style={styles.count}
@@ -88,43 +76,46 @@ export function StreakHero({ state, strip, done, total }: Props) {
             </Text>
           </View>
         </View>
-        <ProgressRing
-          progress={progress}
-          size={84}
-          stroke={8}
-          track={color.nightLine}
-          accessibilityLabel={t.today.progressA11y(done, total)}
-        >
-          <Text style={styles.ringText}>{t.today.progress(done, total)}</Text>
-        </ProgressRing>
+        {/* No ring before there is a plan: "0 of 0" says nothing. */}
+        {total > 0 ? (
+          <ProgressRing
+            progress={progress}
+            size={RING}
+            stroke={space.xs}
+            track={color.nightLine}
+            accessibilityLabel={t.today.progressA11y(done, total)}
+          >
+            <Text style={styles.ringText}>{t.today.progress(done, total)}</Text>
+          </ProgressRing>
+        ) : null}
       </View>
 
-      <View style={styles.week} accessible accessibilityLabel={`${t.today.stripA11y}. ${summary}`}>
+      <View style={styles.week} accessible accessibilityLabel={`${t.today.weekA11y}. ${summary}`}>
         {week.map((d) => (
           <DayDot key={d.day} day={d} />
         ))}
       </View>
 
-      <View style={styles.chips}>
-        <Chip icon={Trophy} label={t.today.longestChip(state.longest)} fg={color.onNight} bg={color.nightLine} />
-        {state.freezes > 0 ? (
-          <Chip icon={Snowflake} label={t.today.freezeChip(state.freezes)} fg={color.onNight} bg={color.nightLine} />
-        ) : null}
-      </View>
-    </View>
+      {/* The best run only adds news when it beats the current one. */}
+      {showBest || state.freezes > 0 ? (
+        <View style={styles.chips}>
+          {showBest ? (
+            <Chip icon={Trophy} label={t.today.longestChip(state.longest)} fg={color.onNight} bg={color.nightLine} />
+          ) : null}
+          {state.freezes > 0 ? (
+            <Chip icon={Snowflake} label={t.today.freezeChip(state.freezes)} fg={color.onNight} bg={color.nightLine} />
+          ) : null}
+        </View>
+      ) : null}
+    </NightCard>
   );
 }
 
 const DOT = 34;
+const RING = 84;
+const FLAME = 48;
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: color.night,
-    borderRadius: radius.card + 4,
-    padding: space.lg,
-    gap: space.md,
-    overflow: 'hidden',
-  },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,9 +123,9 @@ const styles = StyleSheet.create({
   },
   count: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   flame: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: FLAME,
+    height: FLAME,
+    borderRadius: radius.tile,
     backgroundColor: color.brass,
     alignItems: 'center',
     justifyContent: 'center',
@@ -152,20 +143,14 @@ const styles = StyleSheet.create({
     fontSize: text.sm,
     lineHeight: leading.sm,
     color: color.brassGlow,
-    marginTop: -4,
+    marginTop: -space['2xs'],
   },
   ringText: {
     fontFamily: font.displayMedium,
     fontSize: text.body,
+    lineHeight: leading.body,
     color: color.onNight,
     fontVariant: ['tabular-nums'],
-  },
-  status: {
-    fontFamily: font.body,
-    fontSize: text.sm,
-    lineHeight: leading.sm,
-    color: color.onNightMuted,
-    marginTop: -space.xs,
   },
   week: {
     flexDirection: 'row',

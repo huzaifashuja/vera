@@ -1,6 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   Clapperboard,
   FastForward,
@@ -22,12 +22,14 @@ import { t } from '../i18n';
 import { effectiveBrainrotLimit, rotMinutes } from '../plan/brainrot';
 import { useApp } from '../state/AppState';
 import { dayKey } from '../streak/dayKey';
-import { color, font, leading, space, text } from '../theme';
+import { color, font, hitTarget, leading, space, text } from '../theme';
 import { Body, Label, Screen } from '../ui';
 import { Reveal } from '../ui/Atmosphere';
+import { Card } from '../ui/Card';
 import { NightCard } from '../ui/NightCard';
 import { ProgressRing } from '../ui/ProgressRing';
 import { Stepper } from '../ui/Stepper';
+import { limitSource, limitValue, usePlanLimit, userSetsLimit, type LimitKey } from '../plan/limits';
 import { Toggle } from '../ui/Toggle';
 import { ListGroup, ListItem, SectionHeader } from '../ui/Widgets';
 
@@ -67,10 +69,57 @@ const NUDGE_ICON: Record<NudgeType, LucideIcon> = {
   screen_time_over: Hourglass,
 };
 
-const REEL_LIMIT_STEP = 10;
-const REEL_LIMIT_MAX = 500;
-const SCREEN_LIMIT_STEP = 15;
-const SCREEN_LIMIT_MAX = 600;
+/**
+ * The limits the user can change here. The daily plan sets them first (src/plan/limits.ts); a
+ * change here makes that limit the user's own until they choose the plan's number again.
+ * The two daily limits can be turned off (0); the brainrot box has its own switch below.
+ */
+type LimitRowDef = { key: LimitKey; step: number; min: number; max: number };
+const LIMIT_ROWS: LimitRowDef[] = [
+  { key: 'daily_videos', step: 10, min: 0, max: 500 },
+  { key: 'daily_screen_minutes', step: 15, min: 0, max: 600 },
+  { key: 'brainrot_minutes', step: 1, min: 5, max: 20 },
+];
+
+function LimitRow({ row }: { row: LimitRowDef }) {
+  const { settings, update } = useApp();
+  const l = t.limits;
+  const value = limitValue(settings, row.key);
+  const source = limitSource(settings, row.key);
+  const planValue = settings.planLimits?.[row.key];
+  const apply = async (patch: Partial<typeof settings> | null) => {
+    if (!patch) return;
+    for (const [k, v] of Object.entries(patch)) await update(k as keyof typeof settings, v as never);
+  };
+  const set = (v: number) => void apply(userSetsLimit(settings, row.key, v));
+  const shown = value > 0 ? l.value[row.key](value) : t.reelLimit.off;
+  const from = source === 'user' ? l.fromYou : source === 'plan' ? l.fromPlan : l.fromDefault;
+  return (
+    <View style={styles.stepRow}>
+      <Stepper
+        label={l.label[row.key]}
+        hint={`${l.hint[row.key](config.reelWarnPercent)} ${from}`}
+        valueText={shown}
+        decrementLabel={l.fewer(l.label[row.key])}
+        incrementLabel={l.more(l.label[row.key])}
+        canDecrement={value > row.min}
+        canIncrement={value < row.max}
+        onDecrement={() => set(Math.max(row.min, value - row.step))}
+        onIncrement={() => set(Math.min(row.max, value + row.step))}
+      />
+      {source === 'user' && planValue != null && planValue !== value ? (
+        <Pressable
+          onPress={() => void apply(usePlanLimit(settings, row.key))}
+          accessibilityRole="button"
+          accessibilityLabel={l.usePlan(l.value[row.key](planValue))}
+          style={styles.usePlan}
+        >
+          <Text style={styles.usePlanText}>{l.usePlan(l.value[row.key](planValue))}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function when(ts: number): string {
@@ -91,8 +140,6 @@ export default function FeedScreen() {
   const f = t.feed;
   const r = t.reelLimit;
   const limit = settings.reelDailyLimit;
-  const screenLimit = settings.screenTimeDailyLimit;
-  const st = t.screenLimit;
 
   useFocusEffect(
     useCallback(() => {
@@ -122,6 +169,14 @@ export default function FeedScreen() {
   );
 
   const over = limit > 0 && count != null && count >= limit;
+  const status = count == null ? null : limit > 0 ? (over ? r.reached : r.left(limit - count)) : r.offHint;
+  const rotLine = count != null && count > 0 ? f.brainrotToday(brainrotToday) : null;
+  const heroA11y =
+    count == null
+      ? f.noCount
+      : [limit > 0 ? r.a11y(count, limit) : r.noLimit(count), over ? r.reached : null, rotLine]
+          .filter(Boolean)
+          .join('. ');
 
   return (
     <Screen contentStyle={styles.content}>
@@ -134,20 +189,23 @@ export default function FeedScreen() {
 
       <Reveal index={0}>
         <NightCard>
-          <View
-            style={styles.hero}
-            accessible
-            accessibilityLabel={count == null ? f.noCount : limit > 0 ? r.a11y(count, limit) : r.noLimit(count)}
-          >
+          <View style={styles.hero} accessible accessibilityLabel={heroA11y}>
             <View style={styles.heroText}>
               <Text style={styles.heroLabel}>{r.today}</Text>
-              <Text style={styles.heroFigure}>{count ?? 0}</Text>
-              <Text style={styles.heroSub}>
-                {count == null ? f.noCount : limit > 0 ? (over ? r.reached : r.left(limit - count)) : r.offHint}
-              </Text>
-              {count != null && count > 0 ? <Text style={styles.heroSub}>{f.brainrotToday(brainrotToday)}</Text> : null}
+              {count == null ? (
+                // No measured count: say so instead of showing a 0 that was never counted.
+                <Text style={styles.heroEmpty}>{f.noCount}</Text>
+              ) : (
+                <>
+                  <Text style={styles.heroFigure} numberOfLines={1} adjustsFontSizeToFit>
+                    {count}
+                  </Text>
+                  <Text style={styles.heroStatus}>{status}</Text>
+                  {rotLine ? <Text style={styles.heroSub}>{rotLine}</Text> : null}
+                </>
+              )}
             </View>
-            {limit > 0 ? (
+            {limit > 0 && count != null ? (
               <ProgressRing progress={(count ?? 0) / limit} size={96} stroke={9} track={color.nightLine}>
                 <Text style={styles.ringText}>{limit}</Text>
                 <Text style={styles.ringSub}>{f.limitWord}</Text>
@@ -158,43 +216,25 @@ export default function FeedScreen() {
       </Reveal>
 
       <Reveal index={1} style={styles.gap}>
-        <SectionHeader title={f.limits} />
-        <Body tone="ink2">{f.limitsHint}</Body>
-        <ListGroup>
-          <View style={styles.stepRow}>
-            <Stepper
-              label={r.label}
-              hint={limit > 0 ? r.warnHint(config.reelWarnPercent) : r.offHint}
-              valueText={limit > 0 ? String(limit) : r.off}
-              decrementLabel={r.fewer}
-              incrementLabel={r.more}
-              canDecrement={limit > 0}
-              canIncrement={limit < REEL_LIMIT_MAX}
-              onDecrement={() => void update('reelDailyLimit', Math.max(0, limit - REEL_LIMIT_STEP))}
-              onIncrement={() => void update('reelDailyLimit', Math.min(REEL_LIMIT_MAX, limit + REEL_LIMIT_STEP))}
-            />
-          </View>
-          <View style={styles.stepRow}>
-            <Stepper
-              label={st.label}
-              hint={screenLimit > 0 ? st.warnHint(config.reelWarnPercent) : st.offHint}
-              valueText={screenLimit > 0 ? st.value(screenLimit) : r.off}
-              decrementLabel={st.fewer}
-              incrementLabel={st.more}
-              canDecrement={screenLimit > 0}
-              canIncrement={screenLimit < SCREEN_LIMIT_MAX}
-              onDecrement={() => void update('screenTimeDailyLimit', Math.max(0, screenLimit - SCREEN_LIMIT_STEP))}
-              onIncrement={() =>
-                void update('screenTimeDailyLimit', Math.min(SCREEN_LIMIT_MAX, screenLimit + SCREEN_LIMIT_STEP))
-              }
-            />
-          </View>
-        </ListGroup>
+        <View style={styles.sectionHead}>
+          <SectionHeader title={f.limits} />
+          <Label>{f.limitsHint}</Label>
+        </View>
+        {/* A plain card, not ListGroup: its dividers are inset for icon rows and these rows have none. */}
+        <Card pad={0}>
+          {LIMIT_ROWS.map((row, i) => (
+            <View key={row.key} style={i > 0 && styles.rowRule}>
+              <LimitRow row={row} />
+            </View>
+          ))}
+        </Card>
       </Reveal>
 
       <Reveal index={2} style={styles.gap}>
-        <SectionHeader title={t.nudges.section} />
-        <Body tone="ink2">{t.nudges.hint}</Body>
+        <View style={styles.sectionHead}>
+          <SectionHeader title={t.nudges.section} />
+          <Label>{t.nudges.hint}</Label>
+        </View>
         <ListGroup>
           <ListItem
             icon={HeartHandshake}
@@ -236,7 +276,9 @@ export default function FeedScreen() {
       <Reveal index={3} style={styles.gap}>
         <SectionHeader title={f.recent} />
         {recent.length === 0 ? (
-          <Body tone="ink2">{f.recentEmpty}</Body>
+          <Card>
+            <Body tone="ink2">{f.recentEmpty}</Body>
+          </Card>
         ) : (
           <ListGroup>
             {recent.map((n) => (
@@ -258,12 +300,16 @@ export default function FeedScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: space.lg },
-  headerText: { gap: 2 },
+  headerText: { gap: space['3xs'] },
   title: { fontFamily: font.display, fontSize: 40, lineHeight: 46, color: color.ink, letterSpacing: -0.8 },
   gap: { gap: space.sm },
+  sectionHead: { gap: space['2xs'] },
   stepRow: { paddingHorizontal: space.md },
+  rowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.hairline },
+  usePlan: { minHeight: hitTarget, justifyContent: 'center', alignSelf: 'flex-start', marginTop: -space.xs },
+  usePlanText: { fontFamily: font.bodyMedium, fontSize: text.sm, color: color.brassInk },
   hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  heroText: { flex: 1, gap: 2 },
+  heroText: { flex: 1, gap: space['3xs'] },
   heroLabel: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
   heroFigure: {
     fontFamily: font.hero,
@@ -273,7 +319,15 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     letterSpacing: -2,
   },
-  heroSub: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow },
+  heroStatus: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow },
+  heroSub: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
+  heroEmpty: {
+    fontFamily: font.body,
+    fontSize: text.body,
+    lineHeight: leading.body,
+    color: color.onNight,
+    marginTop: space['2xs'],
+  },
   ringText: { fontFamily: font.displayMedium, fontSize: text.md, color: color.onNight, fontVariant: ['tabular-nums'] },
   ringSub: { fontFamily: font.body, fontSize: text.xs, color: color.onNightMuted },
 });

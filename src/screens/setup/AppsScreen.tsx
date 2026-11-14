@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Switch } from 'react-native';
 import { Camera, Music2, Play } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
@@ -8,10 +8,8 @@ import AccessibilityReader, { type ContentApp } from '../../../modules/accessibi
 import { t } from '../../i18n';
 import { resetTo, type SetupParamList } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
-import { color, font, leading, space, text } from '../../theme';
-import { Label } from '../../ui';
-import { Card } from '../../ui/Card';
-import { IconBadge } from '../../ui/IconBadge';
+import { color } from '../../theme';
+import { ListGroup, ListItem } from '../../ui/Widgets';
 import { SetupFrame } from './SetupFrame';
 
 const APPS: ContentApp[] = ['instagram', 'youtube', 'tiktok'];
@@ -40,7 +38,13 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
 
   const finish = async () => {
     setBusy(true);
-    await update('onboardingDone', true);
+    try {
+      await update('onboardingDone', true);
+    } catch {
+      // Let the person try again rather than leave the button spinning.
+      setBusy(false);
+      return;
+    }
     resetTo('Tabs');
     void runCycle();
   };
@@ -53,18 +57,21 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
       primaryLabel={t.setup.apps.finish}
       onPrimary={finish}
       primaryDisabled={busy}
+      primaryLoading={busy}
       secondaryLabel={t.common.back}
       onSecondary={() => navigation.goBack()}
     >
-      <View style={styles.list}>
+      {/* One grouped list: three rows of the same kind read faster than three separate cards. */}
+      <ListGroup>
         {APPS.map((app) => (
-          <Card key={app}>
-            <View style={styles.line}>
-              <IconBadge icon={APP_ICON[app]} fg={color.brassInk} bg={color.brassSoft} size={44} />
-              <View style={styles.textCol}>
-                <Text style={styles.name}>{t.apps[app]}</Text>
-                <Label>{t.setup.apps.hints[app]}</Label>
-              </View>
+          <ListItem
+            key={app}
+            icon={APP_ICON[app]}
+            fg={color.brassInk}
+            bg={color.brassSoft}
+            title={t.apps[app]}
+            subtitle={t.setup.apps.hints[app]}
+            right={
               <Switch
                 accessibilityLabel={t.capture.readApp(t.apps[app])}
                 accessibilityState={{ checked: enabled[app] }}
@@ -73,17 +80,10 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
                 trackColor={{ false: color.paper3, true: color.brass }}
                 thumbColor={color.surface}
               />
-            </View>
-          </Card>
+            }
+          />
         ))}
-      </View>
+      </ListGroup>
     </SetupFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: space.sm },
-  line: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48 },
-  textCol: { flex: 1, gap: space['3xs'] },
-  name: { fontFamily: font.displayMedium, fontSize: text.body, lineHeight: leading.body - 3, color: color.ink },
-});

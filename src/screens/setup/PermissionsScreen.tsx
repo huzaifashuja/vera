@@ -59,7 +59,9 @@ function Step({
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={actionLabel}
+            // The spoken name starts with the visible word, and the hint says where it goes.
+            accessibilityLabel={`${t.setup.permissions.allow}: ${title}`}
+            accessibilityHint={actionLabel}
             onPress={onAction}
             style={({ pressed }) => [styles.allow, pressed && styles.pressed]}
           >
@@ -116,7 +118,12 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
       onSecondary={() => navigation.goBack()}
     >
       <View style={styles.list}>
-        <Chip icon={Check} label={p.summary(allowedCount, 5)} fg={color.brassInk} bg={color.brassSoft} />
+        <Chip
+          icon={allowedCount > 0 ? Check : undefined}
+          label={p.summary(allowedCount, 5)}
+          fg={color.brassInk}
+          bg={color.brassSoft}
+        />
         <Step
           icon={Activity}
           fg={color.sleep}
@@ -163,10 +170,11 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
               ))}
             </View>
           ) : null}
-          {!healthGranted && perms.healthAvailability === 'unavailable' ? (
+          {/* Skip these when the last request already said the same thing in the note above. */}
+          {!healthGranted && perms.healthAvailability === 'unavailable' && healthMessage !== p.health.unavailable ? (
             <Label style={styles.note}>{p.health.unavailable}</Label>
           ) : null}
-          {!healthGranted && perms.healthAvailability === 'update_required' ? (
+          {!healthGranted && perms.healthAvailability === 'update_required' && healthMessage !== p.health.update ? (
             <Label style={styles.note}>{p.health.update}</Label>
           ) : null}
         </Step>
@@ -206,7 +214,7 @@ const styles = StyleSheet.create({
   stepTitle: { fontFamily: font.displayMedium, fontSize: text.body, lineHeight: leading.body - 3, color: color.ink },
   allow: {
     minHeight: hitTarget,
-    minWidth: 72,
+    minWidth: hitTarget + space.lg,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     backgroundColor: color.brass,

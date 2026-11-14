@@ -17,6 +17,8 @@ const hm = (minutes: number) => {
 /** Answer choices for one baseline field, in display order. */
 type Options<K extends keyof BaselineAnswers> = { value: NonNullable<BaselineAnswers[K]>; label: string }[];
 
+import { breaks } from './breaks';
+
 export const en = {
   common: {
     continue: 'Continue',
@@ -77,7 +79,7 @@ export const en = {
 
   nudges: {
     section: 'Scrolling check-ins',
-    hint: 'Gentle nudges while you scroll. The brainrot one opens a box over the feed, the others are notifications. You can switch any of them off.',
+    hint: 'The brainrot one opens a box over the feed. The others are notifications.',
     master: 'Check-ins while I scroll',
     masterHint: 'Turns every check-in on or off.',
     labels: {
@@ -91,7 +93,7 @@ export const en = {
       late_night: 'Late-night scrolling',
     },
     hints: {
-      brainrot: (m: number) => `Opens a box after ${m} minutes of brainrot or AI-made clips in one session.`,
+      brainrot: (m: number) => `After ${m} minutes of brainrot or AI-made clips in one session.`,
       low_mood: (m: number) => `After ${m} minutes of sad or low content in one session. A kind word, no pressure.`,
       distress: () => 'One gentle check-in a day after very heavy videos.',
       rage_bait: (m: number) => `After ${m} minutes of outrage and drama in one session.`,
@@ -100,6 +102,11 @@ export const en = {
       long_session: (m: number) => `After ${m} minutes in one session.`,
       late_night: (m: number) => `After ${m} minutes of scrolling after 23:00.`,
     },
+  },
+
+  mascot: {
+    /** The camel companion. Notifications and tips speak as her. */
+    name: 'Suki',
   },
 
   tabs: {
@@ -122,14 +129,14 @@ export const en = {
     skimmedToday: (n: number) => `${n} skimmed past in under 1.5 seconds`,
     skimmedHint: 'Counted, but too short to need a closer look.',
     title: 'Feed',
-    kicker: 'What you watch, and when Sukoon checks in',
+    kicker: 'Limits and check-ins',
     noCount: 'No count yet. Turn on the accessibility service to start counting.',
     limitWord: 'limit',
     brainrotToday: (m: number) => `${m} min of it brainrot or AI-made`,
     limits: 'Daily limits',
-    limitsHint: 'Instagram, YouTube and TikTok count together. Sukoon tells you when you get close, when you reach a limit, and as you go past it.',
-    recent: 'Check-ins this week',
-    recentEmpty: 'No check-ins this week.',
+    limitsHint: 'Instagram, YouTube and TikTok count together.',
+    recent: 'Recent check-ins',
+    recentEmpty: 'None in the last 7 days. When Sukoon checks in, it shows up here.',
     recentLabels: {
       brainrot: 'Brainrot loops',
       low_mood: 'Low mood content',
@@ -154,7 +161,7 @@ export const en = {
     welcome: {
       appName: 'Sukoon',
       promise: 'Small steps, kept calm',
-      mascotHello: 'Hi. I will walk with you, one small step a day.',
+      mascotHello: 'Hi. I am here to cheer you on.',
       mascotDetail: 'I will only nudge you when your streak needs it.',
       features: [
         'One small action a day, matched to your goals',
@@ -167,7 +174,7 @@ export const en = {
     },
     goals: {
       title: 'What do you want to work on?',
-      body: 'Pick at least one. You can change this later in Settings.',
+      body: 'Pick at least one. You can change them later from Today.',
       needOne: 'Pick at least one to continue.',
     },
     baseline: {
@@ -239,8 +246,8 @@ export const en = {
       ] as Options<'fruitVegServings'>,
     },
     readiness: {
-      title: 'Your readiness',
-      body: 'This helps Sukoon set the right pace for you.',
+      title: 'How ready do you feel?',
+      body: 'There are no wrong answers. This helps Sukoon set the right pace for you.',
       needAll: 'Answer each question to continue, or skip this step.',
 
       stageTitle: 'Thinking about your goals, which fits best right now?',
@@ -270,13 +277,15 @@ export const en = {
       progress: (done: string, total: string) => `${done} of ${total} GB`,
       progressUnknown: 'Waiting to start',
       wifiOnly: 'Download on Wi-Fi only',
-      wifiOnlyHint: 'Turn off to use mobile data for about 3 GB.',
+      /** Size from the download itself once it is known, never a guess. */
+      wifiOnlyHint: (gb: string | null) =>
+        gb ? `Turn off to use mobile data for the ${gb} GB download.` : 'Turn off to use mobile data for the download.',
       start: 'Download model',
       pause: 'Pause',
       resume: 'Resume',
       retry: 'Try again',
       skip: 'Continue without it',
-      skipHint: 'Sukoon will sort videos with simple rules instead. You can download the model later in Capture.',
+      skipHint: 'Sukoon will sort videos with simple rules instead. You can download the model later in Settings, under Capture and model.',
       readyTitle: 'Your private model is ready',
       readyBody: 'Videos will be sorted on this phone.',
       unsupportedTitle: 'Rules mode on this phone',
@@ -343,7 +352,8 @@ export const en = {
     title: 'Today',
     greeting: (hour: number) =>
       hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening',
-    streakUnit: (n: number) => (n === 1 ? 'day streak' : 'days streak'),
+    /** "5 day streak": the unit stays singular, as in Duolingo. */
+    streakUnit: (_n: number) => 'day streak',
     progress: (done: number, total: number) => `${done} of ${total}`,
     progressA11y: (done: number, total: number) => `${done} of ${total} actions done today`,
     progressDone: 'Day complete',
@@ -367,8 +377,13 @@ export const en = {
     goalNone: 'No action today',
     goalsA11y: (names: string[], done: string[]) =>
       `Your goals: ${names.join(', ')}.` + (done.length ? ` Done today: ${done.join(', ')}.` : ''),
-    screenTimeTile: 'Screen time',
+    /** Minutes in the three video apps; whole-phone screen time shows only on its task. */
+    screenTimeTile: 'Video app time',
     stepsTile: 'Steps',
+    brainrotTile: 'Brainrot today',
+    breakRow: 'Take a break with Suki',
+    breakRowHint: 'A short reset, picked for this moment.',
+    brainrotCaption: (n: number) => `${n} brainrot ${n === 1 ? 'video' : 'videos'}`,
     ofLimit: (limit: number) => `of ${limit}`,
     noReading: 'No reading',
     seeInsights: 'Insights',
@@ -379,6 +394,7 @@ export const en = {
     dayUnit: (n: number) => plural(n, 'day', 'days'),
     stripLabel: 'Last two weeks',
     stripA11y: 'Streak calendar for the last two weeks',
+    weekA11y: 'Your streak this past week',
     stripStatus: {
       done: 'done',
       freeze: 'freeze used',
@@ -427,7 +443,8 @@ export const en = {
       50: 'Fifty days. That is a lot of small decisions.',
     } as Record<number, string>,
     emptyTitle: 'No actions yet',
-    emptyBody: 'Pick a goal and Sukoon will set up three small actions for today.',
+    emptyBody: 'Pick a goal and Sukoon will plan a few small actions for today.',
+    emptyBodyGoals: 'Your plan for today has not arrived yet. Pull down to try again, or change your goals.',
     emptyAction: 'Choose goals',
     errorTitle: 'Could not load today',
     errorBody: 'Something went wrong reading your actions on this phone.',
@@ -454,6 +471,36 @@ export const en = {
     setLimit: 'Set a limit',
   },
 
+  limits: {
+    label: {
+      daily_videos: 'Videos per day',
+      daily_screen_minutes: 'Minutes per day',
+      brainrot_minutes: 'Brainrot per session',
+      long_session_minutes: 'Long session',
+      late_night_minutes: 'Late-night scrolling',
+    } as Record<string, string>,
+    value: {
+      daily_videos: (n: number) => String(n),
+      daily_screen_minutes: (m: number) => (m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`),
+      brainrot_minutes: (m: number) => `${m} min`,
+      long_session_minutes: (m: number) => `${m} min`,
+      late_night_minutes: (m: number) => `${m} min`,
+    } as Record<string, (n: number) => string>,
+    hint: {
+      daily_videos: (pct: number) => (pct > 0 ? `Heads-up at ${pct}%, then a note at the limit and past it.` : 'A note at the limit and past it.'),
+      daily_screen_minutes: (pct: number) => (pct > 0 ? `Heads-up at ${pct}%, then a note at the limit and past it.` : 'A note at the limit and past it.'),
+      brainrot_minutes: () => 'Then the check-in box opens.',
+      long_session_minutes: () => 'A note after this long in one session.',
+      late_night_minutes: () => 'A note after this long scrolling after 23:00.',
+    } as Record<string, (pct: number) => string>,
+    fromPlan: 'Set by your plan today.',
+    fromYou: 'Set by you.',
+    fromDefault: 'Starting value until your first plan.',
+    usePlan: (v: string) => `Use your plan's number (${v})`,
+    fewer: (label: string) => `Lower: ${label}`,
+    more: (label: string) => `Raise: ${label}`,
+  },
+
   screenLimit: {
     section: 'Daily screen time limit',
     hint: 'Minutes in Instagram, YouTube and TikTok together, from Android usage access.',
@@ -468,7 +515,7 @@ export const en = {
 
   insights: {
     title: 'Insights',
-    week: 'This week',
+    week: 'Last 7 days',
     screenTime: 'Screen time',
     screenTimeApp: (app: string, minutes: number, opens: number) => `${app}, ${minutes} minutes, ${opens} opens`,
     opens: (n: number) => `${n} ${plural(n, 'open', 'opens')}`,
@@ -483,19 +530,31 @@ export const en = {
     checkInsSent: (n: number) => `Check-ins sent this week: ${n}`,
     brainrot: {
       title: 'Brainrot level',
-      hint: 'Minutes of brainrot and AI-made clips, worked out on this phone.',
+      hint: 'Brainrot and AI-made clips, sorted on this phone.',
       empty: 'Nothing yet. Once you watch some videos, your brainrot minutes appear here.',
-      week: 'This week',
+      today: 'Today',
+      videosUnit: (n: number) => (n === 1 ? 'brainrot video' : 'brainrot videos'),
+      ofVideos: (n: number) => `of ${n} watched`,
+      minutesToday: 'brainrot time',
+      todayA11y: (v: number, all: number, m: number) => `Today: ${v} of ${all} videos were brainrot, ${m} minutes`,
+      session: (m: number, limit: number) => `This session: ${m} of ${limit} min`,
+      sessionOver: (m: number, limit: number) => `This session: ${m} min, past the ${limit} min limit`,
+      sessionA11y: (m: number, limit: number) => `This session, ${m} of ${limit} brainrot minutes`,
+      week: 'Last 7 days',
+      weekA11y: (m: number, pct: number | null) =>
+        `Last 7 days: ${m} brainrot minutes${pct != null ? `, ${pct}% of the minutes you watched` : ''}`,
       share: (pct: number) => `${pct}% of the minutes you watched`,
       chart: 'Brainrot minutes per day',
-      limit: (m: number) => `A check-in box opens after ${m} minutes of brainrot or AI-made clips in one session.`,
-      limitFromPlan: 'Your plan sets this limit each day.',
-      why: 'Why: in a study of 60 adults, 10 minutes of TikTok lowered how often people remembered a planned task from 80% to 49%. A review of 71 studies links heavy short-video use with weaker attention.',
+      limit: (m: number) => `Check-in box after ${m} min of brainrot in one session.`,
+      whyToggle: 'Why this limit',
+      why: 'In a study of 60 adults, 10 minutes of TikTok lowered how often people remembered a planned task from 80% to 49%. A review of 71 studies links heavy short-video use with weaker attention.',
       source: 'Chiossi and others, CHI 2023. Nguyen and others, Psychological Bulletin 2025.',
-      boxes: (n: number) => `Check-in boxes this week: ${n}`,
+      readStudy: (cite: string) => `Read the study: ${cite}`,
+      boxes: (n: number) => `${n} check-in ${n === 1 ? 'box' : 'boxes'} opened`,
     },
     health: 'Steps and sleep',
     steps: 'Steps',
+    stepsCount: (n: number) => `${n.toLocaleString()} steps`,
     stepsAvg: 'Daily average',
     sleep: 'Sleep',
     sleepAvg: 'Average per night',
@@ -516,9 +575,11 @@ export const en = {
     healthSyncing: 'Reading your health data',
     errorTitle: 'Could not load insights',
     errorBody: 'Reading usage from the phone failed. Check that Sukoon is allowed to run and try again.',
-    weekLabel: 'Screen time, last 7 days',
-    totalWeek: (m: number) => `${m} min in the three apps over the last 7 days`,
-    todayOfWeek: (today: number, week: number) => `Today ${today} min. ${week} min over the last 7 days.`,
+    noSourcesBody: 'Every data source is off. Turn one on in Settings and your week appears here.',
+    noSourcesAction: 'Open Settings',
+    weekLabel: 'Screen time',
+    totalWeek: (m: number) => `${m} ${plural(m, 'minute', 'minutes')} in the three apps over the last 7 days`,
+    todayMinutes: (m: number) => `${m} min today`,
     byAppWeek: 'By app, last 7 days',
     day: 'Day',
   },
@@ -529,6 +590,8 @@ export const en = {
     close: 'Close',
     share: 'Share results',
     clear: 'Clear results',
+    clearConfirm: 'Yes, clear results',
+    clearConfirmBody: 'This removes every result on this screen. It cannot be undone.',
     empty: 'No videos processed yet.',
     emptyBody: 'Videos show up here after you scroll with a classifier selected.',
     pending: (n: number) => (n === 0 ? 'All videos processed' : `${n} ${n === 1 ? 'video' : 'videos'} still processing`),
@@ -647,6 +710,10 @@ export const en = {
     shareItems: 'Share items',
     shareThumbs: 'Share thumbnails',
     deleteCaptured: 'Delete captured data',
+    deleteCapturedHint: 'Removes every saved reel and thumbnail from this phone.',
+    deleteCapturedConfirm: 'Yes, delete captured data',
+    deleteCapturedConfirmBody: 'This cannot be undone.',
+    yourData: 'Captured data',
     deletedMsg: 'Captured data deleted.',
     sharingOff: 'Sharing is not available on this phone.',
     noThumbs: 'No thumbnails yet. Scroll a target app with Sukoon open.',
@@ -665,7 +732,7 @@ export const en = {
     },
     framesValue: (kept: number, ocr: number) => `${kept} kept, ${ocr} OCR lines`,
     classifiedValue: (model: string, c: string) => `${model}, confidence ${c}`,
-    tapRaw: 'Tap for raw text',
+    tapRaw: 'Tap for details and raw text',
     noRaw: 'No accessibility text',
     ago: {
       never: 'never',
@@ -881,6 +948,8 @@ export const en = {
     generic: 'Something went wrong. Try again.',
     offline: 'No connection. Showing your starter plan.',
   },
+  /** Breaks: short restorative mini-games (src/i18n/breaks.ts, src/i18n/breaksGames.ts). */
+  breaks,
 } as const;
 
 export type Strings = typeof en;

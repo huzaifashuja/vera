@@ -59,6 +59,9 @@ export type NudgeType =
   | 'screen_time'
   | 'screen_time_over';
 
+/** The open scrolling session, for the live brainrot level. All zero when no session is open. */
+export type SessionStatus = { active: boolean; brainrotMinutes: number; sessionMinutes: number; lastVideoAt: number };
+
 export type NudgeLogEntry = { ts: number; type: NudgeType; minutes: number };
 
 /** One reel / short / video, emitted live when the user moves on from it. */

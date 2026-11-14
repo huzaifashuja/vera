@@ -5,6 +5,7 @@ import { getLatestPlan, getPlanForDay, savePlan, type Plan } from '../db/plans';
 import { loadSettings, type Behavior } from '../db/settings';
 import { t } from '../i18n';
 import { baselineForPlan } from '../plan/baseline';
+import { usageForPlan } from '../plan/limits';
 import { planToNewActions, starterPlan } from '../plan/starterPlan';
 import { addDays, dayKey } from '../streak/dayKey';
 import { computeStreak } from '../streak/streakEngine';
@@ -28,6 +29,8 @@ export type SyncResult = {
   online: boolean;
   /** The brainrot box limit the plan set, in minutes per session. */
   brainrotLimitMin?: number;
+  /** Every check-in limit the plan set (src/plan/limits.ts). */
+  limits?: Record<string, number>;
 };
 
 type PlanResponse = { plan: Plan; model?: string; cached?: boolean };
@@ -173,10 +176,13 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
     const todayRows = await getActionsForDay(day);
     if (todayRows.length > 0 && todayRows.every((r) => r.source === 'plan')) {
       const cached = await getPlanForDay(day);
-      return { source: 'plan', note: cached?.plan.note ?? '', online: true, brainrotLimitMin: cached?.plan.brainrotLimitMin };
+      return { source: 'plan', note: cached?.plan.note ?? '', online: true, brainrotLimitMin: cached?.plan.brainrotLimitMin, limits: cached?.plan.limits };
     }
 
     const { previousDay, history } = await planHistory(day);
+    // Recent videos and minutes per day, for the planner's check-in limits (numbers only, not stored).
+    const recent = await AccessibilityReader.getDailyAggregates(addDays(day, -7), day).catch(() => [] as DailyAggregate[]);
+    const usage = usageForPlan(recent, day, settings);
 
     const { data, error } = await withTimeout(
       supabase.functions.invoke<PlanResponse>('generate-plan', {
@@ -186,6 +192,7 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
           baseline: baselineForPlan(settings.baseline, settings.goals),
           previousDay,
           history,
+          usage,
           language: settings.language,
           localTime: localHhMm(now.getTime()),
           weekday: now.toLocaleDateString('en', { weekday: 'long' }),
@@ -202,7 +209,7 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
 
     await savePlan(day, data.plan, data.model ?? null);
     await replaceDayActions(day, 'plan', planToNewActions(day, data.plan));
-    return { source: 'plan', note: data.plan.note ?? '', online: true, brainrotLimitMin: data.plan.brainrotLimitMin };
+    return { source: 'plan', note: data.plan.note ?? '', online: true, brainrotLimitMin: data.plan.brainrotLimitMin, limits: data.plan.limits };
   } catch (e) {
     return await offline(`error: ${String(e)}`);
   }

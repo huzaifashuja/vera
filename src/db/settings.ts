@@ -1,5 +1,6 @@
 import { getDb } from './index';
 import type { NudgeType } from '../../modules/accessibility-reader';
+import type { LimitKey, PlanLimits } from '../plan/limits';
 import { config } from '../config';
 
 export type Behavior = 'movement' | 'sleep' | 'nutrition' | 'smoking' | 'screen_time';
@@ -73,6 +74,14 @@ export type Settings = {
   screenTimeDailyLimit: number;
   /** Brainrot minutes per session before the box opens, set by the plan agent. Null: .env default. */
   brainrotLimitMin: number | null;
+  /** Minutes in one session before the long-session check-in, from the plan. Null: .env default. */
+  longSessionMin: number | null;
+  /** Minutes after 23:00 before the late-night check-in, from the plan. Null: .env default. */
+  lateNightMin: number | null;
+  /** Limits the user changed themselves: new plans leave these alone (src/plan/limits.ts). */
+  limitsByUser: LimitKey[];
+  /** The latest plan's limits, so the user can go back to them. */
+  planLimits: PlanLimits | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -93,6 +102,10 @@ export const DEFAULT_SETTINGS: Settings = {
   reelDailyLimit: config.reelDailyLimit,
   screenTimeDailyLimit: config.screenTimeDailyLimit,
   brainrotLimitMin: null,
+  longSessionMin: null,
+  lateNightMin: null,
+  limitsByUser: [],
+  planLimits: null,
 };
 
 export async function kvGet(key: string): Promise<string | null> {
@@ -136,6 +149,10 @@ export async function loadSettings(): Promise<Settings> {
     reelDailyLimit,
     screenTimeDailyLimit,
     brainrotLimitMin,
+    longSessionMin,
+    lateNightMin,
+    limitsByUser,
+    planLimits,
   ] = await Promise.all([
     kvGetJson<Behavior[]>('goals', d.goals),
     kvGetJson<BaselineAnswers | null>('baseline', d.baseline),
@@ -154,6 +171,10 @@ export async function loadSettings(): Promise<Settings> {
     kvGetJson<number>('reel_daily_limit', d.reelDailyLimit),
     kvGetJson<number>('screen_time_daily_limit', d.screenTimeDailyLimit),
     kvGetJson<number | null>('brainrot_limit_min', d.brainrotLimitMin),
+    kvGetJson<number | null>('long_session_min', d.longSessionMin),
+    kvGetJson<number | null>('late_night_min', d.lateNightMin),
+    kvGetJson<LimitKey[]>('limits_by_user', d.limitsByUser),
+    kvGetJson<PlanLimits | null>('plan_limits', d.planLimits),
   ]);
   return {
     goals,
@@ -173,6 +194,10 @@ export async function loadSettings(): Promise<Settings> {
     reelDailyLimit,
     screenTimeDailyLimit,
     brainrotLimitMin,
+    longSessionMin,
+    lateNightMin,
+    limitsByUser,
+    planLimits,
   };
 }
 
@@ -194,6 +219,10 @@ const KEYS: { [K in keyof Settings]: string } = {
   reelDailyLimit: 'reel_daily_limit',
   screenTimeDailyLimit: 'screen_time_daily_limit',
   brainrotLimitMin: 'brainrot_limit_min',
+  longSessionMin: 'long_session_min',
+  lateNightMin: 'late_night_min',
+  limitsByUser: 'limits_by_user',
+  planLimits: 'plan_limits',
 };
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void> {

@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { formatGb, useModel } from '../../native/useModel';
 import type { SetupParamList } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
-import { color, font, space } from '../../theme';
+import { color, font, leading, space, text, tracking } from '../../theme';
 import { Body, Heading, Label, MascotImage, Skeleton, SwitchRow } from '../../ui';
 import { Card } from '../../ui/Card';
 import { IconBadge } from '../../ui/IconBadge';
@@ -51,6 +51,7 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
   const ringProgress = state === 'ready' ? 1 : progress;
   const showPercent = state != null && state !== 'unsupported';
   const pct = Math.round(ringProgress * 100);
+  const mascotSize = showPercent ? 92 : 132;
 
   return (
     <SetupFrame
@@ -70,7 +71,7 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
           stroke={12}
           accessibilityLabel={status ? t.setup.model.a11yProgress(pct) : t.setup.model.title}
         >
-          <MascotImage size={showPercent ? 92 : 132} bob={downloading} style={styles.mascot} />
+          <MascotImage size={mascotSize} bob={downloading} style={{ borderRadius: mascotSize / 2 }} />
           {showPercent ? (
             <Text style={styles.percent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {pct}%
@@ -129,7 +130,7 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
             <SwitchRow
               rule={false}
               label={t.setup.model.wifiOnly}
-              hint={t.setup.model.wifiOnlyHint}
+              hint={t.setup.model.wifiOnlyHint(status.total > 0 ? formatGb(status.total) : null)}
               value={settings.modelWifiOnly}
               onValueChange={(v) => {
                 void update('modelWifiOnly', v);
@@ -159,17 +160,16 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
 
 const styles = StyleSheet.create({
   ringWrap: { alignItems: 'center', paddingVertical: space.xs },
-  mascot: { borderRadius: 66 },
   percent: {
     fontFamily: font.hero,
-    fontSize: 48,
-    lineHeight: 54,
-    letterSpacing: -1,
+    fontSize: text.hero,
+    lineHeight: leading.hero,
+    letterSpacing: tracking.hero,
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
   block: { gap: space.sm },
-  gb: { fontFamily: font.displayMedium, fontSize: 24, lineHeight: 30, color: color.ink, fontVariant: ['tabular-nums'] },
+  gb: { fontFamily: font.displayMedium, fontSize: text.lg, lineHeight: leading.lg, color: color.ink, fontVariant: ['tabular-nums'] },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.rule, marginVertical: space.xs },
   banner: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bannerText: { flex: 1, gap: space['2xs'] },

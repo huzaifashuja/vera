@@ -3,10 +3,11 @@ import { ChevronRight } from 'lucide-react-native';
 import { Children, isValidElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { color, font, hitTarget, leading, radius, space, text } from '../theme';
+import { color, font, hitTarget, leading, radius, space, text, tracking } from '../theme';
 import { Card } from './Card';
 import { IconBadge } from './IconBadge';
 import { Body, Label } from './Text';
+import { Toggle } from './Toggle';
 import { Text } from 'react-native';
 
 /** Section title with an optional text action on the end. */
@@ -89,14 +90,25 @@ export function TileGrid({ children }: { children: ReactNode }) {
   );
 }
 
-/** A card holding list items separated by inset dividers. */
-export function ListGroup({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+/**
+ * A card holding list items separated by dividers. Dividers start after the icon by default;
+ * use inset="edge" when the rows have no icon (steppers, plain text).
+ */
+export function ListGroup({
+  children,
+  style,
+  inset = 'icon',
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  inset?: 'icon' | 'edge';
+}) {
   const items = Children.toArray(children).filter(isValidElement);
   return (
     <Card pad={0} style={style}>
       {items.map((c, i) => (
         <View key={i}>
-          {i > 0 ? <View style={styles.divider} /> : null}
+          {i > 0 ? <View style={[styles.divider, inset === 'edge' && styles.dividerEdge]} /> : null}
           {c}
         </View>
       ))}
@@ -114,11 +126,29 @@ type ItemProps = {
   onPress?: () => void;
   chevron?: boolean;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
   tone?: 'ink' | 'warn';
+  /** Makes the whole row a switch: tapping anywhere flips it and TalkBack reads one control. */
+  toggle?: { value: boolean; onValueChange: (v: boolean) => void };
+  disabled?: boolean;
 };
 
 /** One line in a ListGroup: badge, title and subtitle, then a value, switch or chevron. */
-export function ListItem({ icon, fg = color.ink2, bg = color.paper2, title, subtitle, right, onPress, chevron, accessibilityLabel, tone = 'ink' }: ItemProps) {
+export function ListItem({
+  icon,
+  fg = color.ink2,
+  bg = color.paper2,
+  title,
+  subtitle,
+  right,
+  onPress,
+  chevron,
+  accessibilityLabel,
+  accessibilityHint,
+  tone = 'ink',
+  toggle,
+  disabled,
+}: ItemProps) {
   const body = (
     <>
       {icon ? <IconBadge icon={icon} fg={fg} bg={bg} size={38} /> : null}
@@ -129,17 +159,41 @@ export function ListItem({ icon, fg = color.ink2, bg = color.paper2, title, subt
         {subtitle ? <Label numberOfLines={3}>{subtitle}</Label> : null}
       </View>
       {right}
+      {toggle ? (
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Toggle accessibilityLabel={title} value={toggle.value} onValueChange={toggle.onValueChange} disabled={disabled} />
+        </View>
+      ) : null}
       {chevron ? <ChevronRight size={20} color={color.muted} /> : null}
     </>
   );
+  if (toggle) {
+    return (
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={accessibilityLabel ?? (subtitle ? `${title}. ${subtitle}` : title)}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ checked: toggle.value, disabled: !!disabled }}
+        disabled={disabled}
+        onPress={() => toggle.onValueChange(!toggle.value)}
+        android_ripple={{ color: color.hairline }}
+        style={({ pressed }) => [styles.item, pressed && styles.pressed, disabled && styles.off]}
+      >
+        {body}
+      </Pressable>
+    );
+  }
   if (!onPress) return <View style={styles.item}>{body}</View>;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       android_ripple={{ color: color.hairline }}
-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.item, pressed && styles.pressed, disabled && styles.off]}
     >
       {body}
     </Pressable>
@@ -158,7 +212,7 @@ export function Chip({ label, icon: Icon, fg = color.ink2, bg = color.paper2 }: 
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xs },
-  headerText: { fontFamily: font.displayMedium, fontSize: text.md + 2, lineHeight: leading.md + 2, color: color.ink, letterSpacing: -0.3 },
+  headerText: { fontFamily: font.displayMedium, fontSize: text.md + 2, lineHeight: leading.md + 2, color: color.ink, letterSpacing: tracking.head },
   headerAction: { minHeight: hitTarget / 1.5, justifyContent: 'center' },
 
   tile: { gap: space['2xs'], minHeight: 140 },
@@ -173,6 +227,7 @@ const styles = StyleSheet.create({
   gridCell: { flex: 1 },
 
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.rule, marginStart: space.md + 38 + space.sm },
+  dividerEdge: { marginStart: space.md },
   item: {
     minHeight: hitTarget + space.sm,
     flexDirection: 'row',
@@ -181,15 +236,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
   },
-  itemText: { flex: 1, gap: 2 },
+  itemText: { flex: 1, gap: space['3xs'] },
   pressed: { backgroundColor: color.surfaceSunk },
+  off: { opacity: 0.5 },
 
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: space.xs + 2,
-    paddingVertical: 4,
+    gap: space['2xs'],
+    paddingHorizontal: space.xs,
+    paddingVertical: space['2xs'],
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
   },

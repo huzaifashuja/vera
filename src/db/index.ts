@@ -76,6 +76,18 @@ const MIGRATIONS = [
    ALTER TABLE actions ADD COLUMN auto_done INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE actions ADD COLUMN settled INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE actions ADD COLUMN user_set INTEGER NOT NULL DEFAULT 0;`,
+  // 2: breaks (mini-games) played, for the recommender and adaptive levels (src/breaks).
+  `CREATE TABLE IF NOT EXISTS break_sessions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     game TEXT NOT NULL,
+     started_at INTEGER NOT NULL,
+     duration_s INTEGER NOT NULL,
+     completed INTEGER NOT NULL,
+     level INTEGER NOT NULL,
+     score REAL,
+     trigger TEXT
+   );
+   CREATE INDEX IF NOT EXISTS break_sessions_started ON break_sessions (started_at);`,
 ];
 
 async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -116,5 +128,6 @@ export async function clearAllData(): Promise<void> {
     DELETE FROM daily_health;
     DELETE FROM kv;
     DELETE FROM plans;
+    DELETE FROM break_sessions;
   `);
 }

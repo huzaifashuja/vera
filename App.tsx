@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import NetInfo from '@react-native-community/netinfo';
@@ -18,6 +19,15 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { navigationRef } from './src/navigation/types';
 import { AppStateProvider, useApp } from './src/state/AppState';
 import { color, font } from './src/theme';
+
+/**
+ * sukoon:// links. The brainrot box and Suki's notifications open sukoon://breaks?trigger=box
+ * (or notification) to land on the break hub. Every other screen keeps its normal navigation.
+ */
+const linking = {
+  prefixes: ['sukoon://'],
+  config: { screens: { Breaks: 'breaks', Break: 'break/:id' } },
+};
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -135,14 +145,17 @@ export default function App() {
   if (!ready || !settings) return null;
 
   return (
-    <SafeAreaProvider>
-      <AppStateProvider initial={settings}>
-        <StatusBar style="dark" />
-        <NavigationContainer ref={navigationRef} theme={navTheme}>
-          <RootNavigator initial={settings.onboardingDone ? 'Tabs' : 'Setup'} />
-        </NavigationContainer>
-        <Lifecycle />
-      </AppStateProvider>
-    </SafeAreaProvider>
+    // Gesture handler root: the break games drag pieces and press-and-hold (src/breaks/games).
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AppStateProvider initial={settings}>
+          <StatusBar style="dark" />
+          <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking}>
+            <RootNavigator initial={settings.onboardingDone ? 'Tabs' : 'Setup'} />
+          </NavigationContainer>
+          <Lifecycle />
+        </AppStateProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

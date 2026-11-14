@@ -1,32 +1,48 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import brand from '../../assets/brand/sukoon-word.json';
+import mark from '../../assets/brand/sukoon-mark.json';
 import { color, font } from '../theme';
 
 /**
- * The Sukoon logo: the word سكون in brown (Reem Kufi Fun outlines, so no font file is needed),
- * a brass ring above it (the sukūn mark, the small circle Arabic writes for "stillness") and a
- * rose curve below. Same art as the launcher icon from scripts/make-brand.mjs.
+ * The Sukoon mark: dark crescents and a swoosh holding rose flame leaves and a bronze sphere.
+ * Same art as the launcher icon from scripts/make-brand.mjs (assets/brand/sukoon-mark.json).
  */
-const I = brand.icon;
-const WORD_TRANSFORM = `translate(${I.wordX} ${I.wordBaseline}) scale(${I.wordScale}) translate(${-brand.origin.x} ${-brand.origin.y})`;
+const B = mark.bounds;
+const C = mark.colors;
 
-function Art({ ink }: { ink: string }) {
+let uid = 0;
+
+function MarkArt({ fill, ink }: { fill: number; ink?: string }) {
+  const id = `mk${(uid = (uid + 1) % 100000)}`;
+  const s = fill / B.w;
+  const tx = 50 - (B.x + B.w / 2) * s;
+  const ty = 50 - (B.y + B.h / 2) * s;
+  const dark = ink ?? C.dark;
   return (
-    <>
-      <Circle cx={I.ring.cx} cy={I.ring.cy} r={I.ring.r} fill="none" stroke={color.brass} strokeWidth={I.ring.stroke} />
-      <Path transform={WORD_TRANSFORM} fill={ink} d={brand.d} />
-      <Path d={I.smile.d} fill="none" stroke={color.rose} strokeWidth={I.smile.stroke} strokeLinecap="round" />
-    </>
+    <G transform={`translate(${tx} ${ty}) scale(${s})`}>
+      <Defs>
+        <RadialGradient id={id} cx="38%" cy="32%" r="75%">
+          <Stop offset="0" stopColor={C.sphereLight} />
+          <Stop offset="1" stopColor={C.sphereDark} />
+        </RadialGradient>
+      </Defs>
+      {mark.dark.map((d) => (
+        <Path key={d} d={d} fill={dark} stroke={dark} strokeWidth={mark.darkStroke} strokeLinejoin="round" />
+      ))}
+      {mark.rose.map((d) => (
+        <Path key={d} d={d} fill={C.rose} />
+      ))}
+      <Circle cx={mark.sphere.cx} cy={mark.sphere.cy} r={mark.sphere.r} fill={`url(#${id})`} />
+    </G>
   );
 }
 
 type MarkProps = {
   size?: number;
-  /** Draw the rounded tile behind the art (as on the launcher). */
+  /** Draw the rounded sand tile behind the mark (as on the launcher). */
   tile?: boolean;
-  /** Sand letters for a dark surface. */
+  /** Sand strokes for a dark surface. */
   onNight?: boolean;
 };
 
@@ -35,9 +51,7 @@ export function LogoMark({ size = 40, tile = false, onNight = false }: MarkProps
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityElementsHidden importantForAccessibility="no">
       {tile ? <Rect x={0} y={0} width={100} height={100} rx={24} fill={onNight ? color.night : color.paper} /> : null}
-      <G>
-        <Art ink={onNight ? color.paper : color.ink} />
-      </G>
+      <MarkArt fill={tile ? 80 : 96} ink={onNight ? color.paper : undefined} />
     </Svg>
   );
 }
@@ -59,8 +73,8 @@ export function Logo({ size = 40, onNight = false }: { size?: number; onNight?: 
   );
 }
 
-/** The welcome lockup: the icon art large, with "sukoon" in Latin letters under it. */
-export function LogoLockup({ width = 200, onNight = false }: { width?: number; onNight?: boolean }) {
+/** The welcome lockup: the mark large, with "sukoon" under it. */
+export function LogoLockup({ width = 180, onNight = false }: { width?: number; onNight?: boolean }) {
   return (
     <View style={styles.lockup} accessible accessibilityRole="image" accessibilityLabel="Sukoon">
       <LogoMark size={width} onNight={onNight} />
@@ -72,6 +86,6 @@ export function LogoLockup({ width = 200, onNight = false }: { width?: number; o
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   word: { fontFamily: font.display, letterSpacing: -0.5 },
-  lockup: { alignItems: 'center', gap: 0 },
-  latin: { fontFamily: font.display, fontSize: 34, lineHeight: 40, letterSpacing: -0.5, marginTop: -8 },
+  lockup: { alignItems: 'center', gap: 12 },
+  latin: { fontFamily: font.display, fontSize: 40, lineHeight: 46, letterSpacing: -0.5 },
 });

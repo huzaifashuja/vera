@@ -6,7 +6,6 @@ import { t } from '../../i18n';
 import type { SetupParamList } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
 import { GoalPicker } from '../../ui/GoalPicker';
-import { Label } from '../../ui';
 import { SetupFrame } from './SetupFrame';
 
 export default function GoalsScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Goals'>) {
@@ -29,8 +28,8 @@ export default function GoalsScreen({ navigation }: NativeStackScreenProps<Setup
       secondaryLabel={t.common.back}
       onSecondary={() => navigation.goBack()}
     >
+      {/* The body already says to pick one, so a disabled Continue needs no second note. */}
       <GoalPicker value={goals} onChange={setGoals} />
-      {goals.length === 0 ? <Label>{t.setup.goals.needOne}</Label> : null}
     </SetupFrame>
   );
 }

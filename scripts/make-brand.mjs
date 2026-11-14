@@ -1,47 +1,36 @@
-// Renders the Sukoon icon into every raster the app needs (launcher, adaptive icon layers,
-// splash, favicon, notification icon). The icon: the word سكون in brown on sand, a brass ring
-// above it (the sukūn mark, the small circle Arabic writes for "stillness") and a rose curve below.
-// The word's outline lives in assets/brand/sukoon-word.json, shared with src/ui/Logo.tsx.
-// Run: node scripts/make-brand.mjs
+// Renders the Sukoon mark into every raster the app needs: launcher, adaptive icon layers,
+// monochrome icon, splash, favicon and the white notification icon.
+// The mark (dark crescents and swoosh, rose flame leaves, a bronze sphere) lives in
+// assets/brand/sukoon-mark.json, shared with src/ui/Logo.tsx. Run: node scripts/make-brand.mjs
 import { Resvg } from '@resvg/resvg-js';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const W = JSON.parse(readFileSync(join(root, 'assets/brand/sukoon-word.json'), 'utf8'));
-const C = { oud: '#2C241B', sand: '#F4EFEA', brass: '#B4905A', rose: '#C28F83' };
-const I = W.icon;
+const M = JSON.parse(readFileSync(join(root, 'assets/brand/sukoon-mark.json'), 'utf8'));
+const C = M.colors;
+const B = M.bounds;
 
-/** The icon art in a 100 unit box, scaled by `s` around the centre. */
-function art({ ink = C.oud, ring = C.brass, smile = C.rose, s = 1 }) {
-  const t = `translate(${50 - 50 * s} ${50 - 50 * s}) scale(${s})`;
-  const word = `translate(${I.wordX} ${I.wordBaseline}) scale(${I.wordScale}) translate(${-W.origin.x} ${-W.origin.y})`;
-  return `<g transform="${t}">
-    <circle cx="${I.ring.cx}" cy="${I.ring.cy}" r="${I.ring.r}" fill="none" stroke="${ring}" stroke-width="${I.ring.stroke}"/>
-    <path transform="${word}" fill="${ink}" d="${W.d}"/>
-    <path d="${I.smile.d}" fill="none" stroke="${smile}" stroke-width="${I.smile.stroke}" stroke-linecap="round"/>
+/**
+ * The mark centred in a 100 unit box, `fill` percent of the box wide. One colour for every part
+ * (white) makes the silhouette for the notification and monochrome icons.
+ */
+function art({ fill = 80, mono = null } = {}) {
+  const s = fill / B.w;
+  const tx = 50 - (B.x + B.w / 2) * s;
+  const ty = 50 - (B.y + B.h / 2) * s;
+  const dark = mono ?? C.dark;
+  const rose = mono ?? C.rose;
+  const sphere = mono
+    ? `<circle cx="${M.sphere.cx}" cy="${M.sphere.cy}" r="${M.sphere.r}" fill="${mono}"/>`
+    : `<defs><radialGradient id="sp" cx="0.38" cy="0.32" r="0.75"><stop offset="0" stop-color="${C.sphereLight}"/><stop offset="1" stop-color="${C.sphereDark}"/></radialGradient></defs>
+       <circle cx="${M.sphere.cx}" cy="${M.sphere.cy}" r="${M.sphere.r}" fill="url(#sp)"/>`;
+  return `<g transform="translate(${tx} ${ty}) scale(${s})">
+    ${M.dark.map((d) => `<path d="${d}" fill="${dark}" stroke="${dark}" stroke-width="${M.darkStroke}" stroke-linejoin="round"/>`).join('')}
+    ${M.rose.map((d) => `<path d="${d}" fill="${rose}"/>`).join('')}
+    ${sphere}
   </g>`;
-}
-
-const SPLASH_R = 39; // visible radius is about 41 of 100 units; 2 units of margin
-
-/** The icon art rearranged to fit a circle: the word is the widest thing, so it sets the size. */
-function splashArt({ ink = C.oud, ring = C.brass, smile = C.rose } = {}) {
-  const k = 1.13;
-  const wordW = 64 * k; // units across
-  const scale = (I.wordScale * wordW) / 72.6; // 72.6 = the word's width at icon scale
-  const wordTop = 50 - 10.85 * k; // the word sits on the centre line
-  const word = `translate(50 ${wordTop + 18.5 * (scale / I.wordScale)}) scale(${scale}) translate(${-W.origin.x} ${-W.origin.y})`;
-  const ringR = I.ring.r * k;
-  const ringX = 50 + 9.7 * k;
-  const ringY = wordTop - 3 * k - ringR - I.ring.stroke;
-  const sx = 16 * k;
-  const sy = 50 + 16 * k;
-  const smileD = `M${50 - sx} ${sy} C ${50 - sx / 2} ${sy + 6 * k}, ${50 + sx / 2} ${sy + 6 * k}, ${50 + sx} ${sy}`;
-  return `<circle cx="${ringX}" cy="${ringY}" r="${ringR}" fill="none" stroke="${ring}" stroke-width="${I.ring.stroke * k}"/>
-    <path transform="${word}" fill="${ink}" d="${W.d}"/>
-    <path d="${smileD}" fill="none" stroke="${smile}" stroke-width="${I.smile.stroke * k}" stroke-linecap="round"/>`;
 }
 
 const svg = (body, bg = '') =>
@@ -55,23 +44,22 @@ function png(file, svgText, size = 1024) {
   console.log('wrote', file);
 }
 
-const sand = `<rect width="100" height="100" fill="${C.sand}"/>`;
-const white = { ink: '#FFFFFF', ring: '#FFFFFF', smile: '#FFFFFF' };
+const sand = `<rect width="100" height="100" fill="${C.background}"/>`;
 
-png('assets/icon.png', svg(art({}), sand));
-// Adaptive icon: Android shows the middle 66 of 108 units, so the art is scaled to fit inside it.
-png('assets/android-icon-foreground.png', svg(art({ s: 0.66 })));
+png('assets/icon.png', svg(art({ fill: 82 }), sand));
+// Adaptive icon: Android shows the middle 66 of 108 units (and crops to a circle on many phones),
+// so the round mark sits at about 60 percent.
+png('assets/android-icon-foreground.png', svg(art({ fill: 60 })));
 png('assets/android-icon-background.png', svg('', sand));
-png('assets/android-icon-monochrome.png', svg(art({ ...white, s: 0.66 })));
-// Splash: Android 12+ crops the splash icon to a circle (about 82 percent of its width, measured on
-// a Realme RMX3930), so the art there is laid out to fill that circle: the word as wide as fits,
-// the ring and the curve tucked in close. Everything stays within SPLASH_R of the centre.
-png('assets/splash-icon.png', svg(splashArt()));
-png('assets/favicon.png', svg(art({}), sand), 48);
+png('assets/android-icon-monochrome.png', svg(art({ fill: 60, mono: '#FFFFFF' })));
+// Splash: Android 12+ crops the splash icon to a circle about 82 percent wide; the mark is round,
+// so it fills that circle with a small margin.
+png('assets/splash-icon.png', svg(art({ fill: 76 })));
+png('assets/favicon.png', svg(art({ fill: 90 }), sand), 48);
 
 // Notification small icon: white on transparent, one PNG per density (Android tints it).
 const res = 'modules/accessibility-reader/android/src/main/res';
 rmSync(join(root, res, 'drawable/ic_stat_sukoon.xml'), { force: true });
 for (const [dpi, px] of [['mdpi', 24], ['hdpi', 36], ['xhdpi', 48], ['xxhdpi', 72], ['xxxhdpi', 96]]) {
-  png(`${res}/drawable-${dpi}/ic_stat_sukoon.png`, svg(art({ ...white, s: 1.12 })), px);
+  png(`${res}/drawable-${dpi}/ic_stat_sukoon.png`, svg(art({ fill: 96, mono: '#FFFFFF' })), px);
 }

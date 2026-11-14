@@ -35,7 +35,7 @@ import android.widget.TextView
 object BrainrotBox {
   const val TITLE = "Time for a brain break"
 
-  fun body(minutes: Int) = "About $minutes minutes of brainrot or AI-made clips in this session."
+  fun body(minutes: Int) = "Suki here. About $minutes minutes of brainrot or AI-made clips in this session."
 
   private const val WHY =
     "Why it matters: in a study of 60 adults, 10 minutes of TikTok lowered how often people " +
@@ -148,7 +148,8 @@ object BrainrotBox {
     val takeBreak = button("Take a break", primary = true) {
       Diagnostics.log("brainrot box: take a break")
       close()
-      service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+      // Suki's break hub, where she suggests a short break; home screen if the app cannot open.
+      if (!Suki.openBreaks(service, "box")) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
     }
     val keepWatching = button("Keep watching", primary = false) {
       Diagnostics.log("brainrot box: keep watching")

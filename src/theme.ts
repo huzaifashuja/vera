@@ -20,6 +20,8 @@ export const color = {
   roseSoft: '#EBD8D2',
   onRose: '#2C241B',
   warnInk: '#8A3B2E',
+  /** Text on a warnInk fill (the destructive button), 7.5:1. */
+  onWarn: '#FFFCF8',
   scrim: 'rgba(44, 36, 27, 0.4)',
 
   // Cards and widgets
@@ -108,6 +110,10 @@ export const text = {
   lg: 24,
   xl: 29,
   display: 35,
+  /** Page titles at the top of a screen. */
+  title: 40,
+  /** Hairline hero figures on a NightCard. */
+  hero: 48,
 } as const;
 
 /** Line heights per type step (about 1.45 for body, tighter for heads). */
@@ -119,6 +125,15 @@ export const leading = {
   lg: 30,
   xl: 34,
   display: 40,
+  title: 46,
+  hero: 54,
+} as const;
+
+/** Letter spacing for large Fraunces sizes, which read loose at default tracking. */
+export const tracking = {
+  head: -0.3,
+  title: -0.8,
+  hero: -1,
 } as const;
 
 /** Fraunces (soft serif) for heads and figures, Figtree for body and labels. Loaded with expo-font in App.tsx. */

@@ -21,6 +21,7 @@ export type {
   TriageGate,
   NudgeLogEntry,
   NudgeType,
+  SessionStatus,
   DailyAggregate,
   Diagnostics,
   MascotMood,
@@ -65,6 +66,7 @@ const AccessibilityReader = {
 
   hasUsageAccess: () => AccessibilityReaderModule.hasUsageAccess(),
   getDeviceScreenTime: (day: string) => AccessibilityReaderModule.getDeviceScreenTime(day),
+  getSessionStatus: () => AccessibilityReaderModule.getSessionStatus(),
   openUsageAccessSettings: () => AccessibilityReaderModule.openUsageAccessSettings(),
   /** Days as YYYY-MM-DD, inclusive, local time. */
   getDailyAggregates: (fromDay: string, toDay: string) =>

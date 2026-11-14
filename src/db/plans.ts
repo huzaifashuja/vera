@@ -17,6 +17,8 @@ export type Plan = {
   note: string;
   /** Minutes of brainrot in one session before the brainrot box opens, set by the plan agent. */
   brainrotLimitMin?: number;
+  /** Every check-in limit for the day (src/plan/limits.ts). */
+  limits?: Record<string, number>;
 };
 
 export type CachedPlan = { day: string; plan: Plan; model: string | null; fetchedAt: number };

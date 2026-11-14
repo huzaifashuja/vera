@@ -41,6 +41,11 @@
       android:name="expo.modules.accessibilityreader.StreakAlarmReceiver"
       android:exported="false" />
 
+    <!-- Answers to Suki's notification buttons (In 1 hour, Take a break, Keep going). -->
+    <receiver
+      android:name="expo.modules.accessibilityreader.SukiActionReceiver"
+      android:exported="false" />
+
     <receiver
       android:name="expo.modules.accessibilityreader.BootReceiver"
       android:exported="true">

@@ -1,0 +1,62 @@
+import type { DailyAggregate } from '../../../modules/accessibility-reader';
+import { applyPlanLimits, limitSource, limitValue, usageForPlan, usePlanLimit, userSetsLimit, type LimitKey } from '../limits';
+
+const base = {
+  reelDailyLimit: 50,
+  screenTimeDailyLimit: 90,
+  brainrotLimitMin: null as number | null,
+  longSessionMin: null as number | null,
+  lateNightMin: null as number | null,
+  limitsByUser: [] as LimitKey[],
+  planLimits: null,
+};
+const plan = { daily_videos: 70, daily_screen_minutes: 120, brainrot_minutes: 8, long_session_minutes: 20, late_night_minutes: 10 };
+
+describe('check-in limits', () => {
+  test('a plan sets every limit the user has not set', () => {
+    const patch = applyPlanLimits(base, plan)!;
+    expect(patch).toMatchObject({
+      reelDailyLimit: 70,
+      screenTimeDailyLimit: 120,
+      brainrotLimitMin: 8,
+      longSessionMin: 20,
+      lateNightMin: 10,
+      planLimits: plan,
+    });
+  });
+
+  test("the user's own limit stays when a new plan arrives", () => {
+    const s = { ...base, ...userSetsLimit(base, 'daily_videos', 30) };
+    expect(s.limitsByUser).toEqual(['daily_videos']);
+    const patch = applyPlanLimits(s, plan)!;
+    expect(patch.reelDailyLimit).toBeUndefined();
+    expect(patch.screenTimeDailyLimit).toBe(120);
+    expect(limitSource({ ...s, ...patch }, 'daily_videos')).toBe('user');
+    expect(limitSource({ ...s, ...patch }, 'daily_screen_minutes')).toBe('plan');
+  });
+
+  test("going back to the plan's number hands the limit back to the plan", () => {
+    const s = { ...base, planLimits: plan, reelDailyLimit: 30, limitsByUser: ['daily_videos'] as LimitKey[] };
+    const back = usePlanLimit(s, 'daily_videos')!;
+    expect(back).toEqual({ reelDailyLimit: 70, limitsByUser: [] });
+  });
+
+  test('an incomplete or out-of-range answer is clamped or ignored', () => {
+    expect(applyPlanLimits(base, { daily_videos: 70 })).toBeNull();
+    expect(applyPlanLimits(base, { ...plan, daily_videos: 9999 })!.reelDailyLimit).toBe(300);
+  });
+
+  test('without a plan the .env defaults are used', () => {
+    expect(limitValue(base, 'brainrot_minutes')).toBe(10);
+    expect(limitSource(base, 'brainrot_minutes')).toBe('default');
+  });
+
+  test('usage averages past days only, never today', () => {
+    const agg = (day: string, reels: number, mins: number) => ({ day, reels, totalTargetMinutes: mins }) as DailyAggregate;
+    const u = usageForPlan([agg('2026-03-08', 80, 60), agg('2026-03-09', 100, 90), agg('2026-03-10', 500, 400)], '2026-03-10', base);
+    expect(u.days).toBe(2);
+    expect(u.avg_videos_per_day).toBe(90);
+    expect(u.avg_screen_minutes_per_day).toBe(75);
+    expect(u.current_limits.daily_videos).toBe(50);
+  });
+});

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '../../i18n';
-import { color, font, hitTarget, shadow, space } from '../../theme';
+import { color, font, hitTarget, leading, shadow, space, text, tracking } from '../../theme';
 import { Body, Button, Label } from '../../ui';
 import { DuneBackdrop, Reveal } from '../../ui/Atmosphere';
 import { StepDots } from '../../ui/StepDots';
@@ -15,6 +15,8 @@ type Props = {
   primaryLabel: string;
   onPrimary: () => void;
   primaryDisabled?: boolean;
+  /** Shows a spinner on the primary button while its work runs. */
+  primaryLoading?: boolean;
   secondaryLabel?: string;
   onSecondary?: () => void;
   /** Shown as a link beside the step dots, for steps that are optional and still need Back. */
@@ -33,6 +35,7 @@ export function SetupFrame({
   primaryLabel,
   onPrimary,
   primaryDisabled,
+  primaryLoading,
   secondaryLabel,
   onSecondary,
   skipLabel,
@@ -70,7 +73,13 @@ export function SetupFrame({
         </Reveal>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-        <Button label={primaryLabel} onPress={onPrimary} disabled={primaryDisabled} style={styles.primary} />
+        <Button
+          label={primaryLabel}
+          onPress={onPrimary}
+          disabled={primaryDisabled}
+          loading={primaryLoading}
+          style={styles.primary}
+        />
         {secondaryLabel && onSecondary ? (
           <Button variant="secondary" label={secondaryLabel} onPress={onSecondary} style={styles.secondary} />
         ) : null}
@@ -87,9 +96,9 @@ const styles = StyleSheet.create({
   skip: { minHeight: hitTarget, minWidth: hitTarget, justifyContent: 'center' },
   title: {
     fontFamily: font.display,
-    fontSize: 38,
-    lineHeight: 44,
-    letterSpacing: -0.8,
+    fontSize: text.title,
+    lineHeight: leading.title,
+    letterSpacing: tracking.title,
     color: color.ink,
   },
   body: { gap: space.sm },
@@ -101,6 +110,6 @@ const styles = StyleSheet.create({
     ...shadow.card,
     shadowOffset: { width: 0, height: -6 },
   },
-  primary: { minHeight: 56 },
+  primary: { minHeight: hitTarget + space.xs },
   secondary: { borderWidth: 0, backgroundColor: 'transparent' },
 });

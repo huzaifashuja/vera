@@ -7,7 +7,8 @@ import { syncHealth } from '../health';
 import { DEFAULT_SETTINGS, loadSettings, saveSetting, type Settings } from '../db/settings';
 import { recomputeStreak } from '../db/streak';
 import { autoCompleteActions } from '../plan/autoComplete';
-import { clampBrainrotLimit, effectiveBrainrotLimit } from '../plan/brainrot';
+import { clampBrainrotLimit } from '../plan/brainrot';
+import { applyPlanLimits, limitValue } from '../plan/limits';
 import { rescheduleNotifications } from '../streak/notifications';
 import { ensureTodayActions, syncAndPlan, type SyncResult } from '../sync';
 
@@ -34,7 +35,11 @@ function pushNudgeConfig(s: Settings) {
         reelDailyLimit: s.reelDailyLimit,
         reelWarnPercent: config.reelWarnPercent,
         screenTimeDailyLimit: s.screenTimeDailyLimit,
-        nudgeThresholds: { brainrot: effectiveBrainrotLimit(s) },
+        nudgeThresholds: {
+          brainrot: limitValue(s, 'brainrot_minutes'),
+          long_session: limitValue(s, 'long_session_minutes'),
+          late_night: limitValue(s, 'late_night_minutes'),
+        },
       }),
     ).catch(() => {});
   } catch {
@@ -96,7 +101,9 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
         key === 'nudgesOff' ||
         key === 'reelDailyLimit' ||
         key === 'screenTimeDailyLimit' ||
-        key === 'brainrotLimitMin'
+        key === 'brainrotLimitMin' ||
+        key === 'longSessionMin' ||
+        key === 'lateNightMin'
       )
         pushNudgeConfig(next);
       return next;
@@ -133,10 +140,19 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
       } catch {
         // As above.
       }
-      const limit = clampBrainrotLimit(result.brainrotLimitMin);
-      if (limit != null && limit !== s.brainrotLimitMin) {
-        await saveSetting('brainrotLimitMin', limit);
-        const next = { ...s, brainrotLimitMin: limit };
+      // Every check-in limit comes from the plan, except the ones the user set themselves.
+      const patch =
+        applyPlanLimits(s, result.limits) ??
+        (() => {
+          // A plan from before the full set of limits: only its brainrot limit.
+          const limit = clampBrainrotLimit(result.brainrotLimitMin);
+          return limit != null && limit !== s.brainrotLimitMin && !s.limitsByUser.includes('brainrot_minutes')
+            ? { brainrotLimitMin: limit }
+            : null;
+        })();
+      if (patch) {
+        for (const [k, v] of Object.entries(patch)) await saveSetting(k as keyof Settings, v as never);
+        const next = { ...s, ...patch };
         setSettings(next);
         pushNudgeConfig(next);
       }

@@ -8,8 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AccessibilityReader, { type ClassifierId, type EvalRow } from '../../modules/accessibility-reader';
 import { t } from '../i18n';
 import { color, font, space } from '../theme';
-import { Body, Button, EmptyState, Heading, Label, Screen } from '../ui';
-import { Card } from '../ui/Card';
+import { Body, Button, Card, ConfirmPanel, EmptyState, Heading, Label, PageHeader, Screen } from '../ui';
 import { SegmentedPicker } from '../ui/SegmentedPicker';
 import { formatMs, summarize, type Spread } from '../utils/evalStats';
 
@@ -90,6 +89,7 @@ export default function EvalsScreen() {
   const [pending, setPending] = useState(0);
   const [filter, setFilter] = useState<Filter>('all');
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const e = t.evals;
 
   const refresh = useCallback(async () => {
@@ -144,17 +144,16 @@ export default function EvalsScreen() {
 
   const clear = async () => {
     await AccessibilityReader.clearEvals().catch(() => {});
+    setConfirmClear(false);
     await refresh();
   };
 
   return (
     <View style={styles.root}>
-      <Screen contentStyle={styles.content}>
+      {/* The footer below handles the bottom inset. */}
+      <Screen contentStyle={styles.content} padBottom={false}>
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {e.title}
-          </Text>
-          <Body tone="ink2">{e.body}</Body>
+          <PageHeader title={e.title} subtitle={e.body} />
           <Label tone="brass" accessibilityLiveRegion="polite">
             {e.pending(pending)}
           </Label>
@@ -176,11 +175,35 @@ export default function EvalsScreen() {
         {message ? <Label accessibilityLiveRegion="polite">{message}</Label> : null}
       </Screen>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-        <View style={styles.buttons}>
-          <Button variant="secondary" label={e.share} onPress={() => void share()} disabled={rows.length === 0} style={styles.button} />
-          <Button variant="secondary" label={e.clear} onPress={() => void clear()} disabled={rows.length === 0} style={styles.button} />
-        </View>
-        <Button label={e.close} onPress={() => navigation.goBack()} />
+        {confirmClear ? (
+          <ConfirmPanel
+            body={e.clearConfirmBody}
+            confirmLabel={e.clearConfirm}
+            cancelLabel={t.common.cancel}
+            onConfirm={() => void clear()}
+            onCancel={() => setConfirmClear(false)}
+          />
+        ) : (
+          <>
+            <View style={styles.buttons}>
+              <Button
+                variant="secondary"
+                label={e.share}
+                onPress={() => void share()}
+                disabled={rows.length === 0}
+                style={styles.button}
+              />
+              <Button
+                variant="secondary"
+                label={e.clear}
+                onPress={() => setConfirmClear(true)}
+                disabled={rows.length === 0}
+                style={styles.button}
+              />
+            </View>
+            <Button label={e.close} onPress={() => navigation.goBack()} />
+          </>
+        )}
       </View>
     </View>
   );
@@ -190,7 +213,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.paper },
   content: { gap: space.md },
   header: { gap: space.xs },
-  title: { fontFamily: font.display, fontSize: 38, lineHeight: 44, color: color.ink, letterSpacing: -0.8 },
   stack: { gap: space.xs },
   metric: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
   metricLabel: { flex: 1 },

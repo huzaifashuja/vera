@@ -8,11 +8,12 @@ import {
   CigaretteOff,
   Clapperboard,
   Clock,
+  Repeat,
   Footprints,
-  HeartHandshake,
   Moon,
   Smartphone,
   Sparkles,
+  Leaf,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
@@ -29,15 +30,18 @@ import { rescheduleNotifications } from '../streak/notifications';
 import { buildStrip, type StreakState, type StripDay } from '../streak/streakEngine';
 import { ensureTodayActions } from '../sync';
 import { useApp } from '../state/AppState';
-import { color, font, goalTint, hitTarget, leading, radius, space, text, type GoalKey } from '../theme';
-import { Body, EmptyState, ErrorState, Label, MascotImage, ProgressBar, Screen, Skeleton } from '../ui';
+import { color, font, goalTint, hitTarget, leading, space, text, tracking, type GoalKey } from '../theme';
+import { Body, EmptyState, ErrorState, Label, Screen, Skeleton } from '../ui';
 import { LogoMark } from '../ui/Logo';
 import { MascotTip } from '../ui/MascotTip';
+import { loadBrainrotToday, type BrainrotToday } from '../plan/brainrotToday';
+import { limitValue } from '../plan/limits';
 import { Reveal } from '../ui/Atmosphere';
 import { Card } from '../ui/Card';
 import { IconBadge } from '../ui/IconBadge';
 import { StreakHero } from '../ui/StreakHero';
-import { Chip, SectionHeader, StatTile, TileGrid } from '../ui/Widgets';
+import { Chip, ListGroup, ListItem, SectionHeader, StatTile, TileGrid } from '../ui/Widgets';
+import { navigationRef } from '../navigation/types';
 
 const GOAL_ICON: Record<GoalKey, LucideIcon> = {
   movement: Activity,
@@ -55,6 +59,8 @@ type Loaded = {
   screenMin: number | null;
   steps: number | null;
   reels: number | null;
+  /** Today's brainrot videos and minutes, and the open session. */
+  rot: BrainrotToday;
   /** Today's readings for measurable tasks (whole-phone screen time comes only from here). */
   measures: DayMeasures;
 };
@@ -99,12 +105,13 @@ export default function TodayScreen() {
     try {
       const today = dayKey(new Date());
       if (settings.goals.length > 0) await ensureTodayActions();
-      const [actions, result, plan, nums, deviceMin] = await Promise.all([
+      const [actions, result, plan, nums, deviceMin, rot] = await Promise.all([
         getActionsForDay(today),
         recomputeStreak(),
         getPlanForDay(today),
         todayNumbers(today),
         AccessibilityReader.getDeviceScreenTime(today).catch(() => null),
+        loadBrainrotToday(today),
       ]);
       const source = actions[0]?.source;
       const note = plan?.plan.note || (source === 'starter' ? t.starter.note : '');
@@ -116,6 +123,7 @@ export default function TodayScreen() {
           strip: buildStrip(result.outcomes, today),
           note,
           ...nums,
+          rot,
           measures: {
             steps: nums.steps,
             short_video_minutes: nums.screenMin,
@@ -196,7 +204,9 @@ export default function TodayScreen() {
           goals={settings.goals as GoalKey[]}
           onInsights={() => navigation.navigate('Insights' as never)}
           reelLimit={settings.reelDailyLimit}
+          brainrotLimit={limitValue(settings, 'brainrot_minutes')}
           onFeed={() => navigation.navigate('Feed' as never)}
+          onBreak={() => navigationRef.navigate('Breaks', { trigger: 'today' })}
         />
       )}
     </Screen>
@@ -222,7 +232,9 @@ function Ready({
   onToggle,
   onChooseGoals,
   onInsights,
+  onBreak,
   reelLimit,
+  brainrotLimit,
   onFeed,
   goals,
 }: {
@@ -233,27 +245,44 @@ function Ready({
   onToggle: (a: ActionRow) => void;
   onChooseGoals: () => void;
   onInsights: () => void;
+  onBreak: () => void;
   reelLimit: number;
+  brainrotLimit: number;
   onFeed: () => void;
   goals: GoalKey[];
 }) {
-  const { state, strip, actions, note, screenMin, steps, reels, measures } = data;
+  const { state, strip, actions, note, screenMin, steps, reels, measures, rot } = data;
   const paused = state.status === 'paused';
   const doneCount = actions.filter((a) => a.done_at != null).length;
   const untilDay = state.repairUntilDay ? weekdayName(state.repairUntilDay) : null;
 
+  // Suki says one thing at a time: repair, a restored streak, a milestone, then the day's nudge.
   const m = t.today.mascot;
   const late = new Date().getHours() >= 20;
-  const tip = paused
-    ? m.repair(state.pausedStreak)
-    : actions.length > 0 && doneCount === actions.length
-      ? m.allDone
-      : doneCount > 0
-        ? m.counted
-        : state.current > 0
-          ? m.keep(state.current)
-          : m.start;
-  const tipDetail = !paused && doneCount === 0 && late && actions.length > 0 ? m.lateDetail : undefined;
+  const milestone = state.milestoneToday;
+  let tip: string | null = null;
+  let tipDetail: string | undefined;
+  if (paused) {
+    tip = m.repair(state.pausedStreak);
+    tipDetail = untilDay ? t.today.repairUntil(untilDay) : undefined;
+  } else if (restored != null) {
+    tip = t.today.restored(restored);
+  } else if (milestone) {
+    tip = t.today.milestoneBody[milestone] ?? t.today.milestoneTitle(milestone);
+  } else if (actions.length > 0) {
+    tip =
+      doneCount === actions.length
+        ? m.allDone
+        : doneCount > 0
+          ? m.counted
+          : state.current > 0
+            ? m.keep(state.current)
+            : m.start;
+    tipDetail = doneCount === 0 && late ? m.lateDetail : undefined;
+  }
+  const hasCapture = reels != null;
+  const rotOver = rot.session.active && rot.session.brainrotMinutes >= brainrotLimit;
+  const reelsOver = reelLimit > 0 && (reels ?? 0) >= reelLimit;
 
   return (
     <View style={styles.gap}>
@@ -261,65 +290,43 @@ function Ready({
         <StreakHero state={state} strip={strip} done={doneCount} total={actions.length} />
       </Reveal>
 
-      {actions.length > 0 ? (
+      {tip ? (
         <Reveal index={1}>
-          <MascotTip message={tip} detail={tipDetail} tone={paused ? 'rose' : 'surface'} />
+          <MascotTip
+            message={tip}
+            detail={tipDetail}
+            tone={paused || restored != null ? 'rose' : 'surface'}
+            bob={!paused && restored == null && !!milestone}
+          />
         </Reveal>
       ) : null}
 
-      {paused ? (
-        <Card tone="rose" flat>
-          <View style={styles.banner}>
-            <IconBadge icon={HeartHandshake} fg={color.night} bg={color.rose} size={40} />
-            <View style={styles.bannerText}>
-              <Body>{t.today.repairBanner(state.pausedStreak)}</Body>
-              {untilDay ? <Label tone="ink2">{t.today.repairUntil(untilDay)}</Label> : null}
-            </View>
-          </View>
-        </Card>
-      ) : null}
-
-      {restored != null ? (
-        <Card tone="rose" flat>
-          <View style={styles.banner}>
-            <IconBadge icon={Sparkles} fg={color.night} bg={color.rose} size={40} />
-            <Body style={styles.bannerText}>{t.today.restored(restored)}</Body>
-          </View>
-        </Card>
-      ) : null}
-
-      {state.milestoneToday ? (
-        <Card>
-          <View style={styles.banner}>
-            <MascotImage size={72} />
-            <View style={styles.bannerText}>
-              <Text style={styles.milestoneTitle}>{t.today.milestoneTitle(state.milestoneToday)}</Text>
-              <Body tone="ink2">{t.today.milestoneBody[state.milestoneToday] ?? ''}</Body>
-            </View>
-          </View>
-        </Card>
-      ) : null}
-
-      <Reveal index={1} style={styles.sectionHead}>
-        <SectionHeader title={t.today.actionsTitle} action={t.today.editGoals} onAction={onChooseGoals} />
-        {goals.length > 0 ? <GoalChips goals={goals} actions={actions} /> : null}
-        {note ? <Label accessibilityLabel={`${t.today.planNote}: ${note}`}>{note}</Label> : null}
-      </Reveal>
-
       {actions.length === 0 ? (
-        <Card>
-          <EmptyState
-            mascot
-            title={t.today.emptyTitle}
-            body={t.today.emptyBody}
-            actionLabel={t.today.emptyAction}
-            onAction={onChooseGoals}
-          />
-        </Card>
+        <Reveal index={2} style={[styles.sectionHead, styles.gap]}>
+          <SectionHeader title={t.today.actionsTitle} />
+          <Card>
+            {/* Suki appears once per screen: here only when she has nothing else to say. */}
+            <EmptyState
+              mascot={!tip}
+              title={t.today.emptyTitle}
+              body={goals.length > 0 ? t.today.emptyBodyGoals : t.today.emptyBody}
+              actionLabel={goals.length > 0 ? t.today.editGoals : t.today.emptyAction}
+              onAction={onChooseGoals}
+            />
+          </Card>
+        </Reveal>
       ) : (
+        <Reveal index={2} style={styles.sectionHead}>
+          <SectionHeader title={t.today.actionsTitle} action={t.today.editGoals} onAction={onChooseGoals} />
+          {goals.length > 0 ? <GoalChips goals={goals} actions={actions} /> : null}
+          {note ? <Label accessibilityLabel={`${t.today.planNote}: ${note}`}>{note}</Label> : null}
+        </Reveal>
+      )}
+
+      {actions.length === 0 ? null : (
         <View style={styles.list}>
           {actions.map((a, i) => (
-            <Reveal key={a.id} index={i + 2}>
+            <Reveal key={a.id} index={i + 3}>
               <ActionCard
                 action={a}
                 open={expanded === a.id}
@@ -332,13 +339,13 @@ function Ready({
         </View>
       )}
 
-      <Reveal index={actions.length + 2} style={styles.gap}>
+      <Reveal index={actions.length + 3} style={styles.gap}>
         <SectionHeader title={t.today.soFar} action={t.today.seeInsights} onAction={onInsights} />
         <TileGrid>
           <StatTile
             icon={Clapperboard}
-            fg={reelLimit > 0 && (reels ?? 0) >= reelLimit ? color.roseInk : color.screen}
-            bg={reelLimit > 0 && (reels ?? 0) >= reelLimit ? color.roseSoft : color.screenSoft}
+            fg={reelsOver ? color.roseInk : color.screen}
+            bg={reelsOver ? color.roseSoft : color.screenSoft}
             label={t.reelLimit.today}
             value={reels != null ? String(reels) : t.today.noReading}
             unit={reels != null && reelLimit > 0 ? t.today.ofLimit(reelLimit) : undefined}
@@ -353,6 +360,17 @@ function Ready({
             unit={screenMin != null ? t.today.minUnit : undefined}
             onPress={onInsights}
           />
+          <StatTile
+            icon={Repeat}
+            fg={rotOver ? color.roseInk : color.screen}
+            bg={rotOver ? color.roseSoft : color.screenSoft}
+            label={t.today.brainrotTile}
+            // No capture row for today means nothing was measured, so no zero either.
+            value={hasCapture ? String(rot.minutes) : t.today.noReading}
+            unit={hasCapture ? t.today.minUnit : undefined}
+            caption={hasCapture ? t.today.brainrotCaption(rot.videos) : undefined}
+            onPress={onInsights}
+          />
           {steps != null ? (
             <StatTile
               icon={Footprints}
@@ -364,6 +382,18 @@ function Ready({
             />
           ) : null}
         </TileGrid>
+        {/* Suki's breaks: she picks a short reset for this moment (src/screens/breaks). */}
+        <ListGroup>
+          <ListItem
+            icon={Leaf}
+            fg={color.brassInk}
+            bg={color.brassSoft}
+            title={t.today.breakRow}
+            subtitle={t.today.breakRowHint}
+            onPress={onBreak}
+            chevron
+          />
+        </ListGroup>
       </Reveal>
     </View>
   );
@@ -425,7 +455,6 @@ function ActionCard({
   const goal = (action.behavior in goalTint ? action.behavior : 'movement') as GoalKey;
   const tint = goalTint[goal];
   const Icon = GOAL_ICON[goal];
-  const goalLabel = t.behaviors[goal]?.label ?? '';
   const progress = targetLine(action, measures);
 
   return (
@@ -435,7 +464,6 @@ function ActionCard({
       accessibilityHint={t.today.tapForWhy}
       accessibilityState={{ expanded: open }}
       tone={done ? 'sunk' : 'surface'}
-      style={styles.actionCard}
     >
       <View style={styles.actionLine}>
         <IconBadge icon={Icon} fg={tint.fg} bg={tint.bg} size={44} />
@@ -443,9 +471,6 @@ function ActionCard({
           <Text style={[styles.actionTitle, done && styles.actionTitleDone]}>{action.title}</Text>
           <View style={styles.chips}>
             <Chip icon={Clock} label={t.today.actionMinutes(action.minutes)} />
-            {goalLabel ? (
-              <Chip label={goalLabel} fg={tint.fg === color.smoking ? color.roseInk : color.ink2} bg={tint.bg} />
-            ) : null}
             {done && action.auto_done === 1 ? <Chip icon={Sparkles} label={t.today.autoDone} /> : null}
           </View>
           {progress ? <Label tone="ink2">{progress}</Label> : null}
@@ -497,32 +522,23 @@ const styles = StyleSheet.create({
     gap: space.md,
     marginBottom: space['2xs'],
   },
-  headerText: { flex: 1, gap: 2 },
+  headerText: { flex: 1, gap: space['3xs'] },
   greeting: {
     fontFamily: font.display,
-    fontSize: 40,
-    lineHeight: 46,
+    fontSize: text.title,
+    lineHeight: leading.title,
     color: color.ink,
-    letterSpacing: -0.8,
+    letterSpacing: tracking.title,
   },
   gap: { gap: space.md },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  bannerText: { flex: 1, gap: space['2xs'] },
-  milestoneTitle: {
-    fontFamily: font.displayMedium,
-    fontSize: text.lg,
-    lineHeight: leading.lg,
-    color: color.ink,
-  },
   sectionHead: { gap: space['2xs'], marginTop: space.xs },
   list: { gap: space.sm },
-  actionCard: { paddingVertical: space.md },
   actionLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   actionText: { flex: 1, gap: space.xs },
   actionTitle: {
     fontFamily: font.bodyMedium,
     fontSize: text.body,
-    lineHeight: leading.body - 2,
+    lineHeight: leading.body,
     color: color.ink,
   },
   actionTitleDone: { color: color.muted, textDecorationLine: 'line-through' },
@@ -532,7 +548,8 @@ const styles = StyleSheet.create({
     height: hitTarget,
     borderRadius: hitTarget / 2,
     borderWidth: 2,
-    borderColor: color.rule,
+    // brassInk keeps the empty ring above 3:1 on the card, so it reads as something to tap.
+    borderColor: color.brassInk,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: color.surface,
@@ -545,38 +562,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.rule,
     gap: space.sm,
-    borderRadius: radius.part,
   },
-  detailBlock: { gap: 2 },
-  centerNote: { textAlign: 'center' },
-  reelCard: { gap: space.sm },
-  goalRow: { gap: space.sm, paddingVertical: space['2xs'], paddingEnd: space.md },
-  goalCard: { width: 128, gap: 2, borderWidth: 2 },
-  goalCardOpen: { borderColor: 'transparent' },
-  goalCardDone: { backgroundColor: color.brassSoft, borderColor: color.brass },
-  goalTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: space.xs },
-  goalCheck: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: color.brass,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  goalLabel: {
-    fontFamily: font.displayMedium,
-    fontSize: text.body - 1,
-    lineHeight: leading.body - 4,
-    color: color.ink,
-  },
-  goalStatus: { fontFamily: font.body, fontSize: text.xs + 1, lineHeight: leading.xs + 2, color: color.muted },
-  reelTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  reelText: { flex: 1, gap: 2 },
-  reelFigure: {
-    fontFamily: font.display,
-    fontSize: text.xl,
-    lineHeight: leading.xl,
-    color: color.ink,
-    fontVariant: ['tabular-nums'],
-  },
+  detailBlock: { gap: space['3xs'] },
+  goalRow: { gap: space.xs, paddingVertical: space['2xs'], paddingEnd: space.md },
 });

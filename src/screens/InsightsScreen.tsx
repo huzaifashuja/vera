@@ -1,13 +1,16 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   Activity,
   BedDouble,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Footprints,
   HeartPulse,
   Camera,
+  Moon,
   Music2,
   PlugZap,
   Smartphone,
@@ -28,9 +31,12 @@ import { getGrantedTypes, requestTypes, syncHealth } from '../health';
 import { t } from '../i18n';
 import { addDays, dayKey, minutesOfDay } from '../streak/dayKey';
 import { effectiveBrainrotLimit, rotMinutes } from '../plan/brainrot';
+import { brainrotFromAggregate, type BrainrotToday } from '../plan/brainrotToday';
+import { doiUrl, REFERENCES } from '../research/references';
+import { limitSource } from '../plan/limits';
 import { useApp } from '../state/AppState';
-import { color, font, leading, radius, space, text } from '../theme';
-import { Body, EmptyState, ErrorState, Label, Screen, Skeleton } from '../ui';
+import { color, font, hitTarget, leading, radius, space, text } from '../theme';
+import { Body, EmptyState, ErrorState, Label, ProgressBar, Screen, Skeleton } from '../ui';
 import { Reveal } from '../ui/Atmosphere';
 import { Card } from '../ui/Card';
 import { IconBadge } from '../ui/IconBadge';
@@ -84,6 +90,8 @@ type Data = {
   tones: Partial<Record<ContentTone, number>>;
   checkIns: number;
   brainrotByDay: number[];
+  /** Today's brainrot videos and minutes, and the open session. */
+  rotToday: BrainrotToday;
   brainrotBoxes: number;
   reels: number;
   health: DailyHealth[];
@@ -103,6 +111,16 @@ function median(xs: number[]): number | null {
 
 const clock = (min: number) =>
   `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+/** A day key read as a weekday name, so screen readers do not spell out "2026-11-14". */
+function dayName(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long' });
+}
+
+/** One spoken sentence for a week chart: "Monday, 12 minutes. Tuesday, ..." */
+const chartLabel = (title: string, days: string[], values: number[], say: (v: number) => string) =>
+  `${title}: ${days.map((d, i) => `${dayName(d)}, ${say(values[i] ?? 0)}`).join('. ')}`;
 
 async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> {
   const to = dayKey(new Date());
@@ -157,6 +175,10 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
     .sort((a, b) => b[1] - a[1]);
   const dailyMinutes = days.map((d) => byDay.get(d) ?? 0);
   const brainrotByDay = days.map((d) => Math.round(brainrotDay.get(d) ?? 0));
+  const rotToday = brainrotFromAggregate(
+    aggs.find((a) => a.day === to),
+    await AccessibilityReader.getSessionStatus().catch(() => null),
+  );
 
   let health: DailyHealth[] = [];
   let healthConnected = false;
@@ -174,6 +196,7 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
     tones,
     checkIns,
     brainrotByDay,
+    rotToday,
     brainrotBoxes,
     reels,
     health,
@@ -210,6 +233,9 @@ export default function InsightsScreen() {
     }
   };
 
+  const { sources } = settings;
+  const nothingOn = !sources.usage && !sources.capture && !sources.health;
+
   return (
     <Screen contentStyle={styles.content}>
       <View style={styles.headerText}>
@@ -218,7 +244,18 @@ export default function InsightsScreen() {
           {t.insights.title}
         </Text>
       </View>
-      {view.kind === 'loading' ? (
+      {nothingOn ? (
+        <Reveal index={0}>
+          <NoticeCard
+            mascot
+            icon={Smartphone}
+            title={t.insights.noDataTitle}
+            body={t.insights.noSourcesBody}
+            actionLabel={t.insights.noSourcesAction}
+            onAction={() => navigation.navigate('Settings' as never)}
+          />
+        </Reveal>
+      ) : view.kind === 'loading' ? (
         <View style={styles.gap} accessibilityLabel={t.common.loading} accessibilityRole="progressbar">
           <Skeleton height={250} />
           <Skeleton height={140} />
@@ -251,7 +288,9 @@ export default function InsightsScreen() {
           {settings.sources.capture && !config.focusTwoLabels ? (
             <ToneSection tones={view.data.tones} checkIns={view.data.checkIns} />
           ) : null}
-          {settings.sources.capture && config.focusTwoLabels ? <BrainrotSection data={view.data} /> : null}
+          {settings.sources.capture && config.focusTwoLabels ? (
+            <BrainrotSection data={view.data} quietEmpty={screenTimeEmpty(view.data, settings.sources.usage)} />
+          ) : null}
           {settings.sources.health ? <HealthSection data={view.data} onConnect={connectHealth} /> : null}
         </>
       )}
@@ -282,6 +321,12 @@ function NoticeCard({
       </View>
     </Card>
   );
+}
+
+/** True when the screen time section already shows the "nothing to show yet" notice. */
+function screenTimeEmpty(data: Data, usageOn: boolean): boolean {
+  const total = APPS.reduce((s, a) => s + data.appTotals[a].minutes, 0);
+  return usageOn && data.hasUsage && total === 0 && data.reels === 0;
 }
 
 function ScreenTimeSection({
@@ -325,28 +370,31 @@ function ScreenTimeSection({
     );
   }
   const maxApp = Math.max(...APPS.map((a) => data.appTotals[a].minutes), 1);
+  const todayMin = data.dailyMinutes[data.dailyMinutes.length - 1] ?? 0;
   return (
     <>
       <Reveal index={0}>
         <NightCard>
-          <View accessible accessibilityLabel={`${t.insights.screenTime}, ${t.insights.totalWeek(total)}`}>
+          <View
+            accessible
+            accessibilityLabel={`${t.insights.screenTime}, ${t.insights.totalWeek(total)}. ${t.insights.todayMinutes(todayMin)}`}
+          >
             <Text style={styles.heroLabel}>{t.insights.weekLabel}</Text>
             <View style={styles.heroFigure}>
-              <Text style={styles.heroNumber}>{total}</Text>
+              <Text style={styles.heroNumber} numberOfLines={1} adjustsFontSizeToFit>
+                {total}
+              </Text>
               <Text style={styles.heroUnit}>{t.common.min}</Text>
             </View>
-            <Text style={styles.heroCaption}>
-              {t.insights.todayOfWeek(data.dailyMinutes[data.dailyMinutes.length - 1] ?? 0, total)}
-            </Text>
+            <Text style={styles.heroCaption}>{t.insights.todayMinutes(todayMin)}</Text>
           </View>
           <View style={styles.heroChart}>
             <WeekBars
               days={data.days}
               values={data.dailyMinutes}
+              format={(v) => t.common.minShort(v)}
               surface="night"
-              accessibilityLabel={`${t.insights.screenTime}: ${data.days
-                .map((d, i) => `${d}, ${t.common.minutes(data.dailyMinutes[i] ?? 0)}`)
-                .join('. ')}`}
+              accessibilityLabel={chartLabel(t.insights.screenTime, data.days, data.dailyMinutes, t.common.minutes)}
             />
           </View>
         </NightCard>
@@ -361,7 +409,11 @@ function ScreenTimeSection({
               <View
                 key={a}
                 accessible
-                accessibilityLabel={t.insights.screenTimeApp(t.apps[a], v.minutes, v.opens)}
+                accessibilityLabel={
+                  v.lateNight > 0
+                    ? `${t.insights.screenTimeApp(t.apps[a], v.minutes, v.opens)}, ${t.insights.lateNight(v.lateNight)}`
+                    : t.insights.screenTimeApp(t.apps[a], v.minutes, v.opens)
+                }
                 style={[styles.appRow, i > 0 && styles.appRule]}
               >
                 <View style={styles.appLine}>
@@ -430,14 +482,24 @@ function CategorySection({ categories }: { categories: [ContentCategory, number]
   );
 }
 
-/** The app's one category for now: minutes of brainrot, the session limit and why it is set there. */
-function BrainrotSection({ data }: { data: Data }) {
+/**
+ * The app's one category for now. Today leads (largest figures), the last 7 days follow at a
+ * smaller size, and the session limit sits in a one-line footnote with the research behind it
+ * one tap away.
+ */
+function BrainrotSection({ data, quietEmpty }: { data: Data; quietEmpty: boolean }) {
   const b = t.insights.brainrot;
+  const { settings } = useApp();
+  const [whyOpen, setWhyOpen] = useState(false);
   const week = data.brainrotByDay.reduce((s, m) => s + m, 0);
   const watched = Math.round(Object.values(data.tones).reduce((s, m) => s + (m ?? 0), 0));
   const pct = watched > 0 ? Math.round((week / watched) * 100) : null;
-  const { settings } = useApp();
   const limit = effectiveBrainrotLimit(settings);
+  const source = limitSource(settings, 'brainrot_minutes');
+  const from = source === 'user' ? t.limits.fromYou : source === 'plan' ? t.limits.fromPlan : t.limits.fromDefault;
+  // The screen time notice above already says there is nothing yet; do not say it twice.
+  const showEmpty = watched === 0 && !quietEmpty;
+  const hasBody = watched > 0 || showEmpty;
   return (
     <Reveal index={2} style={styles.gap}>
       <View style={styles.sectionHead}>
@@ -445,36 +507,104 @@ function BrainrotSection({ data }: { data: Data }) {
         <Label>{b.hint}</Label>
       </View>
       <Card>
-        {watched === 0 ? (
-          <Body tone="ink2">{b.empty}</Body>
-        ) : (
+        {watched > 0 ? (
           <View style={styles.catList}>
-            <View accessible accessibilityLabel={`${b.week}: ${t.common.minutes(week)}`} style={styles.sectionHead}>
-              <Label tone="ink2">{b.week}</Label>
-              <View style={styles.brainrotFigure}>
-                <Text style={styles.brainrotNumber}>{week}</Text>
-                <Text style={styles.catMinutes}>{t.common.minUnit}</Text>
+            <TodayRot rot={data.rotToday} limit={limit} />
+            <View style={[styles.sectionHead, styles.weekBlock]}>
+              <View accessible accessibilityLabel={b.weekA11y(week, pct)} style={styles.sectionHead}>
+                <Label tone="ink2">{b.week}</Label>
+                <View style={styles.brainrotFigure}>
+                  <Text style={styles.weekNumber}>{week}</Text>
+                  <Text style={styles.catMinutes}>{t.common.minUnit}</Text>
+                </View>
+                {pct != null ? <Label>{b.share(pct)}</Label> : null}
               </View>
-              {pct != null ? <Body tone="ink2">{b.share(pct)}</Body> : null}
+              <View style={styles.weekChart}>
+                <WeekBars
+                  days={data.days}
+                  values={data.brainrotByDay}
+                  format={(v) => t.common.minShort(v)}
+                  accessibilityLabel={chartLabel(b.chart, data.days, data.brainrotByDay, t.common.minutes)}
+                />
+              </View>
+              {data.brainrotBoxes > 0 ? <Label tone="ink2">{b.boxes(data.brainrotBoxes)}</Label> : null}
             </View>
-            <WeekBars
-              days={data.days}
-              values={data.brainrotByDay}
-              accessibilityLabel={`${b.chart}: ${data.days
-                .map((d, i) => `${d}, ${t.common.minutes(data.brainrotByDay[i] ?? 0)}`)
-                .join('. ')}`}
-            />
-            {data.brainrotBoxes > 0 ? <Body tone="ink2">{b.boxes(data.brainrotBoxes)}</Body> : null}
           </View>
-        )}
-        <View style={[styles.sectionHead, styles.footnote]}>
-          {limit > 0 ? <Body>{b.limit(limit)}</Body> : null}
-          {limit > 0 && settings.brainrotLimitMin != null ? <Label>{b.limitFromPlan}</Label> : null}
-          <Label>{b.why}</Label>
-          <Label>{b.source}</Label>
+        ) : showEmpty ? (
+          <Body tone="ink2">{b.empty}</Body>
+        ) : null}
+        <View style={[styles.sectionHead, hasBody && styles.footnote]}>
+          {limit > 0 ? <Label tone="ink2">{`${b.limit(limit)} ${from}`}</Label> : null}
+          <Pressable
+            onPress={() => setWhyOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: whyOpen }}
+            accessibilityLabel={b.whyToggle}
+            style={styles.whyToggle}
+          >
+            <Text style={styles.whyText}>{b.whyToggle}</Text>
+            {whyOpen ? (
+              <ChevronUp size={18} color={color.brassInk} />
+            ) : (
+              <ChevronDown size={18} color={color.brassInk} />
+            )}
+          </Pressable>
+          {whyOpen ? (
+            <View style={styles.sectionHead}>
+              <Label tone="ink2">{b.why}</Label>
+              {/* The two studies behind the limit, verified on doi.org (src/research/references.ts). */}
+              {[REFERENCES.chiossi2023, REFERENCES.nguyen2025].map((ref) => (
+                <Pressable
+                  key={ref.id}
+                  onPress={() => void Linking.openURL(doiUrl(ref))}
+                  accessibilityRole="link"
+                  accessibilityLabel={b.readStudy(ref.cite)}
+                  style={styles.studyLink}
+                >
+                  <Text style={styles.studyText}>{b.readStudy(ref.cite)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
       </Card>
     </Reveal>
+  );
+}
+
+/** Today in plain counts, then the open session against the box limit. */
+function TodayRot({ rot, limit }: { rot: BrainrotToday; limit: number }) {
+  const b = t.insights.brainrot;
+  const s = rot.session;
+  const sessionMin = Math.round(s.brainrotMinutes);
+  return (
+    <View style={styles.todayBlock}>
+      <Label tone="ink2">{b.today}</Label>
+      <View accessible accessibilityLabel={b.todayA11y(rot.videos, rot.allVideos, rot.minutes)} style={styles.rotRow}>
+        <View style={styles.rotFigure}>
+          <Text style={styles.brainrotNumber} numberOfLines={1} adjustsFontSizeToFit>
+            {rot.videos}
+          </Text>
+          <Label tone="ink2">{b.videosUnit(rot.videos)}</Label>
+          <Label>{b.ofVideos(rot.allVideos)}</Label>
+        </View>
+        <View style={styles.rotFigure}>
+          <View style={styles.brainrotFigure}>
+            <Text style={styles.brainrotNumber} numberOfLines={1} adjustsFontSizeToFit>
+              {rot.minutes}
+            </Text>
+            <Text style={styles.catMinutes}>{t.common.minUnit}</Text>
+          </View>
+          <Label tone="ink2">{b.minutesToday}</Label>
+        </View>
+      </View>
+      {s.active && limit > 0 ? (
+        <View style={styles.sectionHead}>
+          <ProgressBar progress={Math.min(1, sessionMin / limit)} accessibilityLabel={b.sessionA11y(sessionMin, limit)} />
+          <Label tone="ink2">{sessionMin >= limit ? b.sessionOver(sessionMin, limit) : b.session(sessionMin, limit)}</Label>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -577,13 +707,7 @@ function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void 
           />
         ) : null}
         {sleep.length > 0 && bed != null ? (
-          <StatTile
-            icon={BedDouble}
-            fg={color.sleep}
-            bg={color.sleepSoft}
-            label={t.insights.bedtime}
-            value={clock(bed)}
-          />
+          <StatTile icon={Moon} fg={color.sleep} bg={color.sleepSoft} label={t.insights.bedtime} value={clock(bed)} />
         ) : null}
         {sleep.length > 0 && wake != null ? (
           <StatTile icon={Sunrise} fg={color.sleep} bg={color.sleepSoft} label={t.insights.wake} value={clock(wake)} />
@@ -602,7 +726,7 @@ function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void 
           <StatTile
             icon={HeartPulse}
             fg={color.roseInk}
-            bg={color.smokingSoft}
+            bg={color.roseSoft}
             label={t.insights.restingHr}
             value={t.insights.bpm(avg(hr) ?? 0)}
           />
@@ -620,7 +744,8 @@ function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void 
           <WeekBars
             days={data.days}
             values={stepValues}
-            accessibilityLabel={`${t.insights.steps}: ${data.days.map((d, i) => `${d}, ${stepValues[i]}`).join('. ')}`}
+            format={(v) => t.insights.stepsCount(v)}
+            accessibilityLabel={chartLabel(t.insights.steps, data.days, stepValues, t.insights.stepsCount)}
           />
         </Card>
       ) : null}
@@ -639,10 +764,11 @@ function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void 
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space.md },
-  headerText: { gap: 2, marginBottom: space['2xs'] },
+  // Sections sit 24 apart (plus the header's own 8); a header sits 12 above its card.
+  content: { gap: space.lg },
+  headerText: { gap: space['3xs'] },
   title: { fontFamily: font.display, fontSize: 40, lineHeight: 46, color: color.ink, letterSpacing: -0.8 },
-  gap: { gap: space.md },
+  gap: { gap: space.sm },
   sectionHead: { gap: space['2xs'] },
   notice: { alignItems: 'center', gap: space.xs, paddingTop: space.sm },
 
@@ -677,6 +803,17 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   catList: { gap: space.md },
+  todayBlock: { gap: space.xs },
+  studyLink: { minHeight: hitTarget, justifyContent: 'center', alignSelf: 'flex-start' },
+  studyText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk, textDecorationLine: 'underline' },
+  rotRow: { flexDirection: 'row', gap: space.lg },
+  rotFigure: { flex: 1, gap: space['3xs'] },
+  weekChart: { paddingTop: space.xs },
+  weekBlock: {
+    paddingTop: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.hairline,
+  },
   footnote: {
     marginTop: space.md,
     paddingTop: space.md,
@@ -692,6 +829,21 @@ const styles = StyleSheet.create({
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
+  weekNumber: {
+    fontFamily: font.display,
+    fontSize: text.display,
+    lineHeight: leading.display,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  whyToggle: {
+    minHeight: hitTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space['2xs'],
+  },
+  whyText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk },
   barBlock: { gap: space.xs },
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   catName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

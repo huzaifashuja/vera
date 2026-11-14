@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '../../i18n';
 import type { SetupParamList } from '../../navigation/types';
-import { color, font, leading, radius, shadow, space, text } from '../../theme';
+import { color, font, hitTarget, leading, radius, space, text } from '../../theme';
 import { Body, Button } from '../../ui';
 import { LogoLockup } from '../../ui/Logo';
 import { MascotTip } from '../../ui/MascotTip';
@@ -62,7 +62,8 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Set
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-        <Reveal index={6}>
+        {/* Arrives with the hero, not after the list, so it can be tapped straight away. */}
+        <Reveal index={2}>
           <Button label={w.cta} onPress={() => navigation.navigate('Goals')} style={styles.cta} />
         </Reveal>
       </View>
@@ -97,5 +98,5 @@ const styles = StyleSheet.create({
   features: { gap: space.sm },
   feature: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   featureText: { flex: 1 },
-  cta: { minHeight: 56 },
+  cta: { minHeight: hitTarget + space.xs },
 });

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  ChevronLeft,
   Activity,
   BatteryCharging,
   ChevronDown,
@@ -27,15 +26,27 @@ import AccessibilityReader, {
 } from '../../modules/accessibility-reader';
 import { t } from '../i18n';
 import { navigationRef } from '../navigation/types';
-import { color, font, hitTarget, leading, space, text } from '../theme';
-import { Body, Button, EmptyState, Heading, Label, Screen, Skeleton } from '../ui';
-import { Reveal } from '../ui/Atmosphere';
-import { Card } from '../ui/Card';
+import { color, font, hitTarget, leading, space, text, tracking } from '../theme';
+import {
+  Body,
+  Button,
+  Card,
+  Chip,
+  ConfirmPanel,
+  EmptyState,
+  Heading,
+  IconBadge,
+  Label,
+  ListGroup,
+  ListItem,
+  NightCard,
+  PageHeader,
+  Reveal,
+  Screen,
+  SectionHeader,
+  Skeleton,
+} from '../ui';
 import { ClassifierPicker } from '../ui/ClassifierPicker';
-import { IconBadge } from '../ui/IconBadge';
-import { NightCard } from '../ui/NightCard';
-import { Toggle } from '../ui/Toggle';
-import { Chip, ListGroup, ListItem, SectionHeader } from '../ui/Widgets';
 import {
   clearThumbnails,
   createThumbnailsZip,
@@ -90,6 +101,7 @@ export default function CaptureScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const refreshItems = useCallback(async () => {
     try {
@@ -162,6 +174,7 @@ export default function CaptureScreen() {
       await AccessibilityReader.deleteAllCaptured();
       clearThumbnails();
       await refreshItems();
+      setConfirmDelete(false);
       return t.capture.deletedMsg;
     });
 
@@ -190,24 +203,15 @@ export default function CaptureScreen() {
 
   return (
     <Screen contentStyle={styles.content}>
-      {navigationRef.isReady() && navigationRef.canGoBack() ? (
-        <Pressable
-          onPress={() => navigationRef.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel={t.common.back}
-          hitSlop={8}
-          style={styles.back}
-        >
-          <ChevronLeft size={22} color={color.brassInk} />
-          <Text style={styles.backText}>{t.tabs.settings}</Text>
-        </Pressable>
-      ) : null}
-      <View style={styles.headerText}>
-        <Label>{t.capture.subtitle}</Label>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t.capture.title}
-        </Text>
-      </View>
+      <PageHeader
+        title={t.capture.title}
+        subtitle={t.capture.subtitle}
+        back={
+          navigationRef.isReady() && navigationRef.canGoBack()
+            ? { label: t.tabs.settings, accessibilityLabel: t.common.back, onPress: () => navigationRef.goBack() }
+            : undefined
+        }
+      />
 
       <Reveal index={0}>
         <NightCard>
@@ -240,22 +244,17 @@ export default function CaptureScreen() {
       </Reveal>
 
       <Reveal index={1}>
-        <Card tone={paused ? 'rose' : 'surface'}>
-          <View style={styles.pauseRow}>
-            <IconBadge
-              icon={PauseCircle}
-              fg={paused ? color.night : color.brassInk}
-              bg={paused ? color.rose : color.brassSoft}
-              size={44}
-            />
-            <Text style={styles.pauseText}>{t.capture.pauseAll}</Text>
-            <Toggle
-              accessibilityLabel={t.capture.pauseA11y}
-              value={paused}
-              onValueChange={(v) => void togglePaused(v)}
-            />
-          </View>
-        </Card>
+        {/* Rose while paused, so a paused capture shows at a glance. */}
+        <ListGroup style={paused ? styles.pausedGroup : undefined}>
+          <ListItem
+            icon={PauseCircle}
+            fg={paused ? color.night : color.brassInk}
+            bg={paused ? color.rose : color.brassSoft}
+            title={t.capture.pauseAll}
+            accessibilityLabel={t.capture.pauseA11y}
+            toggle={{ value: paused, onValueChange: (v) => void togglePaused(v) }}
+          />
+        </ListGroup>
       </Reveal>
 
       <Reveal index={2} style={styles.gap}>
@@ -268,13 +267,8 @@ export default function CaptureScreen() {
               fg={color.screen}
               bg={color.screenSoft}
               title={t.apps[key]}
-              right={
-                <Toggle
-                  accessibilityLabel={t.capture.readApp(t.apps[key])}
-                  value={settings?.apps[key] ?? true}
-                  onValueChange={(v) => void toggleApp(key, v)}
-                />
-              }
+              accessibilityLabel={t.capture.readApp(t.apps[key])}
+              toggle={{ value: settings?.apps[key] ?? true, onValueChange: (v) => void toggleApp(key, v) }}
             />
           ))}
         </ListGroup>
@@ -375,6 +369,7 @@ export default function CaptureScreen() {
       ) : null}
 
       <Reveal index={5} style={styles.gap}>
+        <SectionHeader title={t.capture.yourData} />
         <ListGroup>
           <ListItem
             icon={Share2}
@@ -392,15 +387,29 @@ export default function CaptureScreen() {
             chevron
             onPress={guard(onShareThumbs)}
           />
-          <ListItem
-            icon={Trash2}
-            fg={color.warnInk}
-            bg={color.roseSoft}
-            tone="warn"
-            title={t.capture.deleteCaptured}
-            onPress={guard(onDelete)}
-          />
         </ListGroup>
+        {confirmDelete ? (
+          <ConfirmPanel
+            body={t.capture.deleteCapturedConfirmBody}
+            confirmLabel={t.capture.deleteCapturedConfirm}
+            cancelLabel={t.common.cancel}
+            onConfirm={guard(onDelete)}
+            onCancel={() => setConfirmDelete(false)}
+            busy={busy}
+          />
+        ) : (
+          <ListGroup>
+            <ListItem
+              icon={Trash2}
+              fg={color.warnInk}
+              bg={color.roseSoft}
+              tone="warn"
+              title={t.capture.deleteCaptured}
+              subtitle={t.capture.deleteCapturedHint}
+              onPress={() => setConfirmDelete(true)}
+            />
+          </ListGroup>
+        )}
         {message ? <Label accessibilityLiveRegion="polite">{message}</Label> : null}
       </Reveal>
 
@@ -441,44 +450,51 @@ export default function CaptureScreen() {
                   <Chip label={categoryLabel} fg={chip.fg} bg={chip.bg} />
                   {item.tone && item.tone !== 'neutral' ? <Chip label={t.tones[item.tone] ?? item.tone} /> : null}
                   {item.aiGenerated ? (
-                    <Chip label={t.capture.aiGenerated} fg={color.roseInk} bg={color.roseSoft} />
+                    <Chip label={t.capture.aiGenerated} fg={color.ink2} bg={color.roseSoft} />
                   ) : null}
                   {item.triage === 'glance' ? <Chip label={t.capture.skimmed} /> : null}
                   {notVideo ? null : <Chip label={t.capture.classifiedValue(item.model, item.confidence.toFixed(2))} />}
                 </View>
-                <View style={styles.fields}>
-                  <Field label={t.capture.fieldLabels.caption} value={p.titleOrCaption} />
-                  <Field label={t.capture.fieldLabels.hashtags} value={p.hashtags.join(' ')} />
-                  <Field label={t.capture.fieldLabels.creator} value={p.creator} />
-                  <Field label={t.capture.fieldLabels.onScreen} value={p.ocrOverlayText.join('\n')} />
-                  <Field
-                    label={t.capture.fieldLabels.frames}
-                    value={t.capture.framesValue(item.frameCount, item.ocrTexts.length)}
-                  />
-                  <Field
-                    label={t.capture.decidedBy}
-                    value={t.capture.gates[item.triage ?? 'rules'] ?? item.triage ?? ''}
-                  />
-                  {item.signals ? <Field label={t.capture.signalsFound} value={item.signals} /> : null}
-                  {item.modelRaw ? (
+                {!open ? (
+                  <View style={styles.fields}>
+                    {p.titleOrCaption ? (
+                      <Body tone="ink2" numberOfLines={2} style={styles.preview}>
+                        {p.titleOrCaption}
+                      </Body>
+                    ) : null}
+                    <Label style={styles.raw}>{t.capture.tapRaw}</Label>
+                  </View>
+                ) : (
+                  <View style={styles.fields}>
+                    <Field label={t.capture.fieldLabels.caption} value={p.titleOrCaption} />
+                    <Field label={t.capture.fieldLabels.hashtags} value={p.hashtags.join(' ')} />
+                    <Field label={t.capture.fieldLabels.creator} value={p.creator} />
+                    <Field label={t.capture.fieldLabels.onScreen} value={p.ocrOverlayText.join('\n')} />
                     <Field
-                      label={t.capture.modelAnswer}
-                      value={`${item.modelRaw.replace(/```(json)?/g, '').trim()}${
-                        item.modelMs != null
-                          ? `
-${t.capture.modelTime(Math.round(item.modelMs / 100) / 10)}`
-                          : ''
-                      }`}
+                      label={t.capture.fieldLabels.frames}
+                      value={t.capture.framesValue(item.frameCount, item.ocrTexts.length)}
                     />
-                  ) : null}
-                  {open ? (
+                    <Field
+                      label={t.capture.decidedBy}
+                      value={t.capture.gates[item.triage ?? 'rules'] ?? item.triage ?? ''}
+                    />
+                    {item.signals ? <Field label={t.capture.signalsFound} value={item.signals} /> : null}
+                    {item.modelRaw ? (
+                      <Field
+                        label={t.capture.modelAnswer}
+                        value={`${item.modelRaw.replace(/```(json)?/g, '').trim()}${
+                          item.modelMs != null
+                            ? `
+${t.capture.modelTime(Math.round(item.modelMs / 100) / 10)}`
+                            : ''
+                        }`}
+                      />
+                    ) : null}
                     <Label tone="ink2" style={styles.raw}>
                       {`${p.script}: ${item.texts.join('\n') || t.capture.noRaw}`}
                     </Label>
-                  ) : (
-                    <Label style={styles.raw}>{t.capture.tapRaw}</Label>
-                  )}
-                </View>
+                  </View>
+                )}
               </Card>
             );
           })}
@@ -489,12 +505,8 @@ ${t.capture.modelTime(Math.round(item.modelMs / 100) / 10)}`
 }
 
 const styles = StyleSheet.create({
-  back: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: hitTarget, alignSelf: 'flex-start' },
-  backText: { fontFamily: font.bodyMedium, fontSize: text.body, color: color.brassInk },
-  content: { gap: space.md },
-  headerText: { gap: 2, marginBottom: space['2xs'] },
-  title: { fontFamily: font.display, fontSize: 40, lineHeight: 46, color: color.ink, letterSpacing: -0.8 },
-  gap: { gap: space.md },
+  content: { gap: space.lg },
+  gap: { gap: space.sm },
   stack: { gap: space.xs },
 
   statusTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
@@ -504,11 +516,17 @@ const styles = StyleSheet.create({
   statusDot: { width: 12, height: 12, borderRadius: 6 },
   dotOn: { backgroundColor: color.brassGlow },
   dotOff: { backgroundColor: color.rose },
-  statusValue: { fontFamily: font.hero, fontSize: 48, lineHeight: 54, letterSpacing: -1, color: color.onNight },
+  statusValue: {
+    fontFamily: font.hero,
+    fontSize: text.hero,
+    lineHeight: leading.hero,
+    letterSpacing: tracking.hero,
+    color: color.onNight,
+  },
   statusHint: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
 
+  pausedGroup: { backgroundColor: color.roseSoft },
   pauseRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: hitTarget },
-  pauseText: { flex: 1, fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.ink },
   cardButton: { marginTop: space.sm },
 
   diagHeader: {
@@ -542,5 +560,6 @@ const styles = StyleSheet.create({
   fieldRow: { flexDirection: 'row', marginTop: space['3xs'], gap: space.xs, minHeight: hitTarget / 3 },
   fieldLabel: { width: 112 },
   fieldValue: { flex: 1, fontSize: text.sm, lineHeight: leading.sm },
+  preview: { fontSize: text.sm, lineHeight: leading.sm },
   raw: { marginTop: space['2xs'] },
 });

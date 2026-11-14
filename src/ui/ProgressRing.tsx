@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 
@@ -6,6 +6,8 @@ import { color, dur, ease } from '../theme';
 import { useReduceMotion } from './useReduceMotion';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+let next = 0;
 
 type Props = {
   /** 0 to 1. */
@@ -19,9 +21,15 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** Circular progress with a brass gradient arc. Children sit in the middle. */
+/**
+ * Circular progress with a brass gradient arc. Children sit in the middle.
+ * Without an accessibilityLabel the ring is decoration and its parent should describe it.
+ */
 export function ProgressRing({ progress, size = 72, stroke = 7, track = color.paper3, fill, children, accessibilityLabel }: Props) {
   const reduce = useReduceMotion();
+  // Each ring gets its own gradient id so two rings on one screen never share a definition.
+  const [gradientId] = useState(() => `ring${next++}`);
+  const labelled = !!accessibilityLabel;
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -44,15 +52,15 @@ export function ProgressRing({ progress, size = 72, stroke = 7, track = color.pa
 
   return (
     <View
-      accessible={!!accessibilityLabel}
-      accessibilityRole="progressbar"
+      accessible={labelled}
+      accessibilityRole={labelled ? 'progressbar' : undefined}
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
+      accessibilityValue={labelled ? { min: 0, max: 100, now: Math.round(clamped * 100) } : undefined}
       style={{ width: size, height: size }}
     >
       <Svg width={size} height={size}>
         <Defs>
-          <LinearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={color.brassGlow} />
             <Stop offset="1" stopColor={color.brass} />
           </LinearGradient>
@@ -62,7 +70,7 @@ export function ProgressRing({ progress, size = 72, stroke = 7, track = color.pa
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={fill ?? 'url(#ring)'}
+          stroke={fill ?? `url(#${gradientId})`}
           strokeWidth={stroke}
           strokeLinecap="round"
           fill="none"

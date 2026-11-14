@@ -53,6 +53,9 @@ class AccessibilityReaderModule : Module() {
     }
 
     // Whole-phone screen time for one local day, in minutes. Null without usage access.
+    // The open scrolling session: brainrot and total minutes so far (WellbeingWatch).
+    AsyncFunction("getSessionStatus") { WellbeingWatch.sessionStatus() }
+
     AsyncFunction("getDeviceScreenTime") { day: String ->
       UsageStatsCollector.deviceScreenMinutes(context, DayKeys.startOf(day), DayKeys.endOf(day))
     }

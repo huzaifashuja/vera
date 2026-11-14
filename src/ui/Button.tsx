@@ -7,7 +7,8 @@ import { Label } from './Text';
 type Props = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  /** 'danger' is for the one irreversible action on a confirm step. */
+  variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
   loading?: boolean;
   icon?: ReactNode;
@@ -15,7 +16,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Pill button. Primary is brass with oud text; secondary is a hairline outline. */
+/** Pill button. Primary is brass with oud text, secondary a brass outline, danger warn red with light text. */
 export function Button({
   label,
   onPress,
@@ -39,15 +40,19 @@ export function Button({
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [
         styles.base,
-        variant === 'primary' ? styles.primary : styles.secondary,
+        styles[variant],
         pressed && styles.pressed,
         disabled && styles.disabled,
         focused && styles.focus,
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={color.onBrass} /> : <View style={styles.icon}>{icon}</View>}
-      <Label tone="ink">
+      {loading ? (
+        <ActivityIndicator color={variant === 'danger' ? color.onWarn : color.onBrass} />
+      ) : icon ? (
+        <View style={styles.icon}>{icon}</View>
+      ) : null}
+      <Label tone="ink" style={variant === 'danger' ? styles.onDanger : undefined}>
         {label}
       </Label>
     </Pressable>
@@ -66,6 +71,8 @@ const styles = StyleSheet.create({
   },
   primary: { backgroundColor: color.brass },
   secondary: { borderWidth: 1, borderColor: color.brassInk, backgroundColor: color.paper },
+  danger: { backgroundColor: color.warnInk },
+  onDanger: { color: color.onWarn },
   pressed: { opacity: 0.82 },
   disabled: { opacity: 0.5 },
   focus: { borderWidth: 2, borderColor: color.ink },

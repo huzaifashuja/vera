@@ -32,6 +32,12 @@ object StreakNotifier {
     Diagnostics.log("streak notifications scheduled: ${future.size}")
   }
 
+  /** One more reminder on top of the schedule (Suki's "In 1 hour" button). */
+  fun add(ctx: Context, item: Item) {
+    save(ctx, load(ctx).filter { it.id != item.id } + item)
+    arm(ctx, item)
+  }
+
   fun cancelAll(ctx: Context) {
     val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     load(ctx).forEach { am.cancel(pendingIntent(ctx, it)) }
@@ -58,21 +64,22 @@ object StreakNotifier {
         }
       )
     }
-    val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let {
-      PendingIntent.getActivity(ctx, id.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
-    }
-    val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
-      .setContentTitle(item.title)
-      .setContentText(item.body)
-      .setStyle(NotificationCompat.BigTextStyle().bigText(item.body))
-      .setSmallIcon(R.drawable.ic_stat_sukoon)
-      .setLargeIcon(BitmapFactory.decodeResource(ctx.resources, mascotFor(ctx, item.mood)))
-      .setContentIntent(open)
-      .setAutoCancel(true)
+    // Suki says it, with two answers: open the plan now, or hear from her again in an hour.
+    val notificationId = id.hashCode()
+    val builder = Suki.builder(ctx, CHANNEL_ID, item.title, item.body, mascotFor(ctx, item.mood))
       .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-      .build()
+    Suki.openAction(ctx, "Open my plan")?.let { builder.addAction(it) }
+    builder.addAction(
+      Suki.action(ctx, "In 1 hour", SukiActionReceiver.ACTION_LATER, notificationId) {
+        putExtra("itemId", item.id)
+        putExtra("title", item.title)
+        putExtra("body", item.body)
+        putExtra("mood", item.mood)
+      }
+    )
+    val notification = builder.build()
     try {
-      manager.notify(id.hashCode(), notification)
+      manager.notify(notificationId, notification)
     } catch (_: SecurityException) {
       // Notifications not allowed by the user.
     }
