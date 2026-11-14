@@ -57,7 +57,9 @@ export type NudgeType =
   /** The daily screen time limit: heads-up, reached, and every 30 minutes over. */
   | 'screen_time_near'
   | 'screen_time'
-  | 'screen_time_over';
+  | 'screen_time_over'
+  /** Once a night, after the in-bed limit (default 10) of minutes watched lying down between 21:00 and 06:00 (an estimate). */
+  | 'in_bed';
 
 /** The open scrolling session, for the live brainrot level. All zero when no session is open. */
 export type SessionStatus = { active: boolean; brainrotMinutes: number; sessionMinutes: number; lastVideoAt: number };
@@ -152,7 +154,8 @@ export type DailyAggregate = {
   nudges: Partial<Record<NudgeType, number>>;
   /** ai_generated and glance (skimmed): minutes and videos that day. */
   /** rot: brainrot or AI-made videos, each counted once (the brainrot level). */
-  flags?: Partial<Record<'ai_generated' | 'glance' | 'rot', { minutes: number; reels: number }>>;
+  /** in_bed: videos watched lying down between 21:00 and 06:00, estimated from how the phone was held. */
+  flags?: Partial<Record<'ai_generated' | 'glance' | 'rot' | 'in_bed', { minutes: number; reels: number }>>;
   screenTime: Partial<Record<ContentApp, AppScreenTime>>;
   totalTargetMinutes: number;
   reels: number;

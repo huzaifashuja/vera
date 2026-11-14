@@ -78,6 +78,8 @@ export type Settings = {
   longSessionMin: number | null;
   /** Minutes after 23:00 before the late-night check-in, from the plan. Null: .env default. */
   lateNightMin: number | null;
+  /** Minutes of short videos in bed before the in-bed check-in, from the plan. Null: research default 10. */
+  inBedMin: number | null;
   /** Limits the user changed themselves: new plans leave these alone (src/plan/limits.ts). */
   limitsByUser: LimitKey[];
   /** The latest plan's limits, so the user can go back to them. */
@@ -104,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   brainrotLimitMin: null,
   longSessionMin: null,
   lateNightMin: null,
+  inBedMin: null,
   limitsByUser: [],
   planLimits: null,
 };
@@ -151,6 +154,7 @@ export async function loadSettings(): Promise<Settings> {
     brainrotLimitMin,
     longSessionMin,
     lateNightMin,
+    inBedMin,
     limitsByUser,
     planLimits,
   ] = await Promise.all([
@@ -173,6 +177,7 @@ export async function loadSettings(): Promise<Settings> {
     kvGetJson<number | null>('brainrot_limit_min', d.brainrotLimitMin),
     kvGetJson<number | null>('long_session_min', d.longSessionMin),
     kvGetJson<number | null>('late_night_min', d.lateNightMin),
+    kvGetJson<number | null>('in_bed_min', d.inBedMin),
     kvGetJson<LimitKey[]>('limits_by_user', d.limitsByUser),
     kvGetJson<PlanLimits | null>('plan_limits', d.planLimits),
   ]);
@@ -196,6 +201,7 @@ export async function loadSettings(): Promise<Settings> {
     brainrotLimitMin,
     longSessionMin,
     lateNightMin,
+    inBedMin,
     limitsByUser,
     planLimits,
   };
@@ -221,6 +227,7 @@ const KEYS: { [K in keyof Settings]: string } = {
   brainrotLimitMin: 'brainrot_limit_min',
   longSessionMin: 'long_session_min',
   lateNightMin: 'late_night_min',
+  inBedMin: 'in_bed_min',
   limitsByUser: 'limits_by_user',
   planLimits: 'plan_limits',
 };

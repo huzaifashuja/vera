@@ -152,6 +152,7 @@ export const en = {
       screen_time: 'Screen time limit reached',
       screen_time_near: 'Close to your screen time limit',
       screen_time_over: 'Past your screen time limit',
+      in_bed: 'Scrolling in bed',
     } as Record<string, string>,
   },
 
@@ -478,6 +479,7 @@ export const en = {
       brainrot_minutes: 'Brainrot per session',
       long_session_minutes: 'Long session',
       late_night_minutes: 'Late-night scrolling',
+      in_bed_minutes: 'Scrolling in bed',
     } as Record<string, string>,
     value: {
       daily_videos: (n: number) => String(n),
@@ -485,6 +487,7 @@ export const en = {
       brainrot_minutes: (m: number) => `${m} min`,
       long_session_minutes: (m: number) => `${m} min`,
       late_night_minutes: (m: number) => `${m} min`,
+      in_bed_minutes: (m: number) => `${m} min`,
     } as Record<string, (n: number) => string>,
     hint: {
       daily_videos: (pct: number) => (pct > 0 ? `Heads-up at ${pct}%, then a note at the limit and past it.` : 'A note at the limit and past it.'),
@@ -492,6 +495,7 @@ export const en = {
       brainrot_minutes: () => 'Then the check-in box opens.',
       long_session_minutes: () => 'A note after this long in one session.',
       late_night_minutes: () => 'A note after this long scrolling after 23:00.',
+      in_bed_minutes: () => 'Suki checks in after this long on short videos while lying in bed in the evening.',
     } as Record<string, (pct: number) => string>,
     fromPlan: 'Set by your plan today.',
     fromYou: 'Set by you.',
@@ -551,6 +555,9 @@ export const en = {
       source: 'Chiossi and others, CHI 2023. Nguyen and others, Psychological Bulletin 2025.',
       readStudy: (cite: string) => `Read the study: ${cite}`,
       boxes: (n: number) => `${n} check-in ${n === 1 ? 'box' : 'boxes'} opened`,
+      /** Minutes watched lying down at night (an estimate from how the phone was held) and the study's 5 to 4 ratio. */
+      inBed: (m: number, later: number) =>
+        `${m} min of short videos in bed today, estimated from how you held the phone. In one study, every 5 min of phone use in bed went with falling asleep about 4 min later, so roughly ${later} min later to sleep.`,
     },
     health: 'Steps and sleep',
     steps: 'Steps',

@@ -119,7 +119,11 @@ export function suggestBreaks(ctx: BreakContext): Suggestion[] {
     if (id === last) add(id, -1.5);
   }
 
-  return BREAK_IDS.map((id) => ({ id, score: Math.round((score.get(id) ?? 0) * 100) / 100, reasons: reasons.get(id)!.slice(0, 2) }))
+  // Situational reasons (the measured moment) explain better than personal ones, so they go first.
+  const personal = (k: ReasonKey) => k === 'you_finish_it' || k === 'new_for_you';
+  const ordered = (id: BreakId) =>
+    [...reasons.get(id)!].sort((a, b) => Number(personal(a.key)) - Number(personal(b.key))).slice(0, 2);
+  return BREAK_IDS.map((id) => ({ id, score: Math.round((score.get(id) ?? 0) * 100) / 100, reasons: ordered(id) }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -138,7 +142,8 @@ export function levelFor(id: BreakId, history: BreakRecord[], hour: number): num
   let level = START_LEVEL;
   const mine = history.filter((r) => r.game === id).slice(0, 20).reverse();
   for (const r of mine) {
-    if (!r.completed) level -= 1;
+    // A stop, or a round with nothing done (every stretch skipped), steps down.
+    if (!r.completed || r.score === 0) level -= 1;
     else if ((r.score ?? 0) >= 0.7) level += 1;
     level = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, level));
   }
@@ -303,7 +308,9 @@ export function makeRound(id: BreakId, level: number, seed: number, ctx: Pick<Br
         // Spread items out so none overlap (at least 18 units apart).
         for (let tries = 0; tries < 50; tries++) {
           const x = 10 + r() * 80;
-          const y = 45 + r() * 95;
+          // Sky things sit in the sky band (above the dunes); everything else on the sand.
+          const sky = itemId === 'moon' || itemId === 'star' || itemId === 'bird';
+          const y = sky ? 10 + r() * 28 : 50 + r() * 90;
           if (items.every((o) => Math.hypot(o.x - x, o.y - y) >= 18)) {
             items.push({ id: itemId, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, scale });
             break;

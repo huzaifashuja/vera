@@ -108,7 +108,9 @@ object ServicePrefs {
     "comparison" to 5.0,
     "distress" to 2.0, // videos, not minutes: one gentle check-in after two heavy videos
     "long_session" to 15.0,
-    "late_night" to 5.0
+    "late_night" to 5.0,
+    // 10: Kheirinejad et al. 2022, every 10 min of phone use in bed went with about 9 min more awake.
+    "in_bed" to 10.0
   )
 
   fun nudgeConfig(ctx: Context): NudgeConfig {

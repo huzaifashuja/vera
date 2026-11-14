@@ -68,7 +68,7 @@ class NativeStore private constructor(ctx: Context) :
   }
 
   /**
-   * daily_flags: minutes and videos per day for yes/no flags (ai_generated, glance, model).
+   * daily_flags: minutes and videos per day for yes/no flags (ai_generated, glance, rot, in_bed).
    * label_cache: labels by content key, so a reel seen again is never sent to the model twice.
    */
   private fun createTriageTables(db: SQLiteDatabase) {
@@ -186,8 +186,12 @@ class NativeStore private constructor(ctx: Context) :
     )
   }
 
-  /** [countable] false: keep the row for review, but leave daily totals and the video count alone. */
-  fun insert(reel: FinishedReel, cls: RuleClassifier.Result, countable: Boolean = true): Long {
+  /**
+   * [countable] false: keep the row for review, but leave daily totals and the video count alone.
+   * [inBed]: watched lying down at night (PostureSensor estimate), added to the day's "in_bed" flag.
+   * Only those minutes are kept; no sensor values are stored.
+   */
+  fun insert(reel: FinishedReel, cls: RuleClassifier.Result, countable: Boolean = true, inBed: Boolean = false): Long {
     val db = writableDatabase
     db.beginTransaction()
     try {
@@ -221,6 +225,7 @@ class NativeStore private constructor(ctx: Context) :
       if (cls.ai == true) addFlag(db, day, reel.app, "ai_generated", minutes, 1)
       if (Labels.isRot(cls.tone, cls.ai)) addFlag(db, day, reel.app, "rot", minutes, 1)
       if (cls.triage == "glance") addFlag(db, day, reel.app, "glance", minutes, 1)
+      if (inBed) addFlag(db, day, reel.app, "in_bed", minutes, 1)
       db.setTransactionSuccessful()
       return id
     } finally {

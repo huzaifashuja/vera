@@ -49,7 +49,7 @@ describe('hit testing', () => {
 
   it('keeps every hit area at least 48 points across', () => {
     expect(hitRadius(fitScene(50, 75), { scale: 0.6 })).toBe(MIN_HIT_R);
-    expect(hitRadius(fit, { scale: 1 })).toBeGreaterThan(MIN_HIT_R);
+    expect(hitRadius(fitScene(SCENE_W * 8, SCENE_H * 8), { scale: 1 })).toBeGreaterThan(MIN_HIT_R);
   });
 
   it('finds the item under a tap, with some slack, and misses elsewhere', () => {

@@ -24,7 +24,7 @@ const TICK_MS = 200;
  * for one-sided stretches, and a short rest before the next. Skip moves on without counting it.
  * Score is the share held to the end.
  */
-export default function StretchGame({ round, onFinish }: GameProps<StretchRound>) {
+export default function StretchGame({ round, onFinish, onProgress }: GameProps<StretchRound>) {
   const s = t.breaks.stretch;
   const reduce = useReduceMotion();
   const total = round.stretches.length;
@@ -100,6 +100,7 @@ export default function StretchGame({ round, onFinish }: GameProps<StretchRound>
         clearInterval(timer);
         progress.value = 1;
         doneCount.current += 1;
+        onProgress?.(doneCount.current / round.stretches.length);
         soft();
         setStage('rest');
       }

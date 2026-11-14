@@ -60,6 +60,8 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
 
   private lateinit var session: CaptureSession
   private lateinit var badge: OverlayBadge
+  /** How the phone is held, only while a session runs (for in-bed minutes). Never stored raw. */
+  private var posture: PostureSensor? = null
   private var recognizer: TextRecognizer? = null
   /** Per app: was the previous finished item a video (used to count blank skims between videos). */
   private val lastWasVideo = HashMap<String, Boolean>()
@@ -81,6 +83,8 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       if (intent.action == Intent.ACTION_SCREEN_OFF && ::session.isInitialized) {
         session.leave("screen off")
       }
+      // The session stop already stops it; this also covers a screen off with no session.
+      if (intent.action == Intent.ACTION_SCREEN_OFF) posture?.stop("screen off")
     }
   }
 
@@ -106,6 +110,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     }
     session = CaptureSession(mainHandler, this)
     badge = OverlayBadge(this)
+    posture = PostureSensor(this, mainHandler) { displayRotation() }
     // OCR is a bonus: if ML Kit cannot start, capture still runs on caption text alone.
     recognizer = try {
       TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -200,6 +205,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       session.destroy()
     }
     if (::badge.isInitialized) badge.hide()
+    posture?.stop("service stopped")
     BrainrotBox.hide(this)
     ServicePrefs.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
     try {
@@ -281,7 +287,23 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
 
   override fun onSessionChanged(app: String?) {
     if (app == null) badge.hide() else badge.show(ServicePrefs.isPaused(this))
+    // Sensors run only while a target video app is in front, for battery.
+    if (app == null) posture?.stop("session stop") else posture?.start()
   }
+
+  private fun displayRotation(): Int = try {
+    getSystemService(android.hardware.display.DisplayManager::class.java)
+      ?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: 0
+  } catch (_: Exception) {
+    0
+  }
+
+  /**
+   * A countable video counts as in bed when the phone was mostly held lying down during it and it
+   * started between 21:00 and 06:00 (PostureSensor, InBed). Both are our estimate. Main thread.
+   */
+  private fun inBed(reel: FinishedReel): Boolean =
+    InBed.isBedtime(reel.startTs) && posture?.mostlyLying(reel.startTs, reel.endTs) == true
 
   override fun captureFrame(onResult: (FrameResult?) -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -487,15 +509,17 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   ) {
     if (!keepFrames) reel.frames.forEach { it.recycle() }
     val cls = withDistressNet(reel, result)
+    val lying = countable && inBed(reel)
+    if (lying) Diagnostics.log("in bed app=${reel.app} dwell=${reel.dwellMs}ms")
     storeExecutor.execute {
       var id = -1L
       try {
-        id = NativeStore.get(this).insert(reel, cls, countable)
+        id = NativeStore.get(this).insert(reel, cls, countable, inBed = lying)
       } catch (e: Exception) {
         Diagnostics.log("store insert failed: ${e.message}")
       }
       try {
-        if (countable) WellbeingWatch.onReel(this, reel, cls.tone, cls.ai)
+        if (countable) WellbeingWatch.onReel(this, reel, cls.tone, cls.ai, inBed = lying)
       } catch (e: Exception) {
         Diagnostics.log("wellbeing watch failed: ${e.message}")
       }

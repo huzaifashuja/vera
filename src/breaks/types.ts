@@ -16,4 +16,9 @@ export type GameProps<R extends Round> = {
   round: R;
   /** Call once when the round ends by itself. */
   onFinish: (result: GameResult) => void;
+  /**
+   * Optional: report progress (0..1) as the round goes, so a stopped round can still say how far
+   * it got ("2 of 3 done") and count toward the level.
+   */
+  onProgress?: (score: number) => void;
 };

@@ -39,6 +39,7 @@ function pushNudgeConfig(s: Settings) {
           brainrot: limitValue(s, 'brainrot_minutes'),
           long_session: limitValue(s, 'long_session_minutes'),
           late_night: limitValue(s, 'late_night_minutes'),
+          in_bed: limitValue(s, 'in_bed_minutes'),
         },
       }),
     ).catch(() => {});
@@ -103,7 +104,8 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
         key === 'screenTimeDailyLimit' ||
         key === 'brainrotLimitMin' ||
         key === 'longSessionMin' ||
-        key === 'lateNightMin'
+        key === 'lateNightMin' ||
+        key === 'inBedMin'
       )
         pushNudgeConfig(next);
       return next;

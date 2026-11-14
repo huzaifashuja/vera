@@ -20,10 +20,8 @@ export const breaksGames = {
   oasis: {
     title: 'Oasis Blocks',
     intro: 'Drag a block onto the sand. Fill a row or a column and it washes away.',
-    introTap: 'Tap a block, then tap a spot on the board.',
     progress: (n: number, target: number) => `${n} of ${target} ${plural(target, 'line', 'lines')}`,
     progressLabel: 'Lines cleared',
-    trayLabel: 'Blocks to place',
     piece: (cells: number, rows: number, cols: number) =>
       `Block of ${cells} ${plural(cells, 'square', 'squares')}, ${rows} tall and ${cols} wide`,
     pieceHint: 'Double tap to pick it up, then choose a spot on the board',

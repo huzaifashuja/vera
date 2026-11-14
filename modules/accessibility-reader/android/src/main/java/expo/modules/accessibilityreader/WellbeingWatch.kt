@@ -23,6 +23,15 @@ object WellbeingWatch {
   private const val SESSION_GAP_MS = 10 * 60_000L
   private const val CHANNEL_ID = "sukoon_nudges"
   private const val KEY_LAST_NUDGE = "nudge_last_ts"
+  /** The night (InBed.nightOf) the in-bed check-in was last sent, so it goes out once a night. */
+  private const val KEY_IN_BED_NIGHT = "nudge_in_bed_night"
+  /**
+   * Default minutes in bed in one session before the in-bed check-in, when no plan or user value
+   * was pushed (cfg.thresholds["in_bed"]). Kheirinejad and others 2022 (DOI 10.1007/s00779-022-01694-w):
+   * "every 10 min of smartphone use in bed causes the awake time to increase by 9 min". The study
+   * found the link; the direction of cause is not known.
+   */
+  private const val IN_BED_DEFAULT_MIN = 10.0
 
   /** Checked in this order; the first that is due wins, so heavier patterns come first. */
   private val ORDER = listOf("distress", "low_mood", "rage_bait", "doom_news", "brainrot", "comparison", "late_night", "long_session")
@@ -31,6 +40,8 @@ object WellbeingWatch {
   private var sessionStart = 0L
   private var sessionMs = 0L
   private var lateNightMs = 0L
+  /** Minutes watched lying down at night (PostureSensor estimate) in this session. */
+  private var inBedMs = 0L
   private val toneMs = HashMap<String, Long>()
   /** Minutes of brainrot or AI-made videos (Labels.isRot): the brainrot level and its box. */
   private var rotMs = 0L
@@ -38,7 +49,7 @@ object WellbeingWatch {
   private val sentThisSession = HashSet<String>()
 
   @Synchronized
-  fun onReel(ctx: Context, reel: FinishedReel, tone: String, ai: Boolean? = null) {
+  fun onReel(ctx: Context, reel: FinishedReel, tone: String, ai: Boolean? = null, inBed: Boolean = false) {
     if (lastEnd > 0 && reel.startTs - lastEnd > SESSION_GAP_MS) reset()
     if (sessionStart == 0L) sessionStart = reel.startTs
     lastEnd = maxOf(lastEnd, reel.endTs)
@@ -47,6 +58,7 @@ object WellbeingWatch {
     if (Labels.isRot(tone, ai)) rotMs += reel.dwellMs
     if (tone == "distress") distressReels += 1
     if (isLateNight(reel.startTs)) lateNightMs += reel.dwellMs
+    if (inBed) inBedMs += reel.dwellMs
 
     val cfg = ServicePrefs.nudgeConfig(ctx)
     if (ServicePrefs.isPaused(ctx)) return
@@ -54,6 +66,27 @@ object WellbeingWatch {
     checkReelLimit(ctx, cfg, reel.endTs)
     checkScreenTime(ctx, cfg, reel.endTs)
     checkDue(ctx, cfg, reel.endTs)
+    checkInBed(ctx, cfg, reel.endTs)
+  }
+
+  /**
+   * One check-in a night once the in-bed limit (the plan's or the user's, cfg.thresholds["in_bed"])
+   * of this session was watched lying down at night. 0 turns it off. Its own guard (once a night)
+   * instead of the cooldown and daily cap, like the daily limits.
+   */
+  private fun checkInBed(ctx: Context, cfg: ServicePrefs.NudgeConfig, now: Long) {
+    if (!cfg.enabled || "in_bed" in cfg.off || "in_bed" in sentThisSession) return
+    val limit = cfg.thresholds["in_bed"] ?: IN_BED_DEFAULT_MIN
+    val minutes = inBedMs / 60_000.0
+    if (limit <= 0 || minutes < limit) return
+    sentThisSession.add("in_bed")
+    val prefs = ServicePrefs.prefs(ctx)
+    val night = InBed.nightOf(now)
+    if (prefs.getString(KEY_IN_BED_NIGHT, null) == night) return
+    prefs.edit().putString(KEY_IN_BED_NIGHT, night).putLong(KEY_LAST_NUDGE, now).apply()
+    NativeStore.get(ctx).logNudge(now, "in_bed", minutes)
+    Diagnostics.log("nudge in_bed after ${minutes.roundToInt()} min")
+    post(ctx, "in_bed", minutes.roundToInt())
   }
 
   /**
@@ -227,6 +260,7 @@ object WellbeingWatch {
     sessionMs = 0
     rotMs = 0
     lateNightMs = 0
+    inBedMs = 0
     distressReels = 0
     toneMs.clear()
     sentThisSession.clear()
@@ -261,6 +295,9 @@ object WellbeingWatch {
       "Some videos you watched touched on very heavy topics. If you are having a hard time, talking to someone you trust can really help."
     "late_night" -> "It is getting late" to
       "$n minutes of videos after 23:00. Putting the phone down now makes tomorrow easier."
+    // The paper's ratio, worded as approximate and as a link it found, not a promise.
+    "in_bed" -> "Scrolling in bed" to
+      "About $n minutes in bed on short videos. In a study, every 10 minutes of phone use in bed went with about 9 more minutes awake that night."
     else -> "$n minutes of scrolling" to
       "A good moment to stretch or drink some water. Your streak counts small steps like that."
   }

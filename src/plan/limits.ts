@@ -7,9 +7,22 @@ import type { Settings } from '../db/settings';
  * (supabase/functions/generate-plan/limits.ts holds the same names and bounds); the user can change
  * any of them, and once they do that limit is theirs until they choose the plan's number again.
  */
-export type LimitKey = 'daily_videos' | 'daily_screen_minutes' | 'brainrot_minutes' | 'long_session_minutes' | 'late_night_minutes';
+export type LimitKey =
+  | 'daily_videos'
+  | 'daily_screen_minutes'
+  | 'brainrot_minutes'
+  | 'long_session_minutes'
+  | 'late_night_minutes'
+  | 'in_bed_minutes';
 
-export type PlanLimits = Record<LimitKey, number>;
+/**
+ * Default in-bed limit: Kheirinejad and others 2022 (src/research/references.ts) found every 10 minutes
+ * of phone use in bed went with about 9 more minutes awake that night.
+ */
+export const IN_BED_DEFAULT_MIN = 10;
+
+/** The latest plan's limits; older plans may lack the ones added later. */
+export type PlanLimits = Partial<Record<LimitKey, number>>;
 
 export const LIMIT_KEYS: LimitKey[] = [
   'daily_videos',
@@ -17,6 +30,7 @@ export const LIMIT_KEYS: LimitKey[] = [
   'brainrot_minutes',
   'long_session_minutes',
   'late_night_minutes',
+  'in_bed_minutes',
 ];
 
 /** Same bounds as the server. 0 (off) is only possible when the user turns a daily limit off. */
@@ -26,6 +40,7 @@ export const LIMIT_BOUNDS: Record<LimitKey, { min: number; max: number }> = {
   brainrot_minutes: { min: 5, max: 20 },
   long_session_minutes: { min: 10, max: 60 },
   late_night_minutes: { min: 5, max: 30 },
+  in_bed_minutes: { min: 5, max: 20 },
 };
 
 /** The settings field that holds each limit's value in use. */
@@ -35,6 +50,7 @@ export const LIMIT_FIELD = {
   brainrot_minutes: 'brainrotLimitMin',
   long_session_minutes: 'longSessionMin',
   late_night_minutes: 'lateNightMin',
+  in_bed_minutes: 'inBedMin',
 } as const satisfies Record<LimitKey, keyof Settings>;
 
 type LimitSettings = Pick<Settings, (typeof LIMIT_FIELD)[LimitKey] | 'limitsByUser' | 'planLimits'>;
@@ -58,6 +74,8 @@ export function limitValue(s: LimitSettings, key: LimitKey): number {
       return s.longSessionMin ?? config.nudgeThresholds.long_session;
     case 'late_night_minutes':
       return s.lateNightMin ?? config.nudgeThresholds.late_night;
+    case 'in_bed_minutes':
+      return s.inBedMin ?? IN_BED_DEFAULT_MIN;
   }
 }
 
@@ -71,17 +89,22 @@ export function limitSource(s: LimitSettings, key: LimitKey): 'user' | 'plan' | 
  * Settings changes for a new plan's limits: every limit the user has not set takes the plan's
  * number. The plan's numbers are kept too, so the user can go back to them later.
  */
+/** Limits added after the first plans: a plan without them still applies the rest. */
+const LATER_KEYS: LimitKey[] = ['in_bed_minutes'];
+
 export function applyPlanLimits(s: LimitSettings, raw: unknown): Partial<LimitSettings> | null {
   if (!raw || typeof raw !== 'object') return null;
   const plan = {} as PlanLimits;
   for (const key of LIMIT_KEYS) {
     const v = clampLimit(key, (raw as Record<string, unknown>)[key]);
-    if (v == null) return null; // an incomplete answer changes nothing
-    plan[key] = v;
+    if (v != null) plan[key] = v;
+    // Plans made before a limit existed (the in-bed limit came later) simply leave it as it is;
+    // any other gap means an incomplete answer, which changes nothing.
+    else if (!LATER_KEYS.includes(key)) return null;
   }
-  const patch: Partial<LimitSettings> = { planLimits: plan };
+  const patch: Partial<LimitSettings> = { planLimits: { ...s.planLimits, ...plan } as PlanLimits };
   for (const key of LIMIT_KEYS) {
-    if (s.limitsByUser.includes(key)) continue;
+    if (plan[key] == null || s.limitsByUser.includes(key)) continue;
     if (limitValue(s, key) !== plan[key]) (patch as Record<string, number>)[LIMIT_FIELD[key]] = plan[key];
   }
   return patch;
@@ -116,6 +139,10 @@ export function usageForPlan(aggs: DailyAggregate[], today: string, s: LimitSett
     days: past.length,
     avg_videos_per_day: avg(past.map((a) => a.reels)),
     avg_screen_minutes_per_day: avg(past.map((a) => a.totalTargetMinutes)),
+    // Minutes of short videos in bed (phone sensors), averaged over evenings that had any.
+    avg_in_bed_minutes_per_day: avg(
+      past.map((a) => (a.flags as Record<string, { minutes: number }> | undefined)?.in_bed?.minutes ?? 0).filter((m) => m > 0),
+    ),
     current_limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, limitValue(s, k)])),
     set_by_user: s.limitsByUser,
   };

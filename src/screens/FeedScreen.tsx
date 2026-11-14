@@ -36,7 +36,7 @@ import { ListGroup, ListItem, SectionHeader } from '../ui/Widgets';
 /** Tone and session check-ins; the daily video limit has its own section. */
 type ToneNudge = Exclude<
   NudgeType,
-  'reel_limit' | 'reel_limit_near' | 'reel_limit_over' | 'screen_time' | 'screen_time_near' | 'screen_time_over'
+  'reel_limit' | 'reel_limit_near' | 'reel_limit_over' | 'screen_time' | 'screen_time_near' | 'screen_time_over' | 'in_bed'
 >;
 
 const ALL_NUDGE_TYPES: ToneNudge[] = [
@@ -67,6 +67,7 @@ const NUDGE_ICON: Record<NudgeType, LucideIcon> = {
   screen_time: Hourglass,
   screen_time_near: Hourglass,
   screen_time_over: Hourglass,
+  in_bed: Moon,
 };
 
 /**
@@ -79,6 +80,7 @@ const LIMIT_ROWS: LimitRowDef[] = [
   { key: 'daily_videos', step: 10, min: 0, max: 500 },
   { key: 'daily_screen_minutes', step: 15, min: 0, max: 600 },
   { key: 'brainrot_minutes', step: 1, min: 5, max: 20 },
+  { key: 'in_bed_minutes', step: 1, min: 5, max: 20 },
 ];
 
 function LimitRow({ row }: { row: LimitRowDef }) {

@@ -64,7 +64,8 @@ export default function BreakHubScreen() {
     tap();
     navigation.replace('Break', { id, trigger });
   };
-  const close = () => navigation.goBack();
+  // Opened from a link with nothing underneath: close to Today.
+  const close = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Tabs'));
 
   const top = ranked[0];
   const others = ranked.slice(1);

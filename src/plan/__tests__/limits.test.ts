@@ -7,6 +7,7 @@ const base = {
   brainrotLimitMin: null as number | null,
   longSessionMin: null as number | null,
   lateNightMin: null as number | null,
+  inBedMin: null as number | null,
   limitsByUser: [] as LimitKey[],
   planLimits: null,
 };
@@ -39,6 +40,14 @@ describe('check-in limits', () => {
     const s = { ...base, planLimits: plan, reelDailyLimit: 30, limitsByUser: ['daily_videos'] as LimitKey[] };
     const back = usePlanLimit(s, 'daily_videos')!;
     expect(back).toEqual({ reelDailyLimit: 70, limitsByUser: [] });
+  });
+
+  test('a plan from before the in-bed limit still applies the others', () => {
+    const patch = applyPlanLimits(base, plan)!;
+    expect(patch.reelDailyLimit).toBe(70);
+    expect(patch.inBedMin).toBeUndefined();
+    const newer = applyPlanLimits(base, { ...plan, in_bed_minutes: 7 })!;
+    expect(newer.inBedMin).toBe(7);
   });
 
   test('an incomplete or out-of-range answer is clamped or ignored', () => {

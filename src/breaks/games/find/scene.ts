@@ -7,8 +7,10 @@ import type { HiddenItem } from '../../engine';
 
 export const SCENE_W = 100;
 export const SCENE_H = 150;
-/** Item radius in scene units at scale 1 (the art is drawn in a 16 x 16 box). */
-export const ITEM_R = 7;
+/** Items are drawn at this share of their art size (a box about 14 units across), so they stay small. */
+export const ART = 0.65;
+/** Drawn item radius in scene units at scale 1. */
+export const ITEM_R = 7 * ART;
 /** Every hit area is at least this radius on screen: a 48dp circle. */
 export const MIN_HIT_R = 24;
 

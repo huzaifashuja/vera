@@ -92,6 +92,8 @@ type Data = {
   brainrotByDay: number[];
   /** Today's brainrot videos and minutes, and the open session. */
   rotToday: BrainrotToday;
+  /** Minutes watched lying down at night today (flags.in_bed), estimated from how the phone was held. */
+  inBedToday: number;
   brainrotBoxes: number;
   reels: number;
   health: DailyHealth[];
@@ -175,10 +177,12 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
     .sort((a, b) => b[1] - a[1]);
   const dailyMinutes = days.map((d) => byDay.get(d) ?? 0);
   const brainrotByDay = days.map((d) => Math.round(brainrotDay.get(d) ?? 0));
+  const todayAgg = aggs.find((a) => a.day === to);
   const rotToday = brainrotFromAggregate(
-    aggs.find((a) => a.day === to),
+    todayAgg,
     await AccessibilityReader.getSessionStatus().catch(() => null),
   );
+  const inBedToday = todayAgg?.flags?.in_bed?.minutes ?? 0;
 
   let health: DailyHealth[] = [];
   let healthConnected = false;
@@ -197,6 +201,7 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
     checkIns,
     brainrotByDay,
     rotToday,
+    inBedToday,
     brainrotBoxes,
     reels,
     health,
@@ -509,7 +514,7 @@ function BrainrotSection({ data, quietEmpty }: { data: Data; quietEmpty: boolean
       <Card>
         {watched > 0 ? (
           <View style={styles.catList}>
-            <TodayRot rot={data.rotToday} limit={limit} />
+            <TodayRot rot={data.rotToday} limit={limit} inBedMinutes={data.inBedToday} />
             <View style={[styles.sectionHead, styles.weekBlock]}>
               <View accessible accessibilityLabel={b.weekA11y(week, pct)} style={styles.sectionHead}>
                 <Label tone="ink2">{b.week}</Label>
@@ -573,10 +578,13 @@ function BrainrotSection({ data, quietEmpty }: { data: Data; quietEmpty: boolean
 }
 
 /** Today in plain counts, then the open session against the box limit. */
-function TodayRot({ rot, limit }: { rot: BrainrotToday; limit: number }) {
+function TodayRot({ rot, limit, inBedMinutes }: { rot: BrainrotToday; limit: number; inBedMinutes: number }) {
   const b = t.insights.brainrot;
   const s = rot.session;
   const sessionMin = Math.round(s.brainrotMinutes);
+  // Lying down at night is our estimate from the phone's sensors; the 5 to 4 ratio is the study's.
+  const inBed = Math.round(inBedMinutes);
+  const inBedStudy = REFERENCES.kheirinejad2022;
   return (
     <View style={styles.todayBlock}>
       <Label tone="ink2">{b.today}</Label>
@@ -602,6 +610,19 @@ function TodayRot({ rot, limit }: { rot: BrainrotToday; limit: number }) {
         <View style={styles.sectionHead}>
           <ProgressBar progress={Math.min(1, sessionMin / limit)} accessibilityLabel={b.sessionA11y(sessionMin, limit)} />
           <Label tone="ink2">{sessionMin >= limit ? b.sessionOver(sessionMin, limit) : b.session(sessionMin, limit)}</Label>
+        </View>
+      ) : null}
+      {inBed > 0 ? (
+        <View style={styles.sectionHead}>
+          <Label tone="ink2">{b.inBed(inBed, Math.round((inBedMinutes * 4) / 5))}</Label>
+          <Pressable
+            onPress={() => void Linking.openURL(doiUrl(inBedStudy))}
+            accessibilityRole="link"
+            accessibilityLabel={b.readStudy(inBedStudy.cite)}
+            style={styles.studyLink}
+          >
+            <Text style={styles.studyText}>{b.readStudy(inBedStudy.cite)}</Text>
+          </Pressable>
         </View>
       ) : null}
     </View>

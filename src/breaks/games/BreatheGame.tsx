@@ -22,7 +22,7 @@ const TICK_MS = 100;
  * runs on its own; holding the sphere during the inhale adds a rose glow, nothing more.
  * Under reduce motion nothing scales: the words change and a seconds count shows instead.
  */
-export default function BreatheGame({ round, onFinish }: GameProps<BreatheRound>) {
+export default function BreatheGame({ round, onFinish, onProgress }: GameProps<BreatheRound>) {
   const s = t.breaks.breathe;
   const reduce = useReduceMotion();
   const { width } = useWindowDimensions();
@@ -37,6 +37,8 @@ export default function BreatheGame({ round, onFinish }: GameProps<BreatheRound>
   const phaseRef = useRef<BreathPhase>('ready');
   const finish = useRef(onFinish);
   finish.current = onFinish;
+  const progress = useRef(onProgress);
+  progress.current = onProgress;
   const reduceRef = useRef(reduce);
   reduceRef.current = reduce;
 
@@ -59,6 +61,8 @@ export default function BreatheGame({ round, onFinish }: GameProps<BreatheRound>
       lastBreath = st.breath;
       setPhase(st.phase);
       setBreath(st.breath);
+      // Breaths fully done so far, for a stopped round.
+      progress.current?.(Math.max(0, st.breath - 1) / round.breaths);
       if (st.phase === 'done') {
         done = true;
         clearInterval(timer);

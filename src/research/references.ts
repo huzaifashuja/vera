@@ -24,7 +24,8 @@ export type ReferenceId =
   | 'shao2024'
   | 'laborde2022'
   | 'albulescu2022'
-  | 'berman2008';
+  | 'berman2008'
+  | 'kheirinejad2022';
 
 export const REFERENCES: Record<ReferenceId, Reference> = {
   chiossi2023: {
@@ -98,6 +99,15 @@ export const REFERENCES: Record<ReferenceId, Reference> = {
     title: 'Give me a break! A systematic review and meta-analysis on the efficacy of micro-breaks for increasing well-being and performance',
     venue: 'PLOS ONE, 17(8), e0272460',
     doi: '10.1371/journal.pone.0272460',
+  },
+  kheirinejad2022: {
+    id: 'kheirinejad2022',
+    cite: 'Kheirinejad and others, Personal and Ubiquitous Computing 2022',
+    authors: 'Kheirinejad, S., Visuri, A., Ferreira, D., Hosio, S.',
+    year: 2022,
+    title: '"Leave your smartphone out of bed": quantitative analysis of smartphone use effect on sleep quality',
+    venue: 'Personal and Ubiquitous Computing, 27(2), 447-466',
+    doi: '10.1007/s00779-022-01694-w',
   },
   berman2008: {
     id: 'berman2008',
