@@ -23,7 +23,7 @@ object Triage {
       watchMinMs = p.getLong("watch_min_ms", 1_500L),
       modelMinMs = p.getLong("model_min_ms", 1_500L),
       queueMax = p.getInt("model_queue_max", 20).coerceIn(0, 30),
-      frames = p.getInt("model_frames", 1).coerceIn(0, 3)
+      frames = p.getInt("model_frames", 3).coerceIn(0, 3)
     )
   }
 

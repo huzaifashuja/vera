@@ -47,7 +47,7 @@ The defaults already select Gemma 3n with screenshots:
 ```
 MODEL_FILE=gemma-3n-e2b.task
 MODEL_VISION=true
-MODEL_FRAMES=1
+MODEL_FRAMES=3
 MODEL_HF_REPO=google/gemma-3n-E2B-it-litert-preview
 MODEL_HF_FILE=gemma-3n-E2B-it-int4.task
 ```
@@ -162,7 +162,7 @@ python -I tools/model-eval/smol_eval.py tools/model-eval/data/cases.jsonl tools/
 
 Options and settings:
 - **`--image-max-tokens 48`** is required. Without it llama.cpp enlarges the screenshot to 1536 px and encodes 9 pieces: about 10 minutes per video on a phone.
-- **`--two`** asks only the brainrot and AI questions. Without it, `smol_eval.py` also asks the six visual questions from VISION.md and reports `rot_signal`.
+- **`--two`** asks only the brainrot and AI questions. Without it, `smol_eval.py` also asks the visual questions from VISION.md and reports `rot_signal`.
 - **`--no-image`** sends text only, to see what the screenshot adds.
 - **Don't use** `tools/model-eval/llama-cpp-overview-only.patch`. It makes SmolVLM2 faster on a phone, but it lost most of its accuracy in our test.
 

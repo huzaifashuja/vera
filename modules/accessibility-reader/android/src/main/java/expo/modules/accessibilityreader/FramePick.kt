@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * Chooses which screenshots of a reel are worth keeping, and which one the model sees.
+ * Chooses which screenshots of a reel are worth keeping, and which ones the model sees.
  *
  * Screenshots only start once a reel has been on screen for FRAME_DELAY_MS (CaptureSession), so
  * swipe transitions and loading frames are already gone. Of the rest, a frame scores higher when

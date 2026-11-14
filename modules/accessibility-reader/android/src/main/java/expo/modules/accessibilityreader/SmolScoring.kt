@@ -14,20 +14,18 @@ object SmolScoring {
   const val AI = "ai"
 
   private val TWO = listOf(
-    Question(BRAINROT, "Is this video brainrot: absurd, low-effort meme content made only to keep people scrolling? Answer yes or no.", "yes", "no"),
+    Question(BRAINROT, "Is this absurd meme content made only to keep people scrolling: Italian brainrot, skibidi, nonsense talking animals or sped-up edits? Answer yes or no.", "yes", "no"),
     Question(AI, "Does this look AI-generated (made by an AI image or video tool) rather than filmed? Answer yes or no.", "yes", "no")
   )
 
-  /** The first four are averaged into the brainrot score. The other two only describe the frame. */
+  /** Meme and clickbait are averaged into the brainrot score. Overlay and faces only describe the frame. */
   private val VISUAL = listOf(
-    Question("v_shortform", "Is this from a short-form social video or a documentary? Answer with one word.", "short", "documentary"),
-    Question("v_low_effort", "Does this look like low-effort viral content or substantive content? Answer with one word.", "low", "substantive"),
     Question("v_meme", "Is this a meme or a real scene? Answer with one word.", "meme", "real"),
     Question("v_clickbait", "Is this clickbait or informative? Answer with one word.", "clickbait", "informative"),
     Question("v_overlay_text", "Is there large text overlaid on this image? Answer yes or no.", "yes", "no"),
     Question("v_faces", "Does this show a human face prominently? Answer yes or no.", "yes", "no")
   )
-  private val ROT_FEATURES = setOf("v_shortform", "v_low_effort", "v_meme", "v_clickbait")
+  private val ROT_FEATURES = setOf("v_meme", "v_clickbait")
 
   const val SIX = "six"
 
@@ -35,8 +33,8 @@ object SmolScoring {
   const val BRAINROT_THRESHOLD = 0.35
   const val AI_THRESHOLD = 0.45
 
-  /** SmolVLM2 always gets exactly one screenshot, the best frame, whatever MODEL_FRAMES says. */
-  const val MAX_IMAGES = 1
+  /** SmolVLM2 gets up to three screenshots (best first), matching CaptureSession.MAX_FRAMES. */
+  const val MAX_IMAGES = 3
 
   fun imagesToSend(maxFrames: Int, available: Int): Int = minOf(MAX_IMAGES, maxFrames, available).coerceAtLeast(0)
 

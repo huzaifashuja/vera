@@ -46,7 +46,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     watchMinSeconds: env('WATCH_MIN_SECONDS', '1.5'),
     modelMinSeconds: env('MODEL_MIN_SECONDS', '1.5'),
     modelQueueMax: env('MODEL_QUEUE_MAX', '20'),
-    modelFrames: env('MODEL_FRAMES', '1'),
+    modelFrames: env('MODEL_FRAMES', '3'),
     computerClassifierUrl: env('COMPUTER_CLASSIFIER_URL'),
     computerClassifierModel: env('COMPUTER_CLASSIFIER_MODEL', 'gemma3:4b'),
     computerSendFrames: env('COMPUTER_SEND_FRAMES', 'true'),

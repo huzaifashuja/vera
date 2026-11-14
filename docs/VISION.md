@@ -94,22 +94,21 @@ Instead the model's next-token logits are read over a two-candidate set:
 One forward pass, a calibrated probability, and no way to emit an off-format
 answer. This is the standard way to use a generative model as a classifier.
 
-### The six questions
+### The visual questions
 
 
 | Feature          | Question                                            | Rot-leaning answer |
 | ---------------- | --------------------------------------------------- | ------------------ |
-| `v_shortform`    | short-form social video or documentary/educational? | short              |
-| `v_low_effort`   | low-effort viral content or substantive content?    | viral              |
 | `v_meme`         | meme or real scene?                                 | meme               |
-| `v_overlay_text` | is there large overlaid text?                       | yes                |
 | `v_clickbait`    | clickbait or ordinary footage?                      | clickbait          |
+| `v_overlay_text` | is there large overlaid text?                       | yes                |
 | `v_faces`        | is a human face prominent?                          | yes                |
 
 
-The first four are averaged into `rot_signal`. `v_overlay_text` and `v_faces`
+`v_meme` and `v_clickbait` are averaged into `rot_signal`. `v_overlay_text` and `v_faces`
 are descriptive, not rot-leaning, so they are excluded from the aggregate but
-still reported for explanation.
+still reported for explanation. Short-form vs documentary and low-effort vs
+substantive were dropped: they barely moved the score.
 
 ## Fusion: how the screenshot affects the score
 

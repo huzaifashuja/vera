@@ -58,7 +58,7 @@ export const config = {
   watchMinSeconds: num('watchMinSeconds', 1.5),
   modelMinSeconds: num('modelMinSeconds', 1.5),
   modelQueueMax: int('modelQueueMax', 20),
-  modelFrames: int('modelFrames', 1),
+  modelFrames: int('modelFrames', 3),
   computerClassifierUrl: str('computerClassifierUrl'),
   computerClassifierModel: str('computerClassifierModel', 'gemma3:4b'),
   computerSendFrames: bool('computerSendFrames', true),
