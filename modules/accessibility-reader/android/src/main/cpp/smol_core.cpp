@@ -176,9 +176,7 @@ SmolCore* smol_load(
 
 std::string smol_score(
     SmolCore* core,
-    const uint8_t* rgb,
-    uint32_t width,
-    uint32_t height,
+    const std::vector<SmolImage>& images,
     const std::vector<std::string>& questions,
     std::string& error) {
   if (core == nullptr) {
@@ -188,17 +186,32 @@ std::string smol_score(
   llama_memory_t memory = llama_get_memory(core->ctx);
   llama_memory_clear(memory, true);
 
-  std::unique_ptr<mtmd_bitmap, BitmapDeleter> bitmap;
-  if (rgb != nullptr) {
-    bitmap.reset(mtmd_bitmap_init(width, height, rgb));
-    if (!bitmap) {
+  std::vector<std::unique_ptr<mtmd_bitmap, BitmapDeleter>> owned;
+  std::vector<const mtmd_bitmap*> views;
+  owned.reserve(images.size());
+  views.reserve(images.size());
+  for (const auto& image : images) {
+    if (image.rgb == nullptr) {
       error = "could not read the screenshot";
       return "";
     }
+    mtmd_bitmap* raw = mtmd_bitmap_init(image.width, image.height, image.rgb);
+    if (raw == nullptr) {
+      error = "could not read the screenshot";
+      return "";
+    }
+    owned.emplace_back(raw);
+    views.push_back(raw);
   }
 
   // Same turn layout as the model's chat template: no space after "User:" when an image follows.
-  std::string prefix = std::string(BOS) + (bitmap ? std::string("User:") + mtmd_default_marker() : "User: ");
+  std::string prefix = BOS;
+  if (views.empty()) {
+    prefix += "User: ";
+  } else {
+    prefix += "User:";
+    for (size_t i = 0; i < views.size(); i++) prefix += mtmd_default_marker();
+  }
   mtmd_input_text input{};
   input.text = prefix.c_str();
   input.text_len = prefix.size();
@@ -206,8 +219,12 @@ std::string smol_score(
   input.parse_special = true;
 
   std::unique_ptr<mtmd_input_chunks, ChunksDeleter> chunks(mtmd_input_chunks_init());
-  const mtmd_bitmap* bitmaps[1] = {bitmap.get()};
-  if (mtmd_tokenize(core->vision, chunks.get(), &input, bitmap ? bitmaps : nullptr, bitmap ? 1 : 0) != 0) {
+  if (mtmd_tokenize(
+          core->vision,
+          chunks.get(),
+          &input,
+          views.empty() ? nullptr : views.data(),
+          views.size()) != 0) {
     error = with_log_detail("could not prepare the screenshot");
     return "";
   }

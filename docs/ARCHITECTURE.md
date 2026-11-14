@@ -8,7 +8,7 @@ AI is used in two places with very different jobs:
 |---|---|---|
 | Job | Label each video: brainrot and AI-generated | Write today's 3 to 5 small actions |
 | Runs | On the phone, after each video that needs it | In a Supabase Edge Function, once a day |
-| Sees | One video's text and 1 screenshot | Daily numbers and setup answers |
+| Sees | One video's text and up to 3 screenshots | Daily numbers and setup answers |
 | Never sees | Anything from other apps | Captions, screenshots, app content, accounts |
 
 The user chooses the on-device classifier on the Capture screen (Settings, then **Capture and model**): SmolVLM2, Gemma 3n, or keyword Rules with no model. Section 3 explains each one from input to output.
@@ -19,7 +19,7 @@ The user chooses the on-device classifier on the Capture screen (Settings, then 
 flowchart TD
   subgraph Phone["Phone (Android)"]
     A11y["Accessibility service<br/>sees which app is in front"]
-    Session["Capture session<br/>every 1.5 s while scrolling"]
+    Session["Capture session<br/>every 1 s while scrolling"]
     Shot["Screenshot, 512 px, in memory<br/>+ ML Kit OCR"]
     Filter{"Is it a video or a picture post?<br/>(not a login, menu, onboarding)"}
     Route{"Triage and the<br/>selected classifier"}
@@ -82,9 +82,9 @@ sequenceDiagram
   participant W as Wellbeing watch
   U->>S: Instagram comes to the front
   S->>C: start session (camel badge shows)
-  loop every 1.5 s while scrolling
+  loop every 1 s while scrolling
     C->>C: read caption text
-    C->>C: from 1.5 s into a video, take a screenshot and OCR it
+    C->>C: from 1 s into a video, take a screenshot and OCR it
     C->>C: score the frame, keep the 3 best distinct ones
   end
   U->>C: swipes to the next video
@@ -93,7 +93,7 @@ sequenceDiagram
   S->>D: store instant label, add minutes to daily totals
   S->>W: update session minutes and today's video count
   opt Triage says the model is needed
-    S->>G: text + 1 screenshot
+    S->>G: text + up to 3 screenshots
     G-->>S: brainrot and AI-generated flags
     S->>D: update the label and daily totals
     S->>S: frames deleted from memory
@@ -104,11 +104,11 @@ sequenceDiagram
 ### When screenshots are taken
 
 - **Only** while Instagram, YouTube or TikTok is in front, that app's switch is on, and capture is not paused.
-- **Every 1.5 seconds** while the user scrolls. Ticking pauses after 4 seconds with no scrolling and stops when they leave the app or lock the screen.
-- **Never in a video's first 1.5 seconds** (`CaptureSession.FRAME_DELAY_MS`, the same as the skim limit). A skipped video costs no screenshot, and a frame taken mid-swipe can no longer land on the previous video. The quick read right after a swipe still reads the text, to find where one video ends.
+- **Every 1 second** while the user scrolls. Ticking pauses after 4 seconds with no scrolling and stops when they leave the app or lock the screen.
+- **Never in a video's first 1 second** (`CaptureSession.FRAME_DELAY_MS`). A skipped video often costs no screenshot, and a frame taken mid-swipe can no longer land on the previous video. The quick read right after a swipe still reads the text, to find where one video ends.
 - Each screenshot is shrunk to **512 px wide** and kept **in memory only**. OCR reads the text burned into the video.
 - Each frame gets a score (`FramePick.kt`): more detail scores higher, on-screen text adds points, and blank frames (black, white, a fade) score lowest. Near-duplicates are skipped by image hash. A video keeps its **3 best distinct frames** across its whole time on screen, and they are sorted best first. Scoring took about 3 ms per frame on a Realme RMX3930.
-- When the user moves to the next video, the best frame can go to the selected model together with the text. **Right after labelling they are deleted.** No screenshot is ever written to storage or uploaded.
+- When the user moves to the next video, up to 3 best frames can go to the selected model together with the text. **Right after labelling they are deleted.** No screenshot is ever written to storage or uploaded.
 
 ## 3. On-device classification
 
@@ -122,7 +122,7 @@ The user picks one mode on the Capture screen. The choice is stored in `sukoon_p
 |---|---|---|---|
 | Runtime | llama.cpp with its `mtmd` vision library, compiled into the app and called through JNI | Google MediaPipe LLM Inference (`tasks-genai` 0.10.35) | None |
 | Model files | Language model `SmolVLM2-2.2B-Instruct-Q8_0.gguf` (1.93 GB) and vision model `SmolVLM2-2.2B-Instruct-mmproj-F16.gguf` (0.87 GB) | `gemma-3n-e2b.task` (about 3.1 GB) | None |
-| Sees the screenshot | Yes, always exactly one: the best frame | Yes, up to `MODEL_FRAMES` (1 to 3), best first | No |
+| Sees the screenshot | Yes, up to `MODEL_FRAMES` (1 to 3), best first | Yes, up to `MODEL_FRAMES` (1 to 3), best first | No |
 | Reads the text | Yes, up to 240 characters | Yes, up to 240 characters | Fixed word lists |
 | Questions asked | 2 by default (brainrot, AI-made) | 2 in one prompt (brainrot, AI-made) | None |
 | Raw output | Probability of each candidate first word | A short line of text such as `brainrot=no ai=no` | Matched signals |
@@ -183,7 +183,7 @@ flowchart TD
 |---|---|---|
 | App text | Accessibility tree: caption, hashtags, song, creator | App buttons and duplicates removed by `VideoText.content` |
 | On-screen text | ML Kit OCR of the screenshots | Same clean-up |
-| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 1.5 s into the video | The 3 best distinct frames held in memory, best first, never written to storage. SmolVLM2 always gets just the best one (`SmolScoring.MAX_IMAGES`); Gemma gets the first `MODEL_FRAMES` (default 1, up to 3) |
+| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 1 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. Both models get the first `MODEL_FRAMES` (default 3) |
 | Watch time, swipes, visual cuts | Capture session | Used by the triage gates, not sent to a model |
 
 The text the models get comes from `GemmaClassifier.flagsText`: cleaned text with lines joined by ` / `, cut to 240 characters, or `(no text)` when empty.
@@ -210,22 +210,20 @@ The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-wa
 
 **Input to the model**
 
-- 1 screenshot, scaled to 384 px on its longest side and passed as raw RGB bytes.
+- Up to 3 screenshots, each scaled to 384 px on its longest side and passed as raw RGB bytes. Encoded once, then reused for every question.
 - The question text, once per question.
 
 **Questions (`SmolScoring.kt`).** By default there are 2 yes-or-no questions. `SMOLVLM_QUESTIONS=two` is the default because these are the questions the repo's earlier accuracy runs used, and the app needs the AI answer.
 
 | Feature | Question | Candidate words |
 |---|---|---|
-| `brainrot` | Is this video brainrot: absurd, low-effort meme content made only to keep people scrolling? Answer yes or no. | yes, no |
+| `brainrot` | Is this absurd meme content made only to keep people scrolling: Italian brainrot, skibidi, nonsense talking animals or sped-up edits? Answer yes or no. | yes, no |
 | `ai` | Does this look AI-generated (made by an AI image or video tool) rather than filmed? Answer yes or no. | yes, no |
 
-`SMOLVLM_QUESTIONS=six` is slower and asks 7 questions instead: the `ai` question above plus these six from `VISION.md`. In this mode the brainrot score is the average of the first four, and the last two are only recorded.
+`SMOLVLM_QUESTIONS=six` is slower and asks 5 questions instead: the `ai` question above plus these four from `VISION.md`. In this mode the brainrot score is the average of meme and clickbait, and overlay text and faces are only recorded.
 
 | Feature | Question | Candidate words |
 |---|---|---|
-| `v_shortform` | Is this from a short-form social video or a documentary? Answer with one word. | short, documentary |
-| `v_low_effort` | Does this look like low-effort viral content or substantive content? Answer with one word. | low, substantive |
 | `v_meme` | Is this a meme or a real scene? Answer with one word. | meme, real |
 | `v_clickbait` | Is this clickbait or informative? Answer with one word. | clickbait, informative |
 | `v_overlay_text` | Is there large text overlaid on this image? Answer yes or no. | yes, no |
@@ -234,13 +232,13 @@ The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-wa
 **Prompt sent for each question**
 
 ```text
-<|im_start|>User:<image>{question}
+<|im_start|>User:<image><image><image>{question}
 
 On-screen text: {text}<end_of_utterance>
 Assistant:
 ```
 
-With no screenshot (a video recovered after a restart), the start becomes `User: ` and there is no image. On-screen text is never treated as model control tokens, so a caption cannot break out of its place in the prompt.
+One `<image>` marker per screenshot. With no screenshot (a video recovered after a restart), the start becomes `User: ` and there is no image. On-screen text is never treated as model control tokens, so a caption cannot break out of its place in the prompt.
 
 **Processing (`SmolVlmClassifier.kt`, `src/main/cpp/smol_core.cpp`)**
 
@@ -250,17 +248,17 @@ sequenceDiagram
   participant K as SmolVlmClassifier (Kotlin)
   participant C as smol_core (C++)
   participant L as llama.cpp and mtmd
-  T->>K: video, 1 screenshot, text
+  T->>K: video, up to 3 screenshots, text
   K->>K: unload Gemma if it is in memory
   opt Model not in memory
     K->>C: nativeLoad(both GGUF files)
     C->>L: load language and vision models
   end
-  K->>K: scale screenshot to 384 px, convert to RGB
-  K->>C: nativeScore(RGB, questions)
-  C->>L: encode the screenshot once
+  K->>K: scale screenshots to 384 px, convert to RGB
+  K->>C: nativeScore(RGBs, questions)
+  C->>L: encode the screenshots once
   loop For each question
-    C->>L: rewind to just after the image, decode the question
+    C->>L: rewind to just after the images, decode the question
     L-->>C: scores for the next token
     C->>C: keep the 20 most likely first tokens
   end
@@ -302,7 +300,7 @@ The result stored as the model's answer looks like `brainrot=0.12 ai=0.31`.
 
 **Input to the model**
 
-- Up to `MODEL_FRAMES` screenshots (default 1, at most 3) at 512 px wide, as bitmaps, best first.
+- Up to `MODEL_FRAMES` screenshots (default 3) at 512 px wide, as bitmaps, best first.
 - One prompt asking both questions at once. With more than one screenshot it says "from 3 screenshots of it" and "the pictures look", instead of "its screenshot" and "the picture looks".
 
 Gemma returns yes or no, not probabilities, so the 0.35 and 0.45 cut-offs do not apply to it.

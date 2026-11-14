@@ -24,11 +24,11 @@ internal object SmolVlmNative {
   }
 
   external fun nativeLoad(model: String, mmproj: String, threads: Int, nCtx: Int, imageMaxTokens: Int): Long
-  external fun nativeScore(handle: Long, rgb: ByteArray?, width: Int, height: Int, questions: Array<ByteArray>): String
+  external fun nativeScore(handle: Long, rgbs: Array<ByteArray>?, widths: IntArray?, heights: IntArray?, questions: Array<ByteArray>): String
   external fun nativeFree(handle: Long)
 }
 
-/** SmolVLM2-2.2B through llama.cpp: one screenshot plus the video's text, one call per video. */
+/** SmolVLM2-2.2B through llama.cpp: up to three screenshots plus the video's text, one call per video. */
 object SmolVlmClassifier : ReelModel {
   override val id = ModelManager.SMOLVLM
 
@@ -66,8 +66,9 @@ object SmolVlmClassifier : ReelModel {
     val threads = prefs.getInt("smolvlm_threads", 6).coerceIn(1, 12)
     var loadMs = 0L
     var encodeMs: Long? = null
-    // One screenshot only (SmolScoring.MAX_IMAGES): the best frame, which CaptureSession puts first.
-    val frame = if (SmolScoring.imagesToSend(maxFrames, reel.frames.size) > 0) reel.frames.first() else null
+    // Best-first frames from CaptureSession; at most MAX_IMAGES, and at most MODEL_FRAMES.
+    val n = SmolScoring.imagesToSend(maxFrames, reel.frames.size)
+    val images = reel.frames.take(n).map { rgbOf(it) }
     val backend = "cpu x$threads"
     return try {
       if (handle == 0L) {
@@ -84,9 +85,18 @@ object SmolVlmClassifier : ReelModel {
       val questions = SmolScoring.questions(mode)
       val text = GemmaClassifier.flagsText(reel)
       val prompts = questions.map { SmolScoring.prompt(it, text).toByteArray(Charsets.UTF_8) }.toTypedArray()
-      val image = frame?.let { rgbOf(it) }
       val json = JSONObject(
-        SmolVlmNative.nativeScore(handle, image?.bytes, image?.width ?: 0, image?.height ?: 0, prompts)
+        if (images.isEmpty()) {
+          SmolVlmNative.nativeScore(handle, null, null, null, prompts)
+        } else {
+          SmolVlmNative.nativeScore(
+            handle,
+            images.map { it.bytes }.toTypedArray(),
+            IntArray(images.size) { images[it].width },
+            IntArray(images.size) { images[it].height },
+            prompts
+          )
+        }
       )
       encodeMs = json.optLong("encodeMs")
       val answers = json.getJSONArray("answers")
@@ -102,13 +112,13 @@ object SmolVlmClassifier : ReelModel {
         aiThreshold = prefs.getFloat("smolvlm_ai_threshold", SmolScoring.AI_THRESHOLD.toFloat()).toDouble()
       )
       val total = System.currentTimeMillis() - started
-      Diagnostics.log("smolvlm flags in ${total}ms frames=${if (image != null) 1 else 0}: ${d.raw}")
+      Diagnostics.log("smolvlm flags in ${total}ms frames=${images.size}: ${d.raw}")
       FlagsOutcome(
         flags = if (d.brainrot == null && d.ai == null) null else d.brainrot to d.ai,
         raw = d.raw, pBrainrot = d.pBrainrot, pAi = d.pAi,
         loadMs = loadMs, encodeMs = encodeMs,
         inferenceMs = total - loadMs - (encodeMs ?: 0L), totalMs = total,
-        backend = backend, frames = if (image != null) 1 else 0
+        backend = backend, frames = images.size
       )
     } catch (e: Throwable) {
       Diagnostics.log("smolvlm failed: ${e.message}")

@@ -5,7 +5,7 @@ Hackathon app for sustaining healthy behaviours. It grew out of a POC that check
 
 ## Capture pipeline (native, `modules/accessibility-reader`)
 1. The service sees window changes from every app (package name only) to know when an enabled target app is in front. It does not use a `packageNames` filter.
-2. While a target app is in front, `CaptureSession` ticks every 1.5s: it reads the a11y text and takes a screenshot (kept in memory, 512px), runs ML Kit OCR, and groups the results per reel. Ticking pauses after 4s idle and stops when the user leaves.
+2. While a target app is in front, `CaptureSession` ticks every 1s: it reads the a11y text and takes a screenshot (kept in memory, 512px), runs ML Kit OCR, and groups the results per reel. Ticking pauses after 4s idle and stops when the user leaves.
 3. When a reel is finished it is classified (rules now, Gemma 3n later), stored in `NativeStore` (SQLite `sukoon.db`) and emitted to JS if JS is alive. Captures survive the app being swiped away.
 4. Each app has a switch and there is a pause, both in SharedPreferences `sukoon_prefs`. A mascot overlay badge (`TYPE_ACCESSIBILITY_OVERLAY`) shows while capturing. There is a status notification but no foreground service.
 5. Debugging: `adb logcat -s SukoonA11y`. The JS `getDiagnostics()` returns screenshot error codes.

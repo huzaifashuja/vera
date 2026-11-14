@@ -25,7 +25,7 @@ data class FinishedReel(
   val frameCount: Int,
   val thumbBase64: String?,
   val scrollVelocity: String,
-  /** Up to MAX_FRAMES distinct frames, best first (FramePick): the model gets the first. The sink must recycle them. */
+  /** Up to MAX_FRAMES distinct frames, best first (FramePick): the model gets the first few. The sink must recycle them. */
   val frames: List<Bitmap>,
   /** Screenshots taken while this reel was on screen (one per tick). */
   val framesSeen: Int = 0,
@@ -38,7 +38,7 @@ data class FinishedReel(
 )
 
 /**
- * Runs on the main thread. While the user is in an enabled target app it ticks every 1.5s:
+ * Runs on the main thread. While the user is in an enabled target app it ticks every 1s:
  * reads the accessibility text, takes a screenshot, OCRs it and groups everything per reel.
  * Ticking pauses after IDLE_MS with no scroll and no reel change, and resumes on the next one.
  * Unlike the old debounce, accessibility events never postpone a tick (Instagram fires
@@ -337,9 +337,9 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
   private fun hamming(a: Long, b: Long) = java.lang.Long.bitCount(a xor b)
 
   companion object {
-    const val TICK_MS = 1_500L
-    /** No screenshots until a reel has been on screen this long (same as the skim limit, WATCH_MIN). */
-    const val FRAME_DELAY_MS = 1_500L
+    const val TICK_MS = 1_000L
+    /** No screenshots until a reel has been on screen this long. */
+    const val FRAME_DELAY_MS = 1_000L
     /** Scroll events closer than this belong to one swipe. */
     private const val SCROLL_DEBOUNCE_MS = 600L
     /** After a swipe, read the screen this soon instead of waiting for the next tick. */

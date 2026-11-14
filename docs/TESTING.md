@@ -45,7 +45,7 @@ adb logcat -s SukoonA11y        # native log
 - **Samsung:** after every new install, switch the accessibility service off and on again (screenshot permission only applies after that).
 
 **Capture** (logcat `SukoonA11y`):
-- Open Instagram: you get `session start` and the camel badge appears. Scroll: a tick every 1.5 s. Stop scrolling: `idle` after about 4 s.
+- Open Instagram: you get `session start` and the camel badge appears. Scroll: a tick every 1 s. Stop scrolling: `idle` after about 4 s.
 - Press Home: `session stop` and the badge disappears. Return: the session starts again.
 - Lock the screen: `session stop reason=screen off`.
 - Turn TikTok off in the app: no badge and no rows for TikTok.

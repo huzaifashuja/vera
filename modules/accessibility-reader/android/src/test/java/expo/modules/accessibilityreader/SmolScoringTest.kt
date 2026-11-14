@@ -40,24 +40,26 @@ class SmolScoringTest {
     assertEquals("brainrot=0.81 ai=0.12", d.raw)
   }
 
-  @Test fun sixQuestionModeAveragesTheFourRotFeatures() {
+  @Test fun sixQuestionModeAveragesMemeAndClickbait() {
     val d = SmolScoring.decide(
       "six",
       mapOf(
-        "v_shortform" to 1.0, "v_low_effort" to 1.0, "v_meme" to 0.0, "v_clickbait" to 0.2,
+        "v_meme" to 0.0, "v_clickbait" to 0.2,
         "v_overlay_text" to 1.0, "v_faces" to 1.0, "ai" to 0.9
       )
     )
-    assertEquals(0.55, d.pBrainrot!!, 1e-6)
-    assertEquals(true, d.brainrot)
+    assertEquals(0.1, d.pBrainrot!!, 1e-6)
+    assertEquals(false, d.brainrot)
     assertEquals(true, d.ai)
   }
 
   @Test fun sixQuestionModeAsksAboutAi() {
     val features = SmolScoring.questions("six").map { it.feature }
-    assertEquals(7, features.size)
+    assertEquals(5, features.size)
     assertTrue("ai" in features)
     assertFalse("brainrot" in features)
+    assertFalse("v_shortform" in features)
+    assertFalse("v_low_effort" in features)
   }
 
   @Test fun unknownAnswersStayUnknown() {
@@ -82,9 +84,10 @@ class SmolScoringTest {
     assertEquals(true, d.ai)
   }
 
-  @Test fun smolVlmAlwaysGetsOneScreenshot() {
-    assertEquals(1, SmolScoring.imagesToSend(maxFrames = 3, available = 3))
+  @Test fun smolVlmGetsUpToThreeScreenshots() {
+    assertEquals(3, SmolScoring.imagesToSend(maxFrames = 3, available = 3))
     assertEquals(1, SmolScoring.imagesToSend(maxFrames = 1, available = 2))
+    assertEquals(2, SmolScoring.imagesToSend(maxFrames = 3, available = 2))
     assertEquals(0, SmolScoring.imagesToSend(maxFrames = 3, available = 0))
     assertEquals(0, SmolScoring.imagesToSend(maxFrames = 0, available = 3))
   }

@@ -39,7 +39,7 @@ Java_expo_modules_accessibilityreader_SmolVlmNative_nativeLoad(
 // Questions arrive as real UTF-8 bytes: captions have emoji, which JNI's own string encoding would mangle.
 extern "C" JNIEXPORT jstring JNICALL
 Java_expo_modules_accessibilityreader_SmolVlmNative_nativeScore(
-    JNIEnv* env, jobject, jlong handle, jbyteArray rgb, jint width, jint height, jobjectArray questions) {
+    JNIEnv* env, jobject, jlong handle, jobjectArray rgbs, jintArray widths, jintArray heights, jobjectArray questions) {
   std::vector<std::string> asked;
   jsize count = env->GetArrayLength(questions);
   asked.reserve(static_cast<size_t>(count));
@@ -52,25 +52,44 @@ Java_expo_modules_accessibilityreader_SmolVlmNative_nativeScore(
     asked.push_back(std::move(text));
   }
 
-  std::vector<uint8_t> pixels;
-  if (rgb != nullptr) {
-    jsize len = env->GetArrayLength(rgb);
-    if (len != width * height * 3) {
-      throw_java(env, "the screenshot has the wrong size");
+  std::vector<std::vector<uint8_t>> pixels;
+  std::vector<SmolImage> images;
+  if (rgbs != nullptr) {
+    jsize n = env->GetArrayLength(rgbs);
+    if (widths == nullptr || heights == nullptr || env->GetArrayLength(widths) != n || env->GetArrayLength(heights) != n) {
+      throw_java(env, "the screenshots are missing sizes");
       return nullptr;
     }
-    pixels.resize(static_cast<size_t>(len));
-    env->GetByteArrayRegion(rgb, 0, len, reinterpret_cast<jbyte*>(pixels.data()));
+    std::vector<jint> w(static_cast<size_t>(n));
+    std::vector<jint> h(static_cast<size_t>(n));
+    env->GetIntArrayRegion(widths, 0, n, w.data());
+    env->GetIntArrayRegion(heights, 0, n, h.data());
+    pixels.resize(static_cast<size_t>(n));
+    images.reserve(static_cast<size_t>(n));
+    for (jsize i = 0; i < n; i++) {
+      auto rgb = static_cast<jbyteArray>(env->GetObjectArrayElement(rgbs, i));
+      if (rgb == nullptr) {
+        throw_java(env, "a screenshot is missing");
+        return nullptr;
+      }
+      jsize len = env->GetArrayLength(rgb);
+      if (len != w[static_cast<size_t>(i)] * h[static_cast<size_t>(i)] * 3) {
+        env->DeleteLocalRef(rgb);
+        throw_java(env, "the screenshot has the wrong size");
+        return nullptr;
+      }
+      pixels[static_cast<size_t>(i)].resize(static_cast<size_t>(len));
+      env->GetByteArrayRegion(rgb, 0, len, reinterpret_cast<jbyte*>(pixels[static_cast<size_t>(i)].data()));
+      env->DeleteLocalRef(rgb);
+      images.push_back(SmolImage{
+          pixels[static_cast<size_t>(i)].data(),
+          static_cast<uint32_t>(w[static_cast<size_t>(i)]),
+          static_cast<uint32_t>(h[static_cast<size_t>(i)])});
+    }
   }
 
   std::string error;
-  std::string json = smol_score(
-      reinterpret_cast<SmolCore*>(handle),
-      rgb != nullptr ? pixels.data() : nullptr,
-      static_cast<uint32_t>(width),
-      static_cast<uint32_t>(height),
-      asked,
-      error);
+  std::string json = smol_score(reinterpret_cast<SmolCore*>(handle), images, asked, error);
   if (json.empty()) {
     throw_java(env, error);
     return nullptr;

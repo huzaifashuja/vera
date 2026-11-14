@@ -110,7 +110,7 @@ object VideoText {
     framesSeen: Int,
     cuts: Int
   ): Boolean {
-    // framesSeen can be 0: screenshots only start 1.5 s into a reel (CaptureSession.FRAME_DELAY_MS).
+    // framesSeen can be 0: screenshots only start 1 s into a reel (CaptureSession.FRAME_DELAY_MS).
     if (!boundedBySwipes || !previousWasVideo || cuts > 0) return false
     if (VIDEO_MARKERS[app] == null) return false
     val all = texts.joinToString("\n").lowercase()
