@@ -69,7 +69,7 @@ cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a && 
 
 The APK is at `android/app/build/outputs/apk/release/app-release.apk`.
 
-The release build is signed with the debug keystore. That works for sideloading, but the Play Store needs [your own signing key](https://reactnative.dev/docs/signed-apk-android).
+The release build is signed with your own key when `SUKOON_UPLOAD_STORE_FILE` and its passwords are set in `~/.gradle/gradle.properties`, and with the debug key otherwise (fine for sideloading and testing, not for the Play Store). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), section 7a.
 
 Before a build you hand to real users:
 
@@ -106,7 +106,7 @@ To serve the SmolVLM2 files over USB in development instead, put both GGUF files
 npm run model:serve
 ```
 
-### Cloud plans (Supabase and Gemini)
+### Cloud: accounts and plans (Supabase and Gemini)
 
 You need the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and Docker. Put `GEMINI_API_KEY` in `.env`.
 
@@ -116,13 +116,19 @@ supabase db reset
 npm run functions:serve
 ```
 
-Then set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` and rebuild the app. See [supabase/README.md](supabase/README.md).
+Then set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` and rebuild the app.
 
-To deploy the plan function to your hosted project:
+With Supabase keys set, the app starts at Welcome: **Create account** (email and password, ready at once with no confirmation email), **I have an account**, or **Continue as a guest**. A guest can add an email later in Settings and keeps their data. On the hosted project, keep Confirm email off and Anonymous sign-ins on (Authentication in the dashboard).
+
+To set up your hosted project:
 
 ```bash
-supabase functions deploy generate-plan
+supabase db push
+supabase functions deploy generate-plan model-url delete-account
+supabase secrets set GEMINI_API_KEY=... SMOLVLM_LM_URL=... SMOLVLM_MMPROJ_URL=...
 ```
+
+See [supabase/README.md](supabase/README.md) for every setting and secret.
 
 ## Checks
 

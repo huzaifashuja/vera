@@ -158,16 +158,16 @@ Delete `tools/model-eval/data/` when you no longer need it. It's never committed
 
 ## Results so far
 
-Phone: Realme RMX3930 (Unisoc UMS9230H, 6 GB RAM), 2026-11-08. Giveaways were removed from the text. These runs compared SmolVLM2 with Gemma 3n, which the app no longer uses; the Gemma numbers are kept for history only.
+Phone: Realme RMX3930 (Unisoc UMS9230H, 6 GB RAM), 2026-11-08. Giveaways were removed from the text.
 
-| | Gemma 3n, phone (6 videos, removed since) | SmolVLM2, phone (6 videos)* | SmolVLM2, PC (32 videos) |
-|---|---|---|---|
-| Brainrot | 4/6, caught 3/3 | 3/6, caught 0/3 | 25/32, caught 16/17 |
-| AI-generated | 4/6, caught 1/3 | 3/6, caught 0/3 | 21/29, caught 13/20 |
-| Time per video | about 53 s | about 73 s | about 7.5 s |
+| | SmolVLM2, phone (6 videos)* | SmolVLM2, PC (32 videos) |
+|---|---|---|
+| Brainrot | 3/6, caught 0/3 | 25/32, caught 16/17 |
+| AI-generated | 3/6, caught 0/3 | 21/29, caught 13/20 |
+| Time per video | about 73 s | about 7.5 s |
 
 \*Run with the overview-only patch, which probably cost its accuracy. Re-run without it; expect about 130 s per video.
 
 Other findings:
 - **SmolVLM2 Q8 (2.8 GB)** swaps on a phone with about 2.3 GB free.
-- **An older text-only model** (Gemma 3 1B, removed since) caught 0 of 17 brainrot and 1 of 20 AI videos. That's why Sukoon sends screenshots.
+- **Text alone is not enough:** an earlier text-only test caught 0 of 17 brainrot and 1 of 20 AI videos. That's why Sukoon sends screenshots.

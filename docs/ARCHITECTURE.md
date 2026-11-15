@@ -371,7 +371,7 @@ sequenceDiagram
 | Who can ask | Any signed-in user, guests included |
 | Checked on finish | Exact size, `GGUF` file header, SHA-256 when set (`SMOLVLM_*_SHA256` in `.env`) |
 
-If the sign-in has expired, the download waits until the app has a fresh token. The function never logs a link or a token. `MODEL_URL` in `.env` still works for the USB dev server only. Model files left by earlier builds (`.task`, `.litertlm`) are deleted when the app or the service starts.
+If the sign-in has expired, the download waits until the app has a fresh token. The function never logs a link or a token. `MODEL_URL` in `.env` still works for the USB dev server only. Model files left by earlier builds are deleted when the app or the service starts.
 
 #### Who can download
 
@@ -682,7 +682,7 @@ An optional verse for Muslim users. It is off by default.
 
 ## 6. Accounts and sign-in
 
-Sukoon needs a way in before setup. There are two: an account with **email and password** through Supabase Auth, or **guest mode**, an anonymous Supabase user. **Confirm email** is on, so a new email address has to be confirmed by a link. There is no social sign-in and no password reset in the app yet. A user who forgets their password can be helped from the dashboard (Authentication, then Users). Builds without cloud keys (development) have no accounts and go straight to setup.
+Sukoon needs a way in before setup. There are two: an account with **email and password** through Supabase Auth, or **guest mode**, an anonymous Supabase user. **Confirm email** is off, so an account works as soon as it is created and Supabase sends no email. The app can still finish a sign-up from a confirmation link, in case the switch is turned back on (see "If Confirm email is turned on"). There is no social sign-in and no password reset in the app yet. A user who forgets their password can be helped from the dashboard (Authentication, then Users). Builds without cloud keys (development) have no accounts and go straight to setup.
 
 ### Pieces and where they run
 
@@ -692,7 +692,7 @@ Sukoon needs a way in before setup. There are two: an account with **email and p
 | `supabase-js` client | Phone (`src/sync/client.ts`) | Signs in, keeps the session and refreshes it before it expires |
 | Encrypted session store | Phone (`src/auth/secureStorage.ts`) | The session is encrypted with a random AES key; the key is in the Android Keystore (`expo-secure-store`), the encrypted session in AsyncStorage |
 | `AuthProvider` | Phone (`src/auth/AuthProvider.tsx`) | One source of truth for signed in or out: continue as guest, sign up, log in, log out, change password, finish a sign-up from a link, resend the email, delete account |
-| `AuthLinkHandler` and `src/auth/callback.ts` | Phone (`App.tsx`) | Catches the confirmation link `sukoon://auth/callback` and finishes the sign-in (below) |
+| `AuthLinkHandler` and `src/auth/callback.ts` | Phone (`App.tsx`) | Catches a confirmation link `sukoon://auth/callback` and finishes the sign-in. Idle while Confirm email is off |
 | Row-level security | Supabase Postgres | Every table only returns or accepts rows where `user_id = auth.uid()` |
 | Edge functions | Supabase | `generate-plan`, `model-url` and `delete-account` check the access token and act only for that user. Guests have a token too |
 
@@ -711,8 +711,8 @@ Sukoon needs a way in before setup. There are two: an account with **email and p
 
 | Step | What happens |
 |---|---|
-| Save your progress | In Settings, Account. The guest adds an email and password. The app calls `updateUser` with the redirect `sukoon://auth/callback`, so the account **keeps the same user id** and every plan and total stays |
-| Confirm | Supabase sends a link. Until it is opened, the guest stays a guest, signed in. Opening the link makes the account real |
+| Save your progress | In Settings, Account. The guest adds an email and password. The app calls `updateUser`, so the account **keeps the same user id** and every plan and total stays |
+| Becomes a full account | At once: with Confirm email off, Supabase confirms the address straight away. The app sees the email on the user, refreshes the session and the guest is now an email account |
 | Create account on Welcome | Same upgrade if a guest session already exists |
 | A failed upgrade | A typo, a dropped connection or a refused address never signs the guest out. The guest stays signed in and sees the reason |
 
@@ -723,23 +723,15 @@ sequenceDiagram
   participant U as User
   participant A as App (AuthProvider)
   participant S as Supabase Auth
-  participant M as Email
   participant DB as Postgres (row-level security)
   U->>A: email and password
-  A->>S: signUp (or updateUser for a guest), redirect sukoon://auth/callback
-  S->>M: confirmation email
-  S-->>A: no session yet (confirm_email)
-  U->>M: opens the link on this phone
-  M->>A: sukoon://auth/callback?code=...
-  A->>S: exchangeCodeForSession (PKCE)
-  S-->>A: session (access and refresh token, user id)
+  A->>S: signUp (or updateUser for a guest)
+  S-->>A: session at once (access and refresh token, user id)
   A->>A: store the session encrypted
   A->>DB: save my profile
 ```
 
-Log in uses `signInWithPassword`, needs no email, and reads the profile back instead.
-
-**The confirmation link.** The Supabase client uses the PKCE flow (`flowType: 'pkce'`). The email link opens `sukoon://auth/callback`, which is on Supabase's allowed redirect list. React Navigation ignores it (`linking.filter` in `App.tsx`) and `AuthLinkHandler` takes it instead. `parseAuthCallback` (`src/auth/callback.ts`) reads it as one of: a `code` (PKCE, exchanged with `exchangeCodeForSession`), a pair of tokens (an older implicit link, set with `setSession`), or an error. Each link is handled once. On success `routeAfterAuth` runs. On a bad or expired link, someone signed out goes back to Welcome, and a guest stays where they are and can send a new link from Settings.
+Log in uses `signInWithPassword` and reads the profile back instead.
 
 ```mermaid
 flowchart TD
@@ -748,12 +740,12 @@ flowchart TD
   A --> D[Log in]
   B --> E[Anonymous user, setup, Today]
   E --> F[Settings: Save your progress]
-  F --> G[Email sent, Check your inbox]
-  C --> G
-  G --> H[Link opens sukoon://auth/callback]
-  H --> I[Same user id, plans kept, Today]
+  F --> I[Same user id, plans kept, now an email account]
+  C --> K[Account ready at once, setup from the goals]
   D --> J[Profile restored, phone steps: verse, permissions, model, apps]
 ```
+
+**If Confirm email is turned on.** The code for this stays in place, so only the Supabase switch changes. `signUp`, or `updateUser` for a guest, then returns no session (`confirm_email`) and Supabase emails a link. The guest stays signed in as a guest until the link is opened. The Supabase client uses the PKCE flow (`flowType: 'pkce'`), and every request carries the redirect `sukoon://auth/callback`, which must then be on Supabase's allowed redirect list. React Navigation ignores the link (`linking.filter` in `App.tsx`) and `AuthLinkHandler` takes it instead. `parseAuthCallback` (`src/auth/callback.ts`) reads it as one of: a `code` (PKCE, exchanged with `exchangeCodeForSession`), a pair of tokens (an older implicit link, set with `setSession`), or an error. Each link is handled once. On success `routeAfterAuth` runs. On a bad or expired link, someone signed out goes back to Welcome, and a guest stays where they are and can send a new link from Settings. Supabase's built-in mailer sends only a few emails an hour, so a real email service (SMTP) is needed before turning it on for many users.
 
 After sign-in, `routeAfterAuth` (`src/auth/afterAuth.ts`) decides where to go:
 - **Setup already finished on this phone:** straight to Today. A guest who saves their progress keeps their plans and totals, because the user id does not change.
@@ -768,12 +760,17 @@ Checks before sending (`src/auth/validate.ts`): an email that looks like an addr
 | Already registered | Sign up with an address that has an account |
 | Invalid email | Supabase refuses the address |
 | Weak password, same password | Too weak, or unchanged on a password change |
+| Too many tries | Any rate limit or HTTP 429 |
+| Sign-ups off, guests off | The switch is off in Supabase. Guests see "Guest mode is switched off right now" |
+| No connection | Network error |
+
+Three more cases only happen while Confirm email is on:
+
+| Case | When |
+|---|---|
+| Confirm email | The account is waiting for its link. The user sees "Check your inbox" |
 | Link expired | The link was used already or is old. Send a new one and open it on this phone |
 | Email limit | Supabase's built-in mailer sends only a few emails an hour (`over_email_send_rate_limit`). The message says to try again in an hour or keep going as a guest |
-| Too many tries | Any other rate limit or HTTP 429 |
-| Sign-ups off, guests off | The switch is off in Supabase |
-| Confirm email | The account is waiting for its link. The user sees "Check your inbox" |
-| No connection | Network error |
 
 A guest never loses their session to one of these errors.
 
@@ -811,13 +808,28 @@ The app saves the profile 1.5 seconds after any of these settings changes (`AppS
 
 | Setting | Value |
 |---|---|
-| Email provider | On; **Confirm email** on |
-| Redirect URL | `sukoon://auth/callback` is on the allowed list |
-| Minimum password length | 8 (matches `MIN_PASSWORD`) |
-| Anonymous sign-ins | On (guest mode) |
-| Mailer | Supabase's built-in mailer, which allows only a few emails an hour |
+Authentication in the Supabase dashboard:
 
-The values above are for the hosted project. `supabase/config.toml` is for a local stack only and still has email confirmation and anonymous sign-ins switched off, so a local stack behaves differently until it is changed.
+| Setting | Value |
+|---|---|
+| Email provider | On; **Confirm email** off |
+| Allow new users to sign up | On |
+| Anonymous sign-ins | **On** (guest mode needs it) |
+| Minimum password length | 8 (matches `MIN_PASSWORD`) |
+| Redirect URL | `sukoon://auth/callback` on the allowed list. Only used if Confirm email is turned on |
+| Mailer | Not used while Confirm email is off |
+
+`supabase/config.toml` sets the same values for a local stack.
+
+Anonymous sign-ins let anyone with the public anon key create a user. Supabase recommends CAPTCHA (Authentication, then Attack Protection) once the app is public. Sukoon does not have it yet.
+
+### What the hosted project needs
+
+| Item | Where |
+|---|---|
+| Edge Functions `generate-plan`, `model-url`, `delete-account` | `supabase functions deploy <name>` |
+| Migrations in `supabase/migrations` (tables, profile restore, tightened grants) | `supabase db push` |
+| Secrets `GEMINI_API_KEY`, `GEMINI_MODEL` (generate-plan), `SMOLVLM_LM_URL`, `SMOLVLM_MMPROJ_URL` (model-url) | Dashboard (Edge Functions, then Secrets) or `supabase secrets set`. Secrets belong to the project, so every function can read them |
 
 ## 7. Privacy in one table
 
@@ -856,7 +868,7 @@ A build signed with the debug key is for testing only.
 
 ## 8. Test results on a real phone
 
-These are earlier measurements, kept for history. They predate the current SmolVLM2-only setup and were not measured on every phone. Gemma, which some of them used, has since been removed from the app. Use the Evals screen (section 3.11) for current numbers on a given phone. The most recent command-line comparison is in [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
+These are earlier measurements of capture and the keyword rules, kept for history. They were not measured on every phone. Use the Evals screen (section 3.11) for current numbers on a given phone. The most recent command-line comparison is in [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
 
 Phone: Realme RMX5303, Android 15, 8 GB RAM. 48 captures from Instagram, YouTube and TikTok, labelled by hand and scored with `EvalReceiver` (run with `adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.EvalReceiver`).
 
@@ -865,32 +877,10 @@ The run was stopped after 32 of the 48 captures to save time. 21 of the 32 were 
 | | Before the fixes (first 8) | After the fixes (32 captures, 21 videos) |
 |---|---|---|
 | Non-video screens skipped | not filtered (13 of 48 were login, onboarding or menus) | 32 of 32 correct |
-| Gemma topic | 3 of 8 (38 %) | **21 of 21 (100 %)** |
-| Gemma tone | always "uplifting" on empty screens | 14 of 21 (67 %); every miss was "uplifting" for a neutral video |
 | Keyword rules topic | every video "late night" because of a time rule | 12 of 21 (57 %) |
 | Keyword rules tone | | 20 of 21 (95 %) |
-| Gemma time per video (CPU) | 60 to 100 s | median 51 s (first call 218 s while loading) |
-| Gemma confidence | always 0.95 | 0.9 when right; no confident wrong answers |
 
-**Fixes behind these numbers:** app chrome stripped from the text, non-video screens skipped (and not counted toward the video limit), a neutral prompt with clear rules, ads labelled without the model, the rules' late-night override removed (time of day is tracked separately), CPU as the safe default after the GPU hung on this phone's Mali GPU. After this run the tone prompt was tightened so songs, drama and celebrity clips count as neutral, which targets the 7 tone misses; that change is not yet re-measured.
-
-**Speed is the open problem.** About 50 s per video on this phone's CPU is far slower than people scroll, so most videos are labelled by the keyword rules first. Next step: label with rules immediately and let Gemma relabel the stored text in the background while the phone charges (screenshots are already gone by then, so that pass is text only).
-
-### Focus mode with Gemma 3 1B (two flags only)
-
-Focus mode asks the model only two things: is it brainrot, and is it AI-made. This experiment tried Gemma 3 1B int4 (0.55 GB, text only, `MODEL_FILE=gemma3-1b-it-int4.task`) for this. The app later moved to Gemma 3n with screenshots, because the text-only model missed most brainrot and AI videos when the giveaways were removed from their text. The app now uses SmolVLM2 only. It was scored on 14 labelled cases on the test phone's CPU (`--es mode cases`, cases in `files/eval_cases.jsonl`, an optional prompt override in `files/flags_prompt.txt`).
-
-| Prompt tried | Brainrot right | AI right | False positives | Time per video |
-|---|---|---|---|---|
-| Old JSON prompt ending in `{"brainrot":` | 0 of 6 (said brainrot to all) | not parseable | 6 | 15 to 27 s |
-| Long `brainrot=no ai=no` prompt | 13 of 14 | 9 of 14 | 0 | 15 s |
-| Short bare yes/no question | 11 of 14 | 9 of 14 | rambled on 7 | 4 to 54 s |
-| **Short `brainrot=no ai=no` prompt (shipped)** | **13 of 14** | **10 of 14** | **0** | **15 s** |
-| One word (normal, brainrot, ai, both) | 13 of 14 | 11 of 14 | 1, rambled once | 14.5 s |
-
-- The `.task` bundle wraps the prompt in Gemma's chat template, so a prompt cannot end inside the answer. A fixed answer line that the examples repeat works far better than JSON for a 1B model.
-- About 15 s per call whatever the prompt length or answer length, against 48 to 85 s for Gemma 3n: 3 to 5 times faster.
-- The model misses AI videos whose only clue is a platform label or #aivideo. Those never reach it: the signals gate labels them first (platform AI labels, AI hashtags, AI tool names in on-screen text). The model is the fallback for the rest.
+**Fixes behind these numbers:** app chrome stripped from the text, non-video screens skipped (and not counted toward the video limit), ads labelled without a model, and the rules' late-night override removed (time of day is tracked separately).
 
 ### When Android restarts the service
 

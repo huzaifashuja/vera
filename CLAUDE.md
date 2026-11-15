@@ -11,11 +11,16 @@ Hackathon app for sustaining healthy behaviours. It grew out of a POC that check
 5. Debugging: `adb logcat -s SukoonA11y`. The JS `getDiagnostics()` returns screenshot error codes.
 
 ## Scope (build order)
-POC bug fixes, then screen time (UsageStats), the app shell and setup screen, streaks with Duolingo-style notifications, Health Connect, Supabase plus Gemini plan generation, and the SmolVLM2 on-device model. Only aggregates go to Supabase, never raw text or images. No iOS code yet.
+POC bug fixes, then screen time (UsageStats), the app shell and setup screen, streaks with Duolingo-style notifications, Health Connect, Supabase plus Gemini plan generation, and the SmolVLM2 on-device model. Only aggregates go to Supabase, plus the user's own `profiles` row (goals, setup answers, portable settings) for restoring on a new phone; never raw text or images. No iOS code yet.
+
+## Accounts and Supabase
+- Supabase Auth (`src/auth`): email and password accounts, plus guest mode (an anonymous user that can add an email later and keep the same user id). Welcome offers Create account, I have an account, or Continue as a guest.
+- Hosted settings: Confirm email off (accounts work at once), Anonymous sign-ins on, minimum password length 8. The confirmation-link code (`sukoon://auth/callback`) stays in place in case Confirm email is turned back on. `supabase/config.toml` matches.
+- Edge functions: `generate-plan` (daily plan and limits), `model-url` (SmolVLM2 download links from the `SMOLVLM_LM_URL` and `SMOLVLM_MMPROJ_URL` secrets, so no private link ships in the APK), `delete-account`. Deploy and secrets: `supabase/README.md`; how it works: `docs/ARCHITECTURE.md` section 6.
 
 ## Config and testing
 - Every URL, model and default lives in `.env` (template `.env.example`). `app.config.ts` copies only the app-safe keys into `extra`, `src/config.ts` reads them, and the classifier settings are pushed to native with `setConfig`.
-- One model: SmolVLM2 on the phone (llama.cpp, `SmolVlmClassifier.kt`), picked on the Capture screen. Rules is the fallback on phones that cannot run it. Gemma and the dev computer's Ollama route were removed.
+- One model: SmolVLM2 on the phone (llama.cpp, `SmolVlmClassifier.kt`), picked on the Capture screen. Rules is the fallback on phones that cannot run it. There is no other model.
 - Scripts: `npm run model:serve` (serves the SmolVLM2 files in `models/` with Range plus adb reverse; set `MODEL_URL=http://localhost:8000/`), `npm run functions:serve`.
 - Windows builds need long paths turned on plus CMake 3.31 or newer (see `docs/TESTING.md`).
 - Prebuild with `--no-clean`.

@@ -36,7 +36,15 @@ adb logcat -s SukoonA11y        # native log
 
 ## 4. Test checklist
 
-**Setup flow:** Welcome, then Goals, Baseline, Readiness, Model (SmolVLM2), Permissions, then Apps.
+**Accounts** (Supabase keys set in `.env`; Confirm email off and Anonymous sign-ins on in Supabase):
+- **Create account:** a new email and a password of 8 or more characters goes straight to setup, with no email step. The user appears under Authentication, then Users, and finishing setup writes a `profiles` row.
+- **Continue as a guest:** goes straight to setup. If it says "Guest mode is switched off right now", turn on Anonymous sign-ins in Supabase.
+- **Save your progress** (guest, Settings, Account): add an email and password. Settings now shows the email, and the plans and streak are still there (same user id).
+- **Log in on a second phone or after a reinstall:** goals and answers come back, then only the phone steps (verse, Permissions, Model, Apps).
+- **Errors:** a wrong password, an email that already has an account, and flight mode each show a plain message. A guest is never signed out by one.
+- **Log out:** back to Welcome, the downloaded model stays. **Delete account:** the user and their rows are gone in Supabase.
+
+**Setup flow:** Welcome (Create account, I have an account, or Continue as a guest), then Goals, Baseline, Readiness, the optional verse step, Permissions, Model (SmolVLM2), then Apps.
 - **Model download:**
   - Progress moves.
   - Turn Wi-Fi off and on (or stop `model:serve` and start it again): it shows "Waiting for a connection" and resumes from the same byte, not from 0.
