@@ -10,15 +10,21 @@ import {
   Footprints,
   HeartHandshake,
   HeartPulse,
+  KeyRound,
+  LogOut,
   ShieldCheck,
   ScanText,
   Smartphone,
   Sparkles,
   Trash2,
+  TriangleAlert,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import AccessibilityReader from '../../modules/accessibility-reader';
+import { clearPhoneData } from '../auth/afterAuth';
+import { useAuth } from '../auth/AuthProvider';
+import { MIN_PASSWORD, passwordError } from '../auth/validate';
 import { config } from '../config';
 import { clearAllData } from '../db';
 import { HEALTH_TYPES, requestTypes, syncHealth, type HealthType } from '../health';
@@ -29,6 +35,7 @@ import { signOutCloud } from '../sync/client';
 import { color, font, leading, space, text } from '../theme';
 import {
   Body,
+  Button,
   ConfirmPanel,
   IconBadge,
   Label,
@@ -41,6 +48,9 @@ import {
   SectionHeader,
   Stepper,
 } from '../ui';
+import { Card } from '../ui/Card';
+import { TextField } from '../ui/TextField';
+import { passwordMessage, problemMessage } from './auth/authErrors';
 import { clearThumbnails } from '../utils/fileLogger';
 import { DEFAULT_REMINDER_MIN } from '../streak/notificationPlan';
 
@@ -80,6 +90,75 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const s = t.settings;
+  const auth = useAuth();
+  // Account section: which panel is open, and the change-password form.
+  const [mode, setMode] = useState<'password' | 'logout' | 'delete' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [repeatPassword, setRepeatPassword] = useState('');
+  const [passwordTried, setPasswordTried] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const closePanel = () => {
+    setMode(null);
+    setNewPassword('');
+    setRepeatPassword('');
+    setPasswordTried(false);
+    setError(null);
+  };
+
+  const newPasswordError = passwordTried ? passwordMessage(passwordError(newPassword, true)) : null;
+  const repeatError = passwordTried && repeatPassword !== newPassword ? s.passwordsDiffer : null;
+
+  const savePassword = async () => {
+    setPasswordTried(true);
+    setError(null);
+    if (passwordError(newPassword, true) || repeatPassword !== newPassword || busy) return;
+    setBusy(true);
+    const result = await auth.changePassword(newPassword);
+    setBusy(false);
+    if (!result.ok) {
+      setError(problemMessage(result.problem));
+      return;
+    }
+    closePanel();
+    setNotice(s.passwordSaved);
+  };
+
+  /** Log out: this phone's personal data goes, the account and the downloaded models stay. */
+  const logOut = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await clearPhoneData({ models: false });
+      await auth.signOut();
+      await reloadSettings();
+      resetTo('Auth');
+    } catch {
+      setError(s.logOutFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Delete account: the server deletes the account and its data first; only then is the phone wiped. */
+  const deleteAccount = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await auth.deleteAccount();
+    if (!result.ok) {
+      setBusy(false);
+      setError(s.deleteAccountFailed);
+      return;
+    }
+    try {
+      await clearPhoneData({ models: true });
+      await reloadSettings();
+    } finally {
+      setBusy(false);
+      resetTo('Auth');
+    }
+  };
 
   const setHealthType = async (type: HealthType, on: boolean) => {
     if (!on) {
@@ -119,7 +198,7 @@ export default function SettingsScreen() {
       await clearAllData();
       await reloadSettings();
       setConfirming(false);
-      resetTo('Setup');
+      resetTo('Auth');
     } catch {
       setError(s.deleteFailed);
     } finally {
@@ -282,7 +361,113 @@ export default function SettingsScreen() {
         </Reveal>
       ) : null}
 
-      <Reveal index={6} style={styles.group}>
+      {config.cloudConfigured ? (
+        <Reveal index={6} style={styles.group}>
+          <SectionHeader title={s.account} />
+          {auth.email ? <Label>{s.signedInAs(auth.email)}</Label> : null}
+          {mode === null ? (
+            <ListGroup>
+              <ListItem
+                icon={KeyRound}
+                fg={color.brassInk}
+                bg={color.brassSoft}
+                title={s.changePassword}
+                onPress={() => {
+                  setNotice(null);
+                  setMode('password');
+                }}
+                chevron
+              />
+              <ListItem
+                icon={LogOut}
+                fg={color.brassInk}
+                bg={color.brassSoft}
+                title={s.logOut}
+                subtitle={s.logOutBody}
+                onPress={() => {
+                  setNotice(null);
+                  setMode('logout');
+                }}
+                chevron
+              />
+              <ListItem
+                icon={Trash2}
+                fg={color.warnInk}
+                bg={color.roseSoft}
+                tone="warn"
+                title={s.deleteAccountTitle}
+                subtitle={s.deleteAccountBody}
+                onPress={() => {
+                  setNotice(null);
+                  setMode('delete');
+                }}
+                chevron
+              />
+            </ListGroup>
+          ) : mode === 'password' ? (
+            <Card>
+              <View style={styles.form}>
+                <TextField
+                  label={s.newPassword}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  error={newPasswordError}
+                  hint={t.auth.passwordHint(MIN_PASSWORD)}
+                  password
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  editable={!busy}
+                />
+                <TextField
+                  label={s.repeatPassword}
+                  value={repeatPassword}
+                  onChangeText={setRepeatPassword}
+                  error={repeatError}
+                  password
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  returnKeyType="go"
+                  onSubmitEditing={() => void savePassword()}
+                  editable={!busy}
+                />
+                <View style={styles.buttonsTight}>
+                  <Button label={busy ? s.savingPassword : s.savePassword} onPress={() => void savePassword()} loading={busy} />
+                  <Button variant="secondary" label={t.common.cancel} onPress={closePanel} disabled={busy} />
+                </View>
+              </View>
+            </Card>
+          ) : (
+            <Card tone="rose" flat>
+              <View style={styles.privacy}>
+                <IconBadge icon={mode === 'delete' ? TriangleAlert : LogOut} fg={color.night} bg={color.rose} size={44} />
+                <Body style={styles.privacyText}>{mode === 'delete' ? s.deleteAccountConfirmBody : s.logOutConfirmBody}</Body>
+              </View>
+              <View style={styles.buttons}>
+                <Button
+                  label={
+                    mode === 'delete'
+                      ? busy
+                        ? s.deletingAccount
+                        : s.deleteAccountConfirm
+                      : busy
+                        ? s.loggingOut
+                        : s.logOutConfirm
+                  }
+                  onPress={() => void (mode === 'delete' ? deleteAccount() : logOut())}
+                  loading={busy}
+                />
+                <Button variant="secondary" label={t.common.cancel} onPress={closePanel} disabled={busy} />
+              </View>
+            </Card>
+          )}
+          {notice ? <Label tone="brass">{notice}</Label> : null}
+          {error ? <Body tone="warn">{error}</Body> : null}
+        </Reveal>
+      ) : null}
+
+      {!config.cloudConfigured ? (
+      <Reveal index={7} style={styles.group}>
+        <SectionHeader title={s.deleteTitle} />
         {!confirming ? (
           <ListGroup>
             <ListItem
@@ -311,6 +496,7 @@ export default function SettingsScreen() {
           </Body>
         ) : null}
       </Reveal>
+      ) : null}
     </Screen>
   );
 }
@@ -332,4 +518,9 @@ const styles = StyleSheet.create({
   dot: { width: space.xs, height: space.xs, borderRadius: space['2xs'], marginTop: (leading.sm - space.xs) / 2 },
   dotOn: { backgroundColor: color.brassGlow },
   dotOff: { backgroundColor: color.rose },
+  privacy: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  privacyText: { flex: 1, gap: space.xs },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.md },
+  buttonsTight: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  form: { gap: space.md },
 });

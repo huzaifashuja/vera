@@ -115,7 +115,7 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
       primaryLabel={p.finish}
       onPrimary={() => navigation.navigate('Model')}
       secondaryLabel={t.common.back}
-      onSecondary={() => navigation.goBack()}
+      onSecondary={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >
       <View style={styles.list}>
         <Chip

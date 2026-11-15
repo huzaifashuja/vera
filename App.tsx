@@ -12,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
 
 import AccessibilityReader from './modules/accessibility-reader';
+import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import { config } from './src/config';
 import { initDb } from './src/db';
 import { loadSettings, type Settings } from './src/db/settings';
@@ -83,6 +84,36 @@ function Lifecycle() {
 
 const { brainrot: _planSetsThis, ...thresholdsWithoutBrainrot } = config.nudgeThresholds;
 
+/**
+ * Waits for the sign-in state, then picks the first screen:
+ * no cloud keys (development): Today after setup, else Welcome without accounts;
+ * signed out: Welcome; signed in: Today after setup, else setup.
+ */
+function Shell({ onboardingDone }: { onboardingDone: boolean }) {
+  const { status } = useAuth();
+  const resolved = status !== 'loading';
+
+  useEffect(() => {
+    if (resolved) void SplashScreen.hideAsync().catch(() => {});
+  }, [resolved]);
+
+  if (!resolved) return null;
+  const initial = !config.cloudConfigured
+    ? onboardingDone
+      ? 'Tabs'
+      : 'Auth'
+    : status === 'signedOut'
+      ? 'Auth'
+      : onboardingDone
+        ? 'Tabs'
+        : 'Setup';
+  return (
+    <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking}>
+      <RootNavigator initial={initial} />
+    </NavigationContainer>
+  );
+}
+
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
     [font.display]: Fraunces_300Light,
@@ -138,23 +169,19 @@ export default function App() {
 
   const ready = (fontsLoaded || !!fontError) && settings != null;
 
-  useEffect(() => {
-    if (ready) void SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
-
   if (!ready || !settings) return null;
 
   return (
     // Gesture handler root: the break games drag pieces and press-and-hold (src/breaks/games).
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AppStateProvider initial={settings}>
-          <StatusBar style="dark" />
-          <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking}>
-            <RootNavigator initial={settings.onboardingDone ? 'Tabs' : 'Setup'} />
-          </NavigationContainer>
-          <Lifecycle />
-        </AppStateProvider>
+        <AuthProvider>
+          <AppStateProvider initial={settings}>
+            <StatusBar style="dark" />
+            <Shell onboardingDone={settings.onboardingDone} />
+            <Lifecycle />
+          </AppStateProvider>
+        </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

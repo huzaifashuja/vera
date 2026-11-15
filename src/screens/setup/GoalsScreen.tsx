@@ -26,7 +26,7 @@ export default function GoalsScreen({ navigation }: NativeStackScreenProps<Setup
         navigation.navigate('Baseline');
       }}
       secondaryLabel={t.common.back}
-      onSecondary={() => navigation.goBack()}
+      onSecondary={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >
       {/* The body already says to pick one, so a disabled Continue needs no second note. */}
       <GoalPicker value={goals} onChange={setGoals} />

@@ -4,7 +4,7 @@
 Hackathon app for sustaining healthy behaviours. It grew out of a POC that checked whether an Android AccessibilityService can read captions and titles from TikTok, Instagram and YouTube, with screenshot OCR as backup. Full plan: `C:\Users\PC\.claude\plans\pasted-content-id-f4cd-deep-oud-hashed-hamming.md`.
 
 ## Capture pipeline (native, `modules/accessibility-reader`)
-1. The service sees window changes from every app (package name only) to know when an enabled target app is in front. It does not use a `packageNames` filter.
+1. The service only receives events from the target apps (a `packageNames` filter in `accessibility_service_config.xml` and `onServiceConnected`), so banking and other apps never reach it. Leaving a target app is noticed by `FrontCheck`: while a session runs, the service checks the window in front about once a second and ends the session after 2 s elsewhere.
 2. While a target app is in front, `CaptureSession` ticks every 1s: it reads the a11y text and takes a screenshot (kept in memory, 512px), runs ML Kit OCR, and groups the results per reel. Ticking pauses after 4s idle and stops when the user leaves.
 3. When a reel is finished it is classified (rules now, Gemma 3n later), stored in `NativeStore` (SQLite `sukoon.db`) and emitted to JS if JS is alive. Captures survive the app being swiped away.
 4. Each app has a switch and there is a pause, both in SharedPreferences `sukoon_prefs`. A mascot overlay badge (`TYPE_ACCESSIBILITY_OVERLAY`) shows while capturing. There is a status notification but no foreground service.

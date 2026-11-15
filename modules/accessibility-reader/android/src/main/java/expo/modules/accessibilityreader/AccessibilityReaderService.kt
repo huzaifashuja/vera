@@ -68,6 +68,29 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   private var imePackages: Set<String> = emptySet()
   private var pendingLeaveCheck: Runnable? = null
 
+  /** While a session runs: about once a second, is the target app still in front? (FrontCheck) */
+  private var frontMisses = 0
+  private val frontWatch = object : Runnable {
+    override fun run() {
+      val current = session.app ?: return
+      val ignored = imePackages + setOf("com.android.systemui", packageName)
+      val front = try {
+        rootInActiveWindow?.let { root -> root.packageName?.toString().also { root.recycle() } }
+      } catch (_: Exception) {
+        null
+      }
+      val (leave, misses) = FrontCheck.shouldLeave(FrontCheck.verdict(front, current, ignored), frontMisses)
+      frontMisses = misses
+      if (leave) {
+        frontMisses = 0
+        BrainrotBox.hide(this@AccessibilityReaderService)
+        session.leave("foreground is ${front ?: "another app"}")
+        return
+      }
+      mainHandler.postDelayed(this, FRONT_CHECK_MS)
+    }
+  }
+
   private val uiLabels = setOf(
     "like", "share", "follow", "comment", "subscribe",
     "home", "search", "reels", "shorts",
@@ -105,8 +128,9 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
         AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
         AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
       notificationTimeout = 100
-      // No packageNames filter: we must see the launcher / other apps to know the user left.
-      packageNames = null
+      // Only the target apps: no events from any other app (banking apps flag services that can
+      // watch them). Leaving is noticed by FrontCheck while a session runs.
+      packageNames = ServicePrefs.APP_BY_PACKAGE.keys.toTypedArray()
     }
     session = CaptureSession(mainHandler, this)
     badge = OverlayBadge(this)
@@ -143,6 +167,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     val app = ServicePrefs.APP_BY_PACKAGE[pkg]
 
     if (app == null) {
+      // With the packageNames filter this should not happen; kept in case a phone ignores the filter.
       // Another app came to the front. Only the package name is used; its content is never read.
       // The brainrot box belongs to the feed: it closes when the user goes somewhere else.
       if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != packageName && !isIgnoredForLeave(pkg)) {
@@ -286,6 +311,9 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   }
 
   override fun onSessionChanged(app: String?) {
+    mainHandler.removeCallbacks(frontWatch)
+    frontMisses = 0
+    if (app != null) mainHandler.postDelayed(frontWatch, FRONT_CHECK_MS)
     if (app == null) badge.hide() else badge.show(ServicePrefs.isPaused(this))
     // Sensors run only while a target video app is in front, for battery.
     if (app == null) posture?.stop("session stop") else posture?.start()
@@ -781,6 +809,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     private const val CHANNEL_ID = "sukoon_capture_status"
     private const val NOTIFICATION_ID = 1001
     private const val LEAVE_CONFIRM_MS = 300L
+    private const val FRONT_CHECK_MS = 1_000L
     private const val FRAME_WIDTH = 512
     /** After a restart, videos from this long ago that still wait for the model are queued again. */
     private const val RECOVER_WINDOW_MS = 24 * 60 * 60_000L
