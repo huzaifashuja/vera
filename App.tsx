@@ -104,7 +104,7 @@ const { brainrot: _planSetsThis, ...thresholdsWithoutBrainrot } = config.nudgeTh
  */
 function AuthLinkHandler() {
   const { completeFromLink } = useAuth();
-  const { reloadSettings } = useApp();
+  const { reloadSettings, runCycle } = useApp();
   const handled = useRef<string | null>(null);
   useEffect(() => {
     const handle = async (url: string | null | undefined) => {
@@ -112,7 +112,7 @@ function AuthLinkHandler() {
       handled.current = url;
       const result = await completeFromLink(url);
       if (result.ok) {
-        await routeAfterAuth('signUp', reloadSettings);
+        await routeAfterAuth('signUp', { reloadSettings, runCycle });
         return;
       }
       // A bad or expired link: someone signed out goes back to Welcome to try again; a guest
@@ -123,7 +123,7 @@ function AuthLinkHandler() {
     void Linking.getInitialURL().then(handle);
     const sub = Linking.addEventListener('url', ({ url }) => void handle(url));
     return () => sub.remove();
-  }, [completeFromLink, reloadSettings]);
+  }, [completeFromLink, reloadSettings, runCycle]);
   return null;
 }
 

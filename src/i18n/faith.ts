@@ -7,10 +7,11 @@
 export const faith = {
   setup: {
     title: 'For Muslim users: a daily verse from the Quran',
-    body: 'This is meant for Muslims who would like it. If you say yes, a verse in Arabic with an English translation appears on Today and after some breaks. It is chosen on this phone and is never sent anywhere or shown in notifications. You can change this any time in Settings.',
+    body: 'This is meant for Muslims who would like it. If you say yes, a verse in Arabic with an English translation appears on Today and after some breaks. Each verse is picked on this phone and never shown in notifications. You can change this any time in Settings.',
     yes: 'Yes, show me a verse',
     no: 'No thanks',
-    privacy: "Your answer stays on this phone. Sukoon never asks or records anyone's religion.",
+    privacy:
+      'Your answer is saved to your account only so another phone knows whether to show verses. It is used for nothing else, never sent to the plan writer and shared with no one. Sukoon never asks about anyone\'s religion.',
   },
 
   settings: {

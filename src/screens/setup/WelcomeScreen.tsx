@@ -26,7 +26,7 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Aut
   const [box, setBox] = useState({ w: 0, h: 0 });
   const w = t.setup.welcome;
   const { continueAsGuest } = useAuth();
-  const { reloadSettings } = useApp();
+  const { reloadSettings, runCycle } = useApp();
   const [guestBusy, setGuestBusy] = useState(false);
   const [guestError, setGuestError] = useState<string | null>(null);
   const startAsGuest = async () => {
@@ -39,7 +39,7 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Aut
       setGuestBusy(false);
       return;
     }
-    await routeAfterAuth('signUp', reloadSettings);
+    await routeAfterAuth('signUp', { reloadSettings, runCycle });
   };
   return (
     <View style={styles.root}>

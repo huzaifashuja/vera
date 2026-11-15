@@ -16,7 +16,7 @@ import { emailMessage, passwordMessage, problemMessage } from './authErrors';
 
 export default function SignUpScreen({ navigation }: NativeStackScreenProps<AuthParamList, 'SignUp'>) {
   const { signUp, isGuest, resendConfirmation } = useAuth();
-  const { reloadSettings } = useApp();
+  const { reloadSettings, runCycle } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [tried, setTried] = useState(false);
@@ -44,7 +44,7 @@ export default function SignUpScreen({ navigation }: NativeStackScreenProps<Auth
       else setProblem(problemMessage(result.problem));
       return;
     }
-    await routeAfterAuth('signUp', reloadSettings);
+    await routeAfterAuth('signUp', { reloadSettings, runCycle });
   };
 
   const resend = async () => {

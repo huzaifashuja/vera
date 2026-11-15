@@ -88,6 +88,13 @@ const MIGRATIONS = [
      trigger TEXT
    );
    CREATE INDEX IF NOT EXISTS break_sessions_started ON break_sessions (started_at);`,
+  // 3: settings that belong to this phone, remembered per account through a log out
+  // (src/auth/phoneMemory.ts). Not cleared by clearAllData; deleting the account removes it.
+  `CREATE TABLE IF NOT EXISTS phone_memory (
+     user_id TEXT PRIMARY KEY NOT NULL,
+     json TEXT NOT NULL,
+     saved_at INTEGER NOT NULL
+   );`,
 ];
 
 async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -133,7 +140,10 @@ export async function initDb(): Promise<void> {
   await getDb();
 }
 
-/** Removes every row from every table. Used by "Delete everything". */
+/**
+ * Removes every row from every personal table (log out and delete account). The per-account
+ * phone memory stays; delete account removes it separately (forgetPhoneSettings).
+ */
 export async function clearAllData(): Promise<void> {
   const db = await getDb();
   await db.execAsync(`

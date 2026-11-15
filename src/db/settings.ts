@@ -84,7 +84,7 @@ export type Settings = {
   limitsByUser: LimitKey[];
   /** The latest plan's limits, so the user can go back to them. */
   planLimits: PlanLimits | null;
-  /** Opt-in daily Quran verse (src/faith). A preference only: phone-only, never synced, never in notifications. */
+  /** Opt-in daily Quran verse (src/faith). A preference only: saved to the account once answered, never in notifications. */
   faithVerse: boolean;
 };
 
@@ -241,4 +241,9 @@ const KEYS: { [K in keyof Settings]: string } = {
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void> {
   await kvSet(KEYS[key], JSON.stringify(value));
+}
+
+/** True when this setting was ever saved on this phone (not just its default). */
+export async function hasSetting(key: keyof Settings): Promise<boolean> {
+  return (await kvGet(KEYS[key])) != null;
 }

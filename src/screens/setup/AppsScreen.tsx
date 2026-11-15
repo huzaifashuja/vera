@@ -5,9 +5,9 @@ import { Camera, Music2, Play } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import AccessibilityReader, { type ContentApp } from '../../../modules/accessibility-reader';
+import { usePhoneSetup } from '../../auth/phoneSteps';
 import { t } from '../../i18n';
-import { resetTo, type SetupParamList } from '../../navigation/types';
-import { useApp } from '../../state/AppState';
+import type { SetupParamList } from '../../navigation/types';
 import { color } from '../../theme';
 import { ListGroup, ListItem } from '../../ui/Widgets';
 import { SetupFrame } from './SetupFrame';
@@ -17,7 +17,7 @@ const APPS: ContentApp[] = ['instagram', 'youtube', 'tiktok'];
 const APP_ICON: Record<ContentApp, LucideIcon> = { instagram: Camera, youtube: Play, tiktok: Music2 };
 
 export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Apps'>) {
-  const { update, runCycle } = useApp();
+  const phone = usePhoneSetup();
   const [enabled, setEnabled] = useState<Record<ContentApp, boolean>>({ instagram: true, youtube: true, tiktok: true });
   const [busy, setBusy] = useState(false);
 
@@ -39,14 +39,11 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
   const finish = async () => {
     setBusy(true);
     try {
-      await update('onboardingDone', true);
+      await phone.finish();
     } catch {
       // Let the person try again rather than leave the button spinning.
       setBusy(false);
-      return;
     }
-    resetTo('Tabs');
-    void runCycle();
   };
 
   return (
@@ -59,7 +56,7 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
       primaryDisabled={busy}
       primaryLoading={busy}
       secondaryLabel={t.common.back}
-      onSecondary={() => navigation.goBack()}
+      onSecondary={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >
       {/* One grouped list: three rows of the same kind read faster than three separate cards. */}
       <ListGroup>

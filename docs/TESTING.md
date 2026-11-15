@@ -40,7 +40,12 @@ adb logcat -s SukoonA11y        # native log
 - **Create account:** a new email and a password of 8 or more characters goes straight to setup, with no email step. The user appears under Authentication, then Users, and finishing setup writes a `profiles` row.
 - **Continue as a guest:** goes straight to setup. If it says "Guest mode is switched off right now", turn on Anonymous sign-ins in Supabase.
 - **Save your progress** (guest, Settings, Account): add an email and password. Settings now shows the email, and the plans and streak are still there (same user id).
-- **Log in on a second phone or after a reinstall:** goals and answers come back, then only the phone steps (verse, Permissions, Model, Apps).
+- **Log in on a second phone or after a reinstall:** goals and answers come back, then only the phone steps that still need you.
+- **Log out and back in on the same phone** (everything allowed, model downloaded, all apps on): no setup screen at all, straight to Today. Today's ticks, earlier days, the streak, the verse choice and the Health Connect toggles in Settings are as they were.
+- **One thing missing** (for example usage access turned off, or TikTok switched off): only that step shows.
+- **Breaks:** play two breaks, log out and back in (or log in on another phone): the levels and "Your recent breaks" are the same.
+- **Verse on another phone:** answer the verse question on one phone, then log in on another: no verse question, and verses show (or not) as chosen.
+- **Log out offline:** it stays signed in and says the progress could not be saved.
 - **Errors:** a wrong password, an email that already has an account, and flight mode each show a plain message. A guest is never signed out by one.
 - **Log out:** back to Welcome, the downloaded model stays. **Delete account:** the user and their rows are gone in Supabase.
 

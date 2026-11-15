@@ -20,6 +20,7 @@ import { IconButton } from '../../breaks/ui/IconButton';
 import { durationText, nextLevel, resultLine, scoreLine, type LevelChange } from '../../breaks/ui/present';
 import { StudyLinks } from '../../breaks/ui/StudyLinks';
 import { recordBreak } from '../../db/breaks';
+import { pushRecentBreaks } from '../../sync/breaks';
 import { BreakVerse, hasBreakVerse } from '../../faith/ui/BreakVerse';
 import { t } from '../../i18n';
 import type { RootParamList } from '../../navigation/types';
@@ -95,7 +96,11 @@ export default function BreakScreen() {
         score: result.score,
       };
       recordBreak({ ...record, trigger })
-        .then(bumpData)
+        .then(() => {
+          bumpData();
+          // Saved to the account, so levels and recent breaks survive logging out or a new phone.
+          void pushRecentBreaks();
+        })
         .catch((e) => console.warn('[breaks] could not save', e));
       return { record, p };
     },

@@ -45,15 +45,20 @@ describe('profileFromSettings', () => {
     }
   });
 
-  it('never includes the daily verse preference, which stays on this phone', () => {
-    const row = profileFromSettings(settings);
-    expect(row.settings).not.toHaveProperty('faithVerse');
-    expect(row).not.toHaveProperty('faithVerse');
-    expect(JSON.stringify(row)).not.toMatch(/faith/i);
-    expect(PROFILE_KEYS).not.toContain('faithVerse');
-    // A profile row that somehow carries it is ignored on the way in, too.
-    const back = settingsFromProfile({ ...row, settings: { ...row.settings, faithVerse: true } });
-    expect(back.settings).not.toHaveProperty('faithVerse');
+  it('includes the daily verse preference only once the question was answered', () => {
+    // Unanswered (the default "off" during setup): left out, so a new phone still asks.
+    const before = profileFromSettings(settings);
+    expect(before.settings).not.toHaveProperty('faithVerse');
+    // Answered: it travels, so another phone knows whether to show verses.
+    const after = profileFromSettings(settings, { faithAnswered: true });
+    expect(after.settings).toHaveProperty('faithVerse', true);
+    expect(PROFILE_KEYS).toContain('faithVerse');
+    expect(settingsFromProfile(after).settings.faithVerse).toBe(true);
+    expect(settingsFromProfile(profileFromSettings({ ...settings, faithVerse: false }, { faithAnswered: true })).settings.faithVerse).toBe(false);
+    // Which verses were shown never leaves the phone.
+    expect(JSON.stringify(after)).not.toMatch(/history/i);
+    // A malformed value is ignored on the way in.
+    expect(settingsFromProfile({ ...after, settings: { ...after.settings, faithVerse: 'yes' } }).settings).not.toHaveProperty('faithVerse');
   });
 
   it('round-trips through settingsFromProfile', () => {

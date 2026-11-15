@@ -20,6 +20,7 @@ import AccessibilityReader from '../../modules/accessibility-reader';
 import { getActionsForDay, getPlanDays, setActionDone, type ActionRow } from '../db/actions';
 import { getDailyHealth } from '../db/health';
 import { openHealthSettings, stepsShared } from '../health';
+import { pushActions } from '../sync/actions';
 import { getPlanForDay } from '../db/plans';
 import type { DayMeasures } from '../plan/dayMetrics';
 import { DIRECTION } from '../plan/targets';
@@ -161,6 +162,8 @@ export default function TodayScreen() {
   const toggle = async (a: ActionRow) => {
     const wasPaused = prevStatus.current === 'paused';
     await setActionDone(a.id, a.done_at == null);
+    // Saved to the account at once, so the tick survives logging out or a new phone.
+    void pushActions([a.day]);
     const result = await recomputeStreak();
     if (wasPaused && result.state.status === 'active') setRestored(result.state.current);
     else setRestored(null);

@@ -4,7 +4,8 @@ import { LIMIT_KEYS } from '../plan/limits';
 /**
  * Which settings follow the user to a new phone, and how they map to their `profiles` row.
  * Pure, unit tested. Phone-only settings (data sources, Health Connect choices, model downloads,
- * Wi-Fi only, the plan's brainrot limit) never leave this phone.
+ * Wi-Fi only) never leave this phone. The daily verse preference travels, so a new phone knows
+ * whether to show verses, but only once the user has answered the question.
  */
 
 /** Same list as BEHAVIORS in src/db/settings.ts (kept here so this file needs no database import). */
@@ -27,6 +28,8 @@ export const PORTABLE_KEYS = [
   'inBedMin',
   'limitsByUser',
   'planLimits',
+  // The opt-in daily Quran verse: shown or not. Which verses were shown stays on the phone.
+  'faithVerse',
 ] as const satisfies readonly (keyof Settings)[];
 
 type PortableKey = (typeof PORTABLE_KEYS)[number];
@@ -42,9 +45,14 @@ export type ProfileRow = {
   onboarding_done: boolean;
 };
 
-export function profileFromSettings(s: Settings): ProfileRow {
+/**
+ * [faithAnswered]: whether the verse question was answered on this phone. Until then the
+ * preference is left out, so a default "off" is never saved as the user's answer.
+ */
+export function profileFromSettings(s: Settings, { faithAnswered = false }: { faithAnswered?: boolean } = {}): ProfileRow {
   const portable: Partial<Pick<Settings, PortableKey>> = {};
   for (const key of PORTABLE_KEYS) (portable as Record<string, unknown>)[key] = s[key];
+  if (!faithAnswered) delete portable.faithVerse;
   return {
     goals: s.goals,
     language: s.language,
@@ -75,6 +83,7 @@ const CHECKS: Record<PortableKey, (v: unknown) => boolean> = {
   lateNightMin: isMinutesOrNull,
   inBedMin: isMinutesOrNull,
   limitsByUser: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && (LIMIT_KEYS as string[]).includes(x)),
+  faithVerse: (v) => typeof v === 'boolean',
   planLimits: (v) =>
     v === null ||
     (!!v && typeof v === 'object' && Object.entries(v).every(([k, n]) => (LIMIT_KEYS as string[]).includes(k) && isNum(n))),

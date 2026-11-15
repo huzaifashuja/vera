@@ -5,6 +5,7 @@ import { Activity, BatteryCharging, Bell, Check, Clock, HeartPulse } from 'lucid
 import type { LucideIcon } from 'lucide-react-native';
 
 import AccessibilityReader from '../../../modules/accessibility-reader';
+import { usePhoneSetup } from '../../auth/phoneSteps';
 import { HEALTH_TYPES, openHealthSettings, requestTypes, syncHealth, type HealthType } from '../../health';
 import { t } from '../../i18n';
 import { requestNotifications, usePermissions } from '../../native/usePermissions';
@@ -78,6 +79,7 @@ function Step({
 export default function PermissionsScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Permissions'>) {
   const perms = usePermissions();
   const { update } = useApp();
+  const phone = usePhoneSetup();
   const [picks, setPicks] = useState<Record<HealthType, boolean>>({
     steps: true,
     sleep: true,
@@ -113,7 +115,8 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
       title={p.title}
       body={p.body}
       primaryLabel={p.finish}
-      onPrimary={() => navigation.navigate('Model')}
+      onPrimary={() => void phone.next('Permissions')}
+      primaryDisabled={phone.busy}
       secondaryLabel={t.common.back}
       onSecondary={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >

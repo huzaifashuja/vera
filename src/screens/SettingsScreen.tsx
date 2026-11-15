@@ -23,7 +23,7 @@ import {
 import type { LucideIcon } from 'lucide-react-native';
 
 import AccessibilityReader from '../../modules/accessibility-reader';
-import { clearPhoneData } from '../auth/afterAuth';
+import { clearPhoneData, currentUserId, forgetAccountOnPhone, prepareLogOut } from '../auth/afterAuth';
 import { useAuth } from '../auth/AuthProvider';
 import { MIN_PASSWORD, passwordError } from '../auth/validate';
 import { config } from '../config';
@@ -127,11 +127,20 @@ export default function SettingsScreen() {
     setNotice(s.passwordSaved);
   };
 
-  /** Log out: this phone's personal data goes, the account and the downloaded models stay. */
+  /**
+   * Log out: the latest tasks are saved to the account and this phone's own settings remembered
+   * for it first, then this phone's personal data goes. The account and the downloaded models stay.
+   */
   const logOut = async () => {
     setBusy(true);
     setError(null);
     try {
+      // A guest cannot log back in, so there is nothing to keep for later.
+      if (!auth.isGuest && !(await prepareLogOut())) {
+        // Offline: logging out now would lose the newest ticks, so stay signed in.
+        setError(s.logOutNotSaved);
+        return;
+      }
       await clearPhoneData({ models: false });
       await auth.signOut();
       await reloadSettings();
@@ -147,6 +156,7 @@ export default function SettingsScreen() {
   const deleteAccount = async () => {
     setBusy(true);
     setError(null);
+    const userId = await currentUserId();
     const result = await auth.deleteAccount();
     if (!result.ok) {
       setBusy(false);
@@ -154,6 +164,7 @@ export default function SettingsScreen() {
       return;
     }
     try {
+      await forgetAccountOnPhone(userId);
       await clearPhoneData({ models: true });
       await reloadSettings();
     } finally {

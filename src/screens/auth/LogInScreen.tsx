@@ -16,7 +16,7 @@ import { emailMessage, passwordMessage, problemMessage } from './authErrors';
 
 export default function LogInScreen({ navigation }: NativeStackScreenProps<AuthParamList, 'LogIn'>) {
   const { signIn } = useAuth();
-  const { reloadSettings } = useApp();
+  const { reloadSettings, runCycle } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [tried, setTried] = useState(false);
@@ -40,7 +40,7 @@ export default function LogInScreen({ navigation }: NativeStackScreenProps<AuthP
       return;
     }
     // Brings back goals, answers and settings saved on an earlier phone.
-    await routeAfterAuth('logIn', reloadSettings);
+    await routeAfterAuth('logIn', { reloadSettings, runCycle });
   };
 
   return (

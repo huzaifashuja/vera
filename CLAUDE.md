@@ -12,7 +12,7 @@ Hackathon app for sustaining healthy behaviours. It grew out of a POC that check
 5. Debugging: `adb logcat -s SukoonA11y`. The JS `getDiagnostics()` returns screenshot error codes.
 
 ## Scope (build order)
-POC bug fixes, then screen time (UsageStats), the app shell and setup screen, streaks with Duolingo-style notifications, Health Connect, Supabase plus Gemini plan generation, and the SmolVLM2 on-device model. Only aggregates go to Supabase, plus the user's own `profiles` row (goals, setup answers, portable settings) for restoring on a new phone; never raw text or images. No iOS code yet.
+POC bug fixes, then screen time (UsageStats), the app shell and setup screen, streaks with Duolingo-style notifications, Health Connect, Supabase plus Gemini plan generation, and the SmolVLM2 on-device model. Only aggregates go to Supabase, plus the user's own `profiles` row (goals, setup answers, portable settings including the verse preference once answered), `user_actions` (daily tasks and whether they were done) and `break_sessions` (break levels and history) for restoring after a log out or on a new phone; never raw text or images. Phone-only settings (data sources, Health Connect types, the verse history) are kept per account in the local `phone_memory` through a log out, and the setup's phone steps show only what still needs the user (`src/auth/phoneSteps.ts`). No iOS code yet.
 
 ## Accounts and Supabase
 - Supabase Auth (`src/auth`): email and password accounts, plus guest mode (an anonymous user that can add an email later and keep the same user id). Welcome offers Create account, I have an account, or Continue as a guest.
@@ -57,7 +57,7 @@ Tone (`Tones.kt`): brainrot, low_mood, distress, rage_bait, doom_news, compariso
 
 ## Research and breaks
 - Every study the app cites is verified on doi.org and Crossref and listed in `docs/RESEARCH.md` and `src/research/references.ts` (with DOI links shown in the app). Never add a claim without a verified entry; never cite from memory; keep wording inside what the study found. No "brain training" claims.
-- Quran verse (`src/faith`, opt-in, phone only): a curated list from Tanzil and Pickthall (`scripts/make-verses.mjs`), on Today, after Breathe and Stretch and in the brainrot box. Tapping a verse opens `VerseScreen` with Mishary Alafasy's recitation, bundled and checksum-verified by `scripts/make-recitations.mjs` (the source states no redistribution license: get permission before a public release).
+- Quran verse (`src/faith`, opt-in; the show-or-not preference is in the profile once answered, the verses shown stay on the phone): a curated list from Tanzil and Pickthall (`scripts/make-verses.mjs`), on Today, after Breathe and Stretch and in the brainrot box. Tapping a verse opens `VerseScreen` with Mishary Alafasy's recitation, bundled and checksum-verified by `scripts/make-recitations.mjs` (the source states no redistribution license: get permission before a public release).
 - Breaks (`src/breaks`): four short games (Oasis Blocks, Breathe with Suki, Stretch break, Find Suki). Each opens with an intro (how to play, this round's goal, the studies) before Start. `engine.ts` suggests one from the user's own data (session brainrot, session length, time of day, goals, break history), sets an adaptive level from past rounds, and builds a fresh seeded round each time. History is in the `break_sessions` table. Entry points: the brainrot box and Suki's "Take a break" open `sukoon://breaks`, and Today has a row.
 
 ## Stack

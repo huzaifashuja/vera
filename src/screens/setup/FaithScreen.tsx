@@ -1,6 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 
+import { usePhoneSetup } from '../../auth/phoneSteps';
 import { clearVerseHistory } from '../../faith/today';
 import { t } from '../../i18n';
 import type { SetupParamList } from '../../navigation/types';
@@ -13,18 +14,20 @@ type Choice = 'yes' | 'no';
 
 /**
  * Optional step: a preference, not an identity. Off unless the user picks "Yes, show me".
- * Nothing is inferred and the choice never leaves the phone (it is not a portable setting).
+ * Nothing is inferred. The answer is saved to the account (a portable setting, src/sync/profileMap.ts)
+ * only so another phone knows whether to show verses; the verses shown stay on this phone.
  */
 export default function FaithScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Faith'>) {
   const { settings, update } = useApp();
   const [choice, setChoice] = useState<Choice>(settings.faithVerse ? 'yes' : 'no');
   const f = t.faith.setup;
+  const phone = usePhoneSetup();
 
   const saveAndContinue = async () => {
     const on = choice === 'yes';
     await update('faithVerse', on);
     if (!on) await clearVerseHistory();
-    navigation.navigate('Permissions');
+    await phone.next('Faith');
   };
 
   return (
@@ -35,7 +38,7 @@ export default function FaithScreen({ navigation }: NativeStackScreenProps<Setup
       primaryLabel={t.common.continue}
       onPrimary={() => void saveAndContinue()}
       secondaryLabel={t.common.back}
-      onSecondary={() => navigation.goBack()}
+      onSecondary={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >
       <SingleSelectList
         accessibilityLabel={f.title}

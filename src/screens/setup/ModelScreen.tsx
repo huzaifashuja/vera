@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { CheckCircle2, ShieldCheck, TriangleAlert } from 'lucide-react-native';
 
 import AccessibilityReader from '../../../modules/accessibility-reader';
+import { usePhoneSetup } from '../../auth/phoneSteps';
 import { t } from '../../i18n';
 import { formatGb, useModel } from '../../native/useModel';
 import type { SetupParamList } from '../../navigation/types';
@@ -17,7 +18,8 @@ import { SetupFrame } from './SetupFrame';
 export default function ModelScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Model'>) {
   const { settings, update } = useApp();
   const { status, error, download, pause, refresh } = useModel('smolvlm');
-  const next = () => navigation.navigate('Apps');
+  const phone = usePhoneSetup();
+  const next = () => void phone.next('Model');
   const skip = () => {
     void AccessibilityReader.setClassifier('rules').catch(() => {});
     next();

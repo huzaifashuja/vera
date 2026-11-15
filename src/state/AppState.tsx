@@ -4,6 +4,8 @@ import { AppState as RNAppState } from 'react-native';
 import { config } from '../config';
 import AccessibilityReader from '../../modules/accessibility-reader';
 import { syncHealth } from '../health';
+import { pushRecentActions } from '../sync/actions';
+import { pushRecentBreaks } from '../sync/breaks';
 import { DEFAULT_SETTINGS, loadSettings, saveSetting, type Settings } from '../db/settings';
 import { recomputeStreak } from '../db/streak';
 import { boxLine } from '../faith/pick';
@@ -173,6 +175,9 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
       }
       await recomputeStreak();
       await rescheduleNotifications();
+      // The account's copy of the last days' tasks: new plans, automatic ticks and settled days.
+      void pushRecentActions();
+      void pushRecentBreaks();
       setLastSync(result);
       setDataVersion((v) => v + 1);
       return result;

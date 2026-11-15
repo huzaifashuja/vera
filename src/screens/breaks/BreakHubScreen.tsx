@@ -3,7 +3,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Sparkles, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BREAKS, type BreakId } from '../../breaks/catalog';
 import { loadBreakContext } from '../../breaks/context';
@@ -32,7 +31,6 @@ export default function BreakHubScreen({ embedded = false }: { embedded?: boolea
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootParamList, 'Breaks'>>();
   const trigger = route.params?.trigger;
-  const insets = useSafeAreaInsets();
   const { settings } = useApp();
   const s = t.breaks;
 
@@ -110,7 +108,7 @@ export default function BreakHubScreen({ embedded = false }: { embedded?: boolea
             </Reveal>
 
             <Reveal index={1}>
-              <TopCard suggestion={top} level={levels[top.id]} />
+              <TopCard suggestion={top} level={levels[top.id]} onStart={() => start(top.id)} />
             </Reveal>
 
             {others.length ? (
@@ -169,22 +167,12 @@ export default function BreakHubScreen({ embedded = false }: { embedded?: boolea
         )}
       </Screen>
 
-      {ctx && top && !failed ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          <Button
-            label={s.hub.start}
-            accessibilityLabel={s.hub.startA11y(s.names[top.id].title, BREAKS[top.id].minutes)}
-            onPress={() => start(top.id)}
-            style={styles.cta}
-          />
-        </View>
-      ) : null}
     </View>
   );
 }
 
-/** The suggested break: what it is, why now (measured), and what the research found. */
-function TopCard({ suggestion, level }: { suggestion: Suggestion; level: number }) {
+/** The suggested break: what it is, why now (measured), what the research found, and its Start button. */
+function TopCard({ suggestion, level, onStart }: { suggestion: Suggestion; level: number; onStart: () => void }) {
   const s = t.breaks;
   const info = BREAKS[suggestion.id];
   const v = BREAK_VISUAL[suggestion.id];
@@ -223,6 +211,14 @@ function TopCard({ suggestion, level }: { suggestion: Suggestion; level: number 
         <Text style={styles.source}>{info.evidence.source}</Text>
         <StudyLinks refs={info.evidence.refs} surface="night" />
       </View>
+
+      {/* Start belongs to the break Suki picked, so it sits in her card rather than at the screen's foot. */}
+      <Button
+        label={s.hub.start}
+        accessibilityLabel={s.hub.startA11y(s.names[suggestion.id].title, info.minutes)}
+        onPress={onStart}
+        style={styles.cta}
+      />
     </NightCard>
   );
 }
@@ -255,6 +251,5 @@ const styles = StyleSheet.create({
   finding: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNight },
   source: { fontFamily: font.body, fontSize: text.xs, lineHeight: leading.xs, color: color.onNightMuted },
 
-  footer: { paddingHorizontal: space.md, paddingTop: space.sm, backgroundColor: color.paper },
-  cta: { minHeight: hitTarget + space.xs },
+  cta: { minHeight: hitTarget + space.xs, marginTop: space.xs },
 });

@@ -861,7 +861,7 @@ export const en = {
     },
     privacy: 'Privacy',
     privacyBody:
-      'Captions, on-screen text and images stay on this phone. Only daily totals, such as minutes per category, steps, sleep and your streak, and your answers from setup are sent to build your plan. Your goals, setup answers and settings are saved to your account so they come back on a new phone.',
+      'Captions, on-screen text and images stay on this phone. Only daily totals, such as minutes per category, steps, sleep and your streak, and your answers from setup are sent to build your plan. Your goals, setup answers, settings (including whether to show the daily verse), daily tasks (done or not) and break history are saved to your account so they come back when you log in again or on a new phone.',
     privacyGemini:
       'Plans are written with Gemini on its free tier. Google may use what is sent there to improve its models.',
     cloud: 'Cloud plan',
@@ -886,6 +886,7 @@ export const en = {
     logOutConfirmBody: 'This clears the goals, plans and captured videos on this phone. Log in again to bring your account back.',
     logOutConfirm: 'Yes, log out',
     loggingOut: 'Logging out',
+    logOutNotSaved: 'Your latest progress could not be saved to your account. Connect to the internet and try again.',
     logOutFailed: 'Some data on this phone could not be cleared. Try again.',
     deleteAccountTitle: 'Delete account',
     deleteAccountBody: 'Deletes your account and everything saved in it, and clears this phone, including the model.',

@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { usePhoneSetup } from '../../auth/phoneSteps';
 import type { BaselineAnswers } from '../../db/settings';
 import { t } from '../../i18n';
 import type { SetupParamList } from '../../navigation/types';
@@ -23,10 +24,12 @@ export default function ReadinessScreen({ navigation, route }: NativeStackScreen
   const [confidence, setConfidence] = useState(settings.baseline?.confidence);
   const complete = isReadinessComplete({ stage, motivation, confidence });
   const r = t.setup.readiness;
+  const phone = usePhoneSetup();
 
   const saveAndContinue = async (readiness: Partial<BaselineAnswers>) => {
     await update('baseline', { capturedAt: dayKey(new Date()), ...habits, ...readiness });
-    navigation.navigate('Faith');
+    // The phone steps that still need the user (src/auth/phoneSteps.ts).
+    await phone.next(null);
   };
 
   return (

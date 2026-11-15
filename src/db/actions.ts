@@ -63,6 +63,45 @@ export async function replaceDayActions(day: string, source: string, actions: Ne
   });
 }
 
+/** Every action on the given days, for saving them to the account. */
+export async function getActionsForDays(days: readonly string[]): Promise<ActionRow[]> {
+  if (days.length === 0) return [];
+  const db = await getDb();
+  return db.getAllAsync<ActionRow>(
+    `SELECT * FROM actions WHERE day IN (${days.map(() => '?').join(',')}) ORDER BY day, rowid`,
+    ...days
+  );
+}
+
+/** Writes actions read back from the account (after logging in), done state included. */
+export async function restoreActions(rows: readonly ActionRow[]): Promise<void> {
+  if (rows.length === 0) return;
+  await serialTransaction(async (db) => {
+    for (const a of rows) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO actions
+          (id, day, title, behavior, why, minutes, technique, source, done_at, metric, target, measured, auto_done, settled, user_set)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        a.id,
+        a.day,
+        a.title,
+        a.behavior,
+        a.why,
+        a.minutes,
+        a.technique,
+        a.source,
+        a.done_at,
+        a.metric,
+        a.target,
+        a.measured,
+        a.auto_done,
+        a.settled,
+        a.user_set
+      );
+    }
+  });
+}
+
 /** The user's own tick. Unticking also stops the app from ticking it again from the data. */
 export async function setActionDone(id: string, done: boolean, nowMs = Date.now()): Promise<void> {
   const db = await getDb();
