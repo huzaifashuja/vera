@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  No android:packageNames filter on purpose: the service must see window changes from every app
-  to know when the user leaves Instagram / YouTube / TikTok. For other apps only the package name
-  is read; their content is never walked or captured.
+  packageNames: the service only receives events from Instagram, YouTube and TikTok (and their
+  Lite apps), never from any other app such as a banking app. Must match ServicePrefs.APP_BY_PACKAGE;
+  onServiceConnected sets the same list. Leaving these apps is noticed by checking which window is
+  in front while a capture session runs (FrontCheck).
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
   android:description="@string/accessibility_service_description"
@@ -10,5 +11,6 @@
   android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows"
   android:accessibilityFeedbackType="feedbackGeneric"
   android:notificationTimeout="100"
+  android:packageNames="com.instagram.android,com.instagram.lite,com.google.android.youtube,com.zhiliaoapp.musically,com.zhiliaoapp.musically.go"
   android:canRetrieveWindowContent="true"
   android:canTakeScreenshot="true" />

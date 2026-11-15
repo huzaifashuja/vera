@@ -104,6 +104,7 @@ sequenceDiagram
 ### When screenshots are taken
 
 - **Only** while Instagram, YouTube or TikTok is in front, that app's switch is on, and capture is not paused.
+- **The accessibility service only hears from those three apps.** Its `packageNames` filter lists Instagram, YouTube and TikTok and their Lite apps, so no other app, such as a banking app, ever sends it events. Banking apps often refuse to open while a service can watch them. Because the service cannot see other apps open, it notices leaving by checking the window in front about once a second while a capture session runs (`FrontCheck.kt`). After 2 seconds in another app the session ends. The notification shade, the keyboard and Sukoon's own overlays do not count as leaving.
 - **Every 1 second** while the user scrolls. Ticking pauses after 4 seconds with no scrolling and stops when they leave the app or lock the screen.
 - **Never in a video's first 1 second** (`CaptureSession.FRAME_DELAY_MS`). A skipped video often costs no screenshot, and a frame taken mid-swipe can no longer land on the previous video. The quick read right after a swipe still reads the text, to find where one video ends.
 - Each screenshot is shrunk to **512 px wide** and kept **in memory only**. OCR reads the text burned into the video.
