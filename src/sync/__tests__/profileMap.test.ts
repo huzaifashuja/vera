@@ -1,0 +1,87 @@
+import type { Settings } from '../../db/settings';
+import { PROFILE_KEYS, profileFromSettings, settingsFromProfile } from '../profileMap';
+
+const settings: Settings = {
+  goals: ['movement', 'sleep'],
+  baseline: { capturedAt: '2026-11-15', sleepHours: '6-7', stage: 'preparation' },
+  onboardingDone: true,
+  reminderMinutes: 19 * 60,
+  quietStartMin: 22 * 60,
+  quietEndMin: 8 * 60,
+  maxPerDay: 2,
+  types: { reminder: true, atRisk: true, recovery: false, reengage: true },
+  modelWifiOnly: false,
+  sources: { capture: true, usage: false, health: true },
+  health: { steps: true, sleep: false, exercise: false, restingHr: false },
+  language: 'en',
+  nudgesEnabled: true,
+  nudgesOff: ['late_night'],
+  reelDailyLimit: 40,
+  screenTimeDailyLimit: 90,
+  brainrotLimitMin: 8,
+};
+
+describe('profileFromSettings', () => {
+  it('keeps goals, answers and portable settings', () => {
+    const row = profileFromSettings(settings);
+    expect(row.goals).toEqual(['movement', 'sleep']);
+    expect(row.baseline?.stage).toBe('preparation');
+    expect(row.onboarding_done).toBe(true);
+    expect(row.settings).toMatchObject({ reminderMinutes: 1140, reelDailyLimit: 40, nudgesOff: ['late_night'] });
+  });
+
+  it('never includes phone-only settings', () => {
+    const row = profileFromSettings(settings);
+    for (const key of ['sources', 'health', 'modelWifiOnly', 'brainrotLimitMin']) {
+      expect(row.settings).not.toHaveProperty(key);
+      expect(row).not.toHaveProperty(key);
+    }
+  });
+
+  it('round-trips through settingsFromProfile', () => {
+    const back = settingsFromProfile(profileFromSettings(settings));
+    expect(back.onboardingDone).toBe(true);
+    expect(back.settings).toMatchObject({
+      goals: ['movement', 'sleep'],
+      language: 'en',
+      reminderMinutes: 1140,
+      types: settings.types,
+      screenTimeDailyLimit: 90,
+    });
+    expect(back.settings.baseline?.capturedAt).toBe('2026-11-15');
+  });
+});
+
+describe('settingsFromProfile', () => {
+  it('skips malformed values instead of trusting them', () => {
+    const back = settingsFromProfile({
+      goals: ['movement', 'hacking'],
+      baseline: { nope: true },
+      settings: { reminderMinutes: 99999, maxPerDay: 'lots', types: { reminder: 'yes' }, reelDailyLimit: 30 },
+      onboarding_done: 'true',
+    });
+    expect(back.settings.goals).toEqual(['movement']);
+    expect(back.settings).not.toHaveProperty('baseline');
+    expect(back.settings).not.toHaveProperty('reminderMinutes');
+    expect(back.settings).not.toHaveProperty('maxPerDay');
+    expect(back.settings).not.toHaveProperty('types');
+    expect(back.settings.reelDailyLimit).toBe(30);
+    expect(back.onboardingDone).toBe(false);
+  });
+
+  it('handles an empty or missing row', () => {
+    expect(settingsFromProfile(null)).toEqual({ settings: {}, onboardingDone: false });
+    expect(settingsFromProfile({ goals: [] }).settings).not.toHaveProperty('goals');
+  });
+
+  it('a null reminder (follow the usual time) is kept', () => {
+    expect(settingsFromProfile({ settings: { reminderMinutes: null } }).settings.reminderMinutes).toBeNull();
+  });
+});
+
+describe('PROFILE_KEYS', () => {
+  it('covers what should trigger a save', () => {
+    expect(PROFILE_KEYS).toEqual(expect.arrayContaining(['goals', 'baseline', 'onboardingDone', 'reelDailyLimit']));
+    expect(PROFILE_KEYS).not.toContain('sources');
+  });
+});

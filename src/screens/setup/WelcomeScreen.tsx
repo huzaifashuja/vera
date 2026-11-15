@@ -5,7 +5,8 @@ import { Footprints, Lock, Sparkles } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '../../i18n';
-import type { SetupParamList } from '../../navigation/types';
+import { config } from '../../config';
+import { resetTo, type AuthParamList } from '../../navigation/types';
 import { color, font, leading, radius, shadow, space, text } from '../../theme';
 import { Body, Button } from '../../ui';
 import { LogoLockup } from '../../ui/Logo';
@@ -15,7 +16,7 @@ import { IconBadge } from '../../ui/IconBadge';
 
 const FEATURE_ICONS = [Footprints, Sparkles, Lock];
 
-export default function WelcomeScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Welcome'>) {
+export default function WelcomeScreen({ navigation }: NativeStackScreenProps<AuthParamList, 'Welcome'>) {
   const insets = useSafeAreaInsets();
   const { height, width } = useWindowDimensions();
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -62,8 +63,16 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Set
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-        <Reveal index={6}>
-          <Button label={w.cta} onPress={() => navigation.navigate('Goals')} style={styles.cta} />
+        <Reveal index={6} style={styles.ctas}>
+          {config.cloudConfigured ? (
+            <>
+              <Button label={t.auth.createAccount} onPress={() => navigation.navigate('SignUp')} style={styles.cta} />
+              <Button variant="secondary" label={t.auth.haveAccount} onPress={() => navigation.navigate('LogIn')} />
+            </>
+          ) : (
+            // Without cloud keys (development builds) there are no accounts: straight to setup.
+            <Button label={w.cta} onPress={() => resetTo('Setup')} style={styles.cta} />
+          )}
         </Reveal>
       </View>
     </View>
@@ -98,4 +107,5 @@ const styles = StyleSheet.create({
   feature: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   featureText: { flex: 1 },
   cta: { minHeight: 56 },
+  ctas: { gap: space.xs },
 });

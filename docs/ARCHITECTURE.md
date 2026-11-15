@@ -381,7 +381,7 @@ Daily totals are corrected in the same database transaction, including the `rot`
 | Phone support | SmolVLM2 is only offered when every CPU core reports the dot-product and half-precision features llama.cpp is built for (`CpuFeatures.kt`). Older cores would crash on the first calculation, so llama.cpp is never even loaded on them |
 | Battery | A model only runs at 20 % battery or more, or while charging. Otherwise videos keep their instant label |
 | Model not ready | While a selected model is downloading or missing, videos use the instant label |
-| Restart | See "When Android restarts the service" in section 7. Recovered videos have text only, because screenshots are never saved |
+| Restart | See "When Android restarts the service" in section 8. Recovered videos have text only, because screenshots are never saved |
 
 ### 3.11 Getting the model files
 
@@ -397,7 +397,7 @@ Downloads resume after a break, wait for Wi-Fi if asked to, and reject web pages
 
 For USB development, `npm run model:serve` serves the Gemma file and any `SmolVLM2-*.gguf` files in `models/` at `http://localhost:8000/<file name>` over `adb reverse`. The token is only ever sent to `huggingface.co`, but it is built into the app, so anyone holding the APK can read it. It is for private test builds only.
 
-Deleting a model on the Capture screen, or using "Delete everything" in Settings, removes the files. Uninstalling the app removes them too.
+Deleting a model on the Capture screen, or **Delete account** in Settings, removes the files. Log out keeps them. Uninstalling the app removes them too.
 
 ### 3.12 Comparing the modes: Evals screen (temporary)
 
@@ -441,7 +441,7 @@ adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.Eva
 | Habit | actions done, streak, check-ins sent (no `distress`) |
 | Setup answers, for the user's current goals (self-reported, fixed choices only) | screen time band, control over stopping, steps band, sleep hours, bedtime, sleep quality, cigarettes per day, fruit and vegetable servings, stage of change, motivation type, confidence |
 
-Setup answers go in the plan request only. The function checks them against an allowlist and passes them to Gemini; they are not logged or stored in Supabase.
+Setup answers also go in the plan request. The function checks them against an allowlist and passes them to Gemini, and does not log them. They are stored separately in the user's own profile (section 6).
 
 Never sent: captions, OCR text, screenshots, app content, account names, or anything about heavy-topic (distress) videos.
 
@@ -539,7 +539,102 @@ A video counts toward the level when it is brainrot or AI-made (`Labels.isRot`).
 
 Check-ins come straight from the accessibility service, so they work with the app swiped away. All thresholds live in `.env`.
 
-## 6. Privacy in one table
+## 6. Accounts and sign-in
+
+Sukoon needs an account before setup. Accounts use **email and password** through Supabase Auth: no email confirmation, no social sign-in, and no password reset in the app yet. A user who forgets their password can be helped from the dashboard (Authentication → Users). Builds without cloud keys (development) have no accounts and go straight to setup.
+
+### Pieces and where they run
+
+| Piece | Where | Job |
+|---|---|---|
+| Supabase Auth (GoTrue) | Supabase cloud | Stores accounts and password hashes, issues access tokens (1 hour) and refresh tokens |
+| `supabase-js` client | Phone (`src/sync/client.ts`) | Signs in, keeps the session and refreshes it before it expires |
+| Encrypted session store | Phone (`src/auth/secureStorage.ts`) | The session is encrypted with a random AES key; the key is in the Android Keystore (`expo-secure-store`), the encrypted session in AsyncStorage |
+| `AuthProvider` | Phone (`src/auth/AuthProvider.tsx`) | One source of truth for signed in or out: sign up, log in, log out, change password, delete account |
+| Row-level security | Supabase Postgres | Every table only returns or accepts rows where `user_id = auth.uid()` |
+| Edge functions | Supabase | `generate-plan` and `delete-account` check the access token (`verify_jwt`) and act only for that user |
+
+### Where the app starts
+
+| State | First screen |
+|---|---|
+| No cloud keys in this build | Welcome, then setup without accounts (Today once set up) |
+| Signed out | Welcome: Create account, or I already have an account |
+| Signed in, setup done on this phone | Today |
+| Signed in, setup not done | Setup from the goals |
+
+An anonymous session left by an older build counts as signed out.
+
+### Sign up and log in
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant A as App (AuthProvider)
+  participant S as Supabase Auth
+  participant DB as Postgres (row-level security)
+  U->>A: email and password
+  A->>S: signUp, or signInWithPassword
+  S-->>A: session (access and refresh token, user id)
+  A->>A: store the session encrypted
+  alt Log in
+    A->>DB: read my profile
+    DB-->>A: goals, setup answers, settings
+    A->>A: write them locally, then the phone steps
+  else Sign up
+    A->>A: setup (goals, questions, permissions)
+    A->>DB: save my profile
+  end
+```
+
+After either one, `routeAfterAuth` (`src/auth/afterAuth.ts`) decides where to go:
+- **Setup already finished on this phone:** straight to Today. This happens when an older anonymous install signs up; that same anonymous user becomes the real account, keeping its plans and totals.
+- **Log in with a finished profile** (a new phone or a reinstall): goals, answers and settings are restored, then only the phone steps are left: Permissions, Model and Apps. Those belong to the phone, not the account.
+- **Otherwise:** setup from the goals.
+
+Checks before sending (`src/auth/validate.ts`): an email that looks like an address, and a password of at least 8 characters on sign up. Supabase errors become plain messages: wrong email or password, already registered, too weak, too many tries, or no connection.
+
+### The profile
+
+The `profiles` row (owner-only) holds what follows the user to a new phone. The mapping is in `src/sync/profileMap.ts`.
+
+| Saved to the profile | Stays on the phone |
+|---|---|
+| Goals, setup answers, language | Data sources (capture, usage, health) |
+| Reminder time, quiet hours, notification types | Health Connect choices |
+| Daily video and screen time limits, check-in switches | The selected model, downloads, Wi-Fi only |
+| Whether setup was finished | The plan's brainrot limit (it comes back with the next plan) |
+
+The app saves the profile 1.5 seconds after any of these settings changes (`AppState.update`), which includes finishing setup. It reads the profile back after log in. Values read back are checked one by one, and anything malformed is skipped. Plans and daily totals were already stored per user, so they need nothing extra.
+
+### Every request after sign-in
+
+- The client sends the access token with every database and function call.
+- Row-level security and the functions' `verify_jwt` turn it into `auth.uid()`, so no request can read or change another user's rows.
+- The anon key in the app only names the project. It is not a secret and grants nothing beyond what row-level security allows.
+- The client refreshes the token by itself while the app is in use. Offline, the stored session still opens the app, and the sync waits.
+
+### Account actions in Settings
+
+| Action | What happens |
+|---|---|
+| Change password | `updateUser({ password })` while signed in |
+| Log out | Clears this phone's personal data (tasks, plans, streak, settings, captured videos, Evals rows, thumbnails, pending notifications), signs out, back to Welcome. The downloaded models stay |
+| Delete account | `delete-account` deletes the user on the server first, and every row they own goes with it (`on delete cascade`). Only then is the phone wiped, models included. If the server call fails, nothing is deleted |
+
+`delete-account` (`supabase/functions/delete-account`) reads who is calling from their own access token and deletes only that user, with the service role key from the function's environment. The key never reaches the app.
+
+### Supabase settings
+
+| Setting | Value |
+|---|---|
+| Email provider | On; **Confirm email** off |
+| Minimum password length | 8 (matches `MIN_PASSWORD`) |
+| Anonymous sign-ins | Off once every install has the account build |
+
+The same settings are in `supabase/config.toml` for a local stack. The app sends no emails, so no email service (SMTP) is needed.
+
+## 7. Privacy in one table
 
 | Data | Where it lives | How long |
 |---|---|---|
@@ -548,14 +643,16 @@ Check-ins come straight from the accessibility service, so they work with the ap
 | Labels and daily totals | phone | kept |
 | Model files | phone, in the app's private storage | until deleted, or the app is uninstalled |
 | Evals rows (timings and short model answers) | phone (`sukoon.db`) | newest 5000, until cleared |
-| Setup answers | phone (sent with each plan request, not stored in the cloud) | kept until the user deletes everything |
+| Account email and password hash | Supabase Auth; the app never stores the password | until the account is deleted |
+| Login session | phone, encrypted (Android Keystore key) | until log out |
+| Goals, setup answers, portable settings | your `profiles` row in Supabase, owner-only, plus the phone | until the account is deleted |
 | Last plan's results (task titles the planner wrote, done or not, measured steps and screen minutes) | phone (sent with each plan request, not stored in the cloud) | kept with the actions |
-| Daily totals (no distress) | Supabase, behind row-level security | kept until the user deletes everything |
+| Daily totals (no distress) | Supabase, behind row-level security | until the account is deleted |
 | Plan text | Supabase and phone | kept |
 
-"Delete everything" in Settings removes the phone data, both models and the cloud session. Both on-device models run entirely on the phone, so screenshots and captions never leave it for classification.
+**Delete account** in Settings deletes the account and everything stored in it, then this phone's data and both models. **Log out** clears this phone's personal data but keeps the account and the models. Both on-device models run entirely on the phone, so screenshots and captions never leave it for classification.
 
-## 7. Test results on a real phone
+## 8. Test results on a real phone
 
 These are earlier measurements, kept for history. They predate the current two-label SmolVLM2 and Gemma setup and were not measured on every phone. Use the Evals screen (section 3.12) for current numbers on a given phone. The most recent command-line comparison is in [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
 

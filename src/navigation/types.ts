@@ -2,8 +2,14 @@ import { createNavigationContainerRef, type NavigatorScreenParams } from '@react
 
 import type { HabitAnswers } from '../plan/baseline';
 
-export type SetupParamList = {
+/** Before an account exists: the welcome, then Create account or Log in. */
+export type AuthParamList = {
   Welcome: undefined;
+  SignUp: undefined;
+  LogIn: undefined;
+};
+
+export type SetupParamList = {
   Goals: undefined;
   Baseline: undefined;
   Readiness: { habits: HabitAnswers };
@@ -20,6 +26,7 @@ export type TabParamList = {
 };
 
 export type RootParamList = {
+  Auth: NavigatorScreenParams<AuthParamList> | undefined;
   Setup: NavigatorScreenParams<SetupParamList> | undefined;
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   EditGoals: undefined;
@@ -31,6 +38,9 @@ export type RootParamList = {
 
 export const navigationRef = createNavigationContainerRef<RootParamList>();
 
-export function resetTo(route: 'Setup' | 'Tabs') {
-  if (navigationRef.isReady()) navigationRef.reset({ index: 0, routes: [{ name: route }] });
+/** Starts a fresh history at [route]. For Setup, [screen] picks where it starts (default Goals). */
+export function resetTo(route: 'Auth' | 'Setup' | 'Tabs', screen?: keyof SetupParamList) {
+  if (!navigationRef.isReady()) return;
+  const target = route === 'Setup' && screen ? { name: route, params: { screen } } : { name: route };
+  navigationRef.reset({ index: 0, routes: [target as never] });
 }

@@ -6,6 +6,8 @@ import { CalendarCheck, ChartColumn, Gauge, Settings as SettingsIcon } from 'luc
 
 import { t } from '../i18n';
 import AppsScreen from '../screens/setup/AppsScreen';
+import LogInScreen from '../screens/auth/LogInScreen';
+import SignUpScreen from '../screens/auth/SignUpScreen';
 import BaselineScreen from '../screens/setup/BaselineScreen';
 import CaptureScreen from '../screens/CaptureScreen';
 import EditGoalsScreen from '../screens/EditGoalsScreen';
@@ -20,16 +22,27 @@ import SettingsScreen from '../screens/SettingsScreen';
 import TodayScreen from '../screens/TodayScreen';
 import WelcomeScreen from '../screens/setup/WelcomeScreen';
 import { color, font, radius, shadow, space, text } from '../theme';
-import type { RootParamList, SetupParamList, TabParamList } from './types';
+import type { AuthParamList, RootParamList, SetupParamList, TabParamList } from './types';
 
 const Root = createNativeStackNavigator<RootParamList>();
+const AuthStack = createNativeStackNavigator<AuthParamList>();
 const SetupStack = createNativeStackNavigator<SetupParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
+
+/** Before an account exists. Without cloud keys (development), Welcome goes straight to setup. */
+function AuthNavigator() {
+  return (
+    <AuthStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
+      <AuthStack.Screen name="Welcome" component={WelcomeScreen} />
+      <AuthStack.Screen name="SignUp" component={SignUpScreen} />
+      <AuthStack.Screen name="LogIn" component={LogInScreen} />
+    </AuthStack.Navigator>
+  );
+}
 
 function SetupNavigator() {
   return (
     <SetupStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.paper } }}>
-      <SetupStack.Screen name="Welcome" component={WelcomeScreen} />
       <SetupStack.Screen name="Goals" component={GoalsScreen} />
       <SetupStack.Screen name="Baseline" component={BaselineScreen} />
       <SetupStack.Screen name="Readiness" component={ReadinessScreen} />
@@ -102,9 +115,10 @@ function TabNavigator() {
   );
 }
 
-export function RootNavigator({ initial }: { initial: 'Setup' | 'Tabs' }) {
+export function RootNavigator({ initial }: { initial: 'Auth' | 'Setup' | 'Tabs' }) {
   return (
     <Root.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, animation: 'fade' }}>
+      <Root.Screen name="Auth" component={AuthNavigator} />
       <Root.Screen name="Setup" component={SetupNavigator} />
       <Root.Screen name="Tabs" component={TabNavigator} />
       <Root.Screen

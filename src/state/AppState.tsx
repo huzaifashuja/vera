@@ -9,6 +9,8 @@ import { recomputeStreak } from '../db/streak';
 import { autoCompleteActions } from '../plan/autoComplete';
 import { clampBrainrotLimit, effectiveBrainrotLimit } from '../plan/brainrot';
 import { rescheduleNotifications } from '../streak/notifications';
+import { pushProfile } from '../sync/profile';
+import { PROFILE_KEYS } from '../sync/profileMap';
 import { ensureTodayActions, syncAndPlan, type SyncResult } from '../sync';
 
 type AppContextValue = {
@@ -49,6 +51,7 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
   const [dataVersion, setDataVersion] = useState(0);
   const [lastSync, setLastSync] = useState<SyncResult | null>(null);
   const running = useRef(false);
+  const profileTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     pushNudgeConfig(initial ?? DEFAULT_SETTINGS);
@@ -102,6 +105,11 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
       return next;
     });
     void rescheduleNotifications();
+    // Goals, answers and portable settings follow the account to a new phone (src/sync/profile.ts).
+    if (PROFILE_KEYS.includes(key)) {
+      if (profileTimer.current) clearTimeout(profileTimer.current);
+      profileTimer.current = setTimeout(() => void pushProfile(), 1500);
+    }
   }, []);
 
   const runCycle = useCallback(async () => {

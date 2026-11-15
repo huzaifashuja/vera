@@ -27,7 +27,7 @@ export default function GoalsScreen({ navigation }: NativeStackScreenProps<Setup
         navigation.navigate('Baseline');
       }}
       secondaryLabel={t.common.back}
-      onSecondary={() => navigation.goBack()}
+      onSecondary={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >
       <GoalPicker value={goals} onChange={setGoals} />
       {goals.length === 0 ? <Label>{t.setup.goals.needOne}</Label> : null}
