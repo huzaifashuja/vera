@@ -2,7 +2,7 @@ import type { NewAction } from '../db/actions';
 import type { Plan } from '../db/plans';
 import type { Behavior } from '../db/settings';
 import { t } from '../i18n';
-import { isMetric } from './targets';
+import { isMetric, targetFromTitle } from './targets';
 
 const dayOfYear = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);
@@ -31,14 +31,20 @@ export function starterPlan(day: string, goals: Behavior[]): Plan {
 }
 
 export function planToNewActions(day: string, plan: Plan): NewAction[] {
-  return plan.actions.slice(0, 5).map((a) => ({
-    id: a.id.startsWith(day) ? a.id : `${day}:${a.id}`,
-    title: a.title,
-    behavior: a.behavior,
-    why: a.why ?? '',
-    minutes: Math.max(1, Math.round(a.minutes || 5)),
-    technique: a.technique ?? '',
-    metric: a.target && isMetric(a.target.metric) ? a.target.metric : null,
-    target: a.target && isMetric(a.target.metric) && Number.isFinite(a.target.value) ? a.target.value : null,
-  }));
+  return plan.actions.slice(0, 5).map((a) => {
+    // The plan's own target, or else the one its title states ("Walk 1,500 steps today"), so a
+    // measurable task always shows its progress and is ticked from Health Connect or usage data.
+    const given = a.target && isMetric(a.target.metric) && Number.isFinite(a.target.value) ? a.target : null;
+    const target = given ?? targetFromTitle(a.title, a.behavior);
+    return {
+      id: a.id.startsWith(day) ? a.id : `${day}:${a.id}`,
+      title: a.title,
+      behavior: a.behavior,
+      why: a.why ?? '',
+      minutes: Math.max(1, Math.round(a.minutes || 5)),
+      technique: a.technique ?? '',
+      metric: target ? target.metric : null,
+      target: target ? target.value : null,
+    };
+  });
 }

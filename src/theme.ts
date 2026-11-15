@@ -49,6 +49,13 @@ export const color = {
   smokingSoft: '#F3E3DE',
   screen: '#5E4E3D',
   screenSoft: '#EAE2D8',
+
+  // Break games: outlines and pieces that must read at 3:1 or more against the sand.
+  /** Nutrition green darkened for outlines and leaves on sand (3.8:1 on paper3, 5:1 on surface). */
+  nutritionInk: '#5F7253',
+  /** Sand already on the Oasis Blocks board, and its edge (3.1:1 on the open squares). */
+  sandFill: '#D3C1A8',
+  sandEdge: '#A68B6A',
 } as const;
 
 export type GoalKey = 'movement' | 'sleep' | 'nutrition' | 'smoking' | 'screen_time';

@@ -3,6 +3,7 @@
  * Rules: sentence case, no exclamation marks, no emoji, no em dashes, no joined-dot strings.
  */
 
+import { config } from '../config';
 import type { BaselineAnswers } from '../db/settings';
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -15,6 +16,9 @@ const hm = (minutes: number) => {
 };
 
 /** Answer choices for one baseline field, in display order. */
+/** The watch threshold in words, from .env (WATCH_MIN_SECONDS): "1 second", "1.5 seconds". */
+const watchMin = `${config.watchMinSeconds} ${plural(config.watchMinSeconds, 'second', 'seconds')}`;
+
 type Options<K extends keyof BaselineAnswers> = { value: NonNullable<BaselineAnswers[K]>; label: string }[];
 
 import { breaks } from './breaks';
@@ -24,7 +28,6 @@ export const en = {
   common: {
     continue: 'Continue',
     back: 'Back',
-    skipForNow: 'Skip for now',
     on: 'On',
     off: 'Off',
     allowed: 'Allowed',
@@ -130,7 +133,7 @@ export const en = {
   feed: {
     aiToday: (n: number) => `${n} AI-generated ${n === 1 ? 'video' : 'videos'} today`,
     aiHint: 'From AI labels shown by the apps, AI watermarks and the on-device model.',
-    skimmedToday: (n: number) => `${n} skimmed past in under 1.5 seconds`,
+    skimmedToday: (n: number) => `${n} skimmed past in under ${watchMin}`,
     skimmedHint: 'Counted, but too short to need a closer look.',
     title: 'Feed',
     kicker: 'Limits and check-ins',
@@ -185,7 +188,7 @@ export const en = {
     baseline: {
       title: 'Where are you starting from?',
       body: 'A few quick questions so Sukoon can set realistic starting points. Your answers are sent with your daily totals to write your plan.',
-      needAll: 'Answer each question to continue, or skip this step.',
+      needAll: 'Answer each question to continue.',
 
       screenTimeHours: 'On a typical day, how many hours do you spend on short-video apps?',
       screenTimeOptions: [
@@ -253,7 +256,7 @@ export const en = {
     readiness: {
       title: 'How ready do you feel?',
       body: 'There are no wrong answers. This helps Sukoon set the right pace for you.',
-      needAll: 'Answer each question to continue, or skip this step.',
+      needAll: 'Answer each question to continue.',
 
       stageTitle: 'Thinking about your goals, which fits best right now?',
       stageOptions: [
@@ -385,6 +388,8 @@ export const en = {
     /** Minutes in the three video apps; whole-phone screen time shows only on its task. */
     screenTimeTile: 'Video app time',
     stepsTile: 'Steps',
+    stepsNotShared: 'No app is sharing steps',
+    stepsNotSharedHint: 'Opens Health Connect, where you can let your step app share steps',
     brainrotTile: 'Brainrot today',
     breakRow: 'Take a break with Suki',
     breakRowHint: 'A short reset, picked for this moment.',
@@ -590,6 +595,10 @@ export const en = {
     noHealthTitle: 'Health data is not connected',
     noHealthBody: 'Allow Health Connect to see steps and sleep next to your screen time.',
     noHealthAction: 'Connect Health Connect',
+    stepsNotSharedTitle: 'No app is sharing steps',
+    stepsNotSharedBody:
+      'Sukoon reads the steps other apps share with Health Connect, and none have been shared for 3 days. In Health Connect, open App permissions, choose Samsung Health or your step app, and allow Steps. Then open that app once so it shares them.',
+    stepsNotSharedAction: 'Open Health Connect',
     healthSyncing: 'Reading your health data',
     errorTitle: 'Could not load insights',
     errorBody: 'Reading usage from the phone failed. Check that Sukoon is allowed to run and try again.',
@@ -647,7 +656,7 @@ export const en = {
     modelAnswer: 'Model answer',
     modelTime: (s: number) => `${s} s`,
     gates: {
-      glance: 'Skimmed (under 1.5 s), not sent to the model',
+      glance: `Skimmed (under ${watchMin}), not sent to the model`,
       cache: 'Seen before, label reused',
       signals: 'Clear signal, no model needed',
       model: 'On-device model',

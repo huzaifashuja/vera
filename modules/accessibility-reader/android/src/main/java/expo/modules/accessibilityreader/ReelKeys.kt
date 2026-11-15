@@ -45,7 +45,25 @@ object ReelKeys {
     if (current == null) return true
     if (key.isEmpty()) return recentSwipe && current.isNotEmpty()
     if (current.isEmpty()) return true
+    // Without a swipe, more text around the same caption (the caption loading line by line, the
+    // comments opening) is the same reel. Splitting it would leave two short pieces, each one
+    // under the watch threshold, so a reel watched for seconds was stored as skimmed.
+    if (!recentSwipe && key.containsAll(current)) return false
     return similarity(key, current) < (if (recentSwipe) AFTER_SWIPE_SIMILARITY else SAME_REEL_SIMILARITY)
+  }
+
+  /** How long after a swipe a reel can still be loading its caption. */
+  const val LOADING_MS = 4_000L
+
+  /**
+   * True when [key] is the caption of the open reel finishing loading rather than the next reel.
+   * The open reel was swiped to [ageMs] ago with no swipe since, and so far showed only interface
+   * text, or part of the text it shows now. Its start stays the swipe, so the seconds spent
+   * loading count as watched.
+   */
+  fun stillLoading(key: Set<String>, current: Set<String>, startedBySwipe: Boolean, ageMs: Long, swipeSince: Boolean): Boolean {
+    if (!startedBySwipe || swipeSince || ageMs > LOADING_MS || key.isEmpty()) return false
+    return current.isEmpty() || key.containsAll(current)
   }
 
   /** The last few reels per app with when they ended. Saved as JSON so a restart keeps it. */

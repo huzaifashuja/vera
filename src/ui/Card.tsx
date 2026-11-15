@@ -19,6 +19,8 @@ type Props = {
   /** Inner padding. Default md (16). */
   pad?: number;
   flat?: boolean;
+  /** Fill the parent's height (tiles in a row of a grid stay the same height). */
+  fill?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -43,6 +45,7 @@ export function Card({
   disabled,
   pad = space.md,
   flat,
+  fill,
   style,
 }: Props) {
   const reduce = useReduceMotion();
@@ -52,6 +55,7 @@ export function Card({
     toneStyle[tone],
     !flat && tone !== 'sunk' && shadow.card,
     { padding: pad },
+    fill && styles.fill,
     style,
   ];
 
@@ -63,7 +67,7 @@ export function Card({
   };
 
   return (
-    <Animated.View style={{ transform: [{ scale }] }}>
+    <Animated.View style={[fill && styles.fill, { transform: [{ scale }] }]}>
       <Pressable
         accessibilityRole={accessibilityRole}
         accessibilityLabel={accessibilityLabel}
@@ -85,5 +89,6 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.card },
+  fill: { flex: 1 },
   clip: { overflow: 'hidden' },
 });

@@ -2,6 +2,7 @@ package expo.modules.accessibilityreader
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
@@ -55,6 +56,16 @@ class AccessibilityReaderModule : Module() {
     // Whole-phone screen time for one local day, in minutes. Null without usage access.
     // The open scrolling session: brainrot and total minutes so far (WellbeingWatch).
     AsyncFunction("getSessionStatus") { WellbeingWatch.sessionStatus() }
+
+    // The phone's ringer: the verse recitation starts paused when the phone is on silent or vibrate.
+    AsyncFunction("getRingerMode") {
+      when ((context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.ringerMode) {
+        AudioManager.RINGER_MODE_SILENT -> "silent"
+        AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+        AudioManager.RINGER_MODE_NORMAL -> "normal"
+        else -> "unknown"
+      }
+    }
 
     AsyncFunction("getDeviceScreenTime") { day: String ->
       UsageStatsCollector.deviceScreenMinutes(context, DayKeys.startOf(day), DayKeys.endOf(day))

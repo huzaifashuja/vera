@@ -66,6 +66,32 @@ class ReelKeysTest {
     assertTrue(ReelKeys.isNewReel(reelB, emptySet(), recentSwipe = false))
   }
 
+  @Test fun captionLoadingLineByLineWithoutSwipeIsTheSameReel() {
+    // Only the creator first, then caption and song: a third in common, but nothing was swiped.
+    assertFalse(ReelKeys.isNewReel(reelA, setOf("creator_a"), recentSwipe = false))
+    // The comments opening adds many lines around the same caption.
+    assertFalse(ReelKeys.isNewReel(reelA + setOf("comment one", "comment two", "comment three", "comment four"), reelA, recentSwipe = false))
+  }
+
+  @Test fun moreTextAfterASwipeIsStillJudgedBySimilarity() {
+    assertTrue(ReelKeys.isNewReel(reelA, setOf("creator_a"), recentSwipe = true))
+  }
+
+  @Test fun captionArrivingForASwipedToReelKeepsItsStart() {
+    // Swiped to, only interface text so far: the caption that arrives is this reel loading.
+    assertTrue(ReelKeys.stillLoading(reelB, emptySet(), startedBySwipe = true, ageMs = 1_200, swipeSince = false))
+    // Part of it first, then the rest.
+    assertTrue(ReelKeys.stillLoading(reelB, setOf("creator_b"), startedBySwipe = true, ageMs = 2_000, swipeSince = false))
+  }
+
+  @Test fun loadingRuleNeedsAFreshSwipedToReelAndNoNewSwipe() {
+    assertFalse(ReelKeys.stillLoading(reelB, emptySet(), startedBySwipe = false, ageMs = 500, swipeSince = false))
+    assertFalse(ReelKeys.stillLoading(reelB, emptySet(), startedBySwipe = true, ageMs = 500, swipeSince = true))
+    assertFalse(ReelKeys.stillLoading(reelB, emptySet(), startedBySwipe = true, ageMs = ReelKeys.LOADING_MS + 1, swipeSince = false))
+    assertFalse(ReelKeys.stillLoading(reelB, reelA, startedBySwipe = true, ageMs = 500, swipeSince = false))
+    assertFalse(ReelKeys.stillLoading(emptySet(), emptySet(), startedBySwipe = true, ageMs = 500, swipeSince = false))
+  }
+
   @Test fun similarity() {
     assertEquals(1.0, ReelKeys.similarity(reelA, reelA), 1e-9)
     assertEquals(0.0, ReelKeys.similarity(reelA, reelB), 1e-9)

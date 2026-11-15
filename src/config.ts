@@ -44,10 +44,11 @@ export const config = {
    */
   focusTwoLabels: true,
   /** Triage before SmolVLM2 on the phone (see Triage.kt). */
-  watchMinSeconds: num('watchMinSeconds', 1.5),
-  modelMinSeconds: num('modelMinSeconds', 1.5),
+  watchMinSeconds: num('watchMinSeconds', 1),
+  modelMinSeconds: num('modelMinSeconds', 1),
   modelQueueMax: int('modelQueueMax', 20),
-  modelFrames: int('modelFrames', 3),
+  /** Screenshots per video for the model: at least 1, at most 3. */
+  modelFrames: Math.min(3, Math.max(1, int('modelFrames', 3))),
   supabaseUrl: str('supabaseUrl'),
   supabaseAnonKey: str('supabaseAnonKey'),
   reminderDefaultMin: time('reminderDefaultTime', 19 * 60),

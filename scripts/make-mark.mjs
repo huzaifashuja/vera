@@ -1,107 +1,120 @@
-// Builds the Sukoon mark as clean tapered strokes and writes assets/brand/sukoon-mark.json.
-// The left half is drawn and mirrored, so the mark is exactly symmetric. Each shape is a centre line plus a width that swells and tapers to a point, so the outlines are
-// smooth and every shape keeps a clear gap from its neighbours. Frame: 100 x 100, centre 50,50.
+// Builds assets/brand/sukoon-mark.json from the team's logo, assets/brand/sukoon-logo.svg (a
+// VTracer trace of the design). The JSON is what src/ui/Logo.tsx and scripts/make-brand.mjs draw.
+//
+// The trace is cleaned up on the way:
+// - the background rectangle and the anti-aliasing specks along the edges are dropped;
+// - every other shape is kept as drawn and in the trace's order, because the trace stacks shapes
+//   (a dark arc lies on top of a rose shape that runs under it);
+// - each shape gets one colour, dark or rose, by its hue;
+// - the traced sphere becomes a true circle with the bronze gradient of the original.
+//
 // Run: node scripts/make-mark.mjs (then node scripts/make-brand.mjs for the icons).
-import { writeFileSync } from 'node:fs';
+import { Resvg } from '@resvg/resvg-js';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const N = 140; // samples per stroke
+const SOURCE = 'assets/brand/sukoon-logo.svg';
+const src = readFileSync(join(root, SOURCE), 'utf8');
 
-const cubic = (p0, p1, p2, p3) => (t) => {
-  const u = 1 - t;
-  return [
-    u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
-    u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
-  ];
-};
-/** Several cubic segments joined into one curve, t in 0..1 across all of them. */
-const chain = (...segs) => (t) => {
-  const k = Math.min(segs.length - 1, Math.floor(t * segs.length));
-  return segs[k](t * segs.length - k);
-};
-/** A circular arc around the centre, angles in degrees (0 = right, 90 = down). */
-const arc = (r, from, to) => (t) => {
-  const a = ((from + (to - from) * t) * Math.PI) / 180;
-  return [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
-};
-const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : Math.sin((x * Math.PI) / 2));
-/** Width along a stroke: grows over `rise`, holds `max`, shrinks over `fall`, ends at `end`. */
-const swell = (max, rise, fall, end = 0) => (t) => {
-  const up = ease(t / rise);
-  const down = end + (1 - end) * ease((1 - t) / fall);
-  return max * Math.min(up, down);
+const W = Number(/width="(\d+(?:\.\d+)?)"/.exec(src)?.[1]);
+const H = Number(/height="(\d+(?:\.\d+)?)"/.exec(src)?.[1]);
+if (!W || !H) throw new Error(`${SOURCE}: no width and height`);
+
+/** Shapes smaller than this share of the image are edge specks from the trace, not part of the mark. */
+const MIN_SHARE = 0.001;
+
+// Colours of the logo (sampled from the original artwork; the sand background is the app's).
+const colors = {
+  dark: '#2E2523',
+  rose: '#C8A79B',
+  sphereLight: '#EDDAB9',
+  sphereDark: '#B89D76',
+  background: '#F4EFEA',
 };
 
-function stroke(curve, width) {
-  const left = [];
-  const right = [];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    const p = curve(t);
-    const q = curve(Math.min(1, t + 1e-3));
-    const o = curve(Math.max(0, t - 1e-3));
-    const dx = q[0] - o[0];
-    const dy = q[1] - o[1];
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const w = width(t) / 2;
-    left.push([p[0] + nx * w, p[1] + ny * w]);
-    right.push([p[0] - nx * w, p[1] - ny * w]);
-  }
-  const pts = [...left, ...right.reverse()];
-  const f = (v) => Math.round(v * 100) / 100;
-  return 'M' + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join(' L') + ' Z';
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** dark, rose, sphere or null (background and near-white holes) from a fill colour. */
+function tone(fill) {
+  const [r, g, b] = hex(fill);
+  const light = (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+  if (light < 110) return 'dark';
+  if (light > 215) return null;
+  // Warm sand-gold (the sphere) has more green than blue by a wide margin; rose is pinker.
+  return g - b > 25 && r - g < 30 ? 'sphere' : 'rose';
 }
 
-/** Mirror a curve across the vertical centre line, so both halves are exactly alike. */
-const mirror = (curve) => (t) => {
-  const [x, y] = curve(t);
-  return [100 - x, y];
+/** Pixel area and bounding box of one path, rendered alone at the source size. */
+function measure(d) {
+  const img = new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><path d="${d}"/></svg>`).render();
+  const px = img.pixels;
+  let n = 0;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let y = 0; y < img.height; y++) {
+    for (let x = 0; x < img.width; x++) {
+      if (px[(y * img.width + x) * 4 + 3] > 127) {
+        n++;
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+    }
+  }
+  return { n, x0, y0, x1: x1 + 1, y1: y1 + 1 };
+}
+
+const paths = [...src.matchAll(/<path\b[^>]*?\bd="([^"]+)"[^>]*?\bfill="(#[0-9A-Fa-f]{6})"[^>]*\/>/g)];
+if (/<(image|script|use|foreignObject)\b|transform=/i.test(src)) {
+  throw new Error(`${SOURCE}: only plain filled paths are supported`);
+}
+
+const shapes = [];
+let sphere = null;
+let box = null;
+for (const [, d, fill] of paths) {
+  const t = tone(fill);
+  if (!t) continue;
+  const m = measure(d);
+  if (m.n < W * H * MIN_SHARE) continue;
+  if (t === 'sphere') {
+    // The traced ball is a lumpy polygon: draw a circle of the same size instead.
+    sphere = { cx: (m.x0 + m.x1) / 2, cy: (m.y0 + m.y1) / 2, r: (m.x1 - m.x0 + m.y1 - m.y0) / 4 };
+  } else {
+    shapes.push({ tone: t, d });
+  }
+  box = box
+    ? { x0: Math.min(box.x0, m.x0), y0: Math.min(box.y0, m.y0), x1: Math.max(box.x1, m.x1), y1: Math.max(box.y1, m.y1) }
+    : m;
+}
+if (!sphere || !shapes.some((s) => s.tone === 'dark') || !shapes.some((s) => s.tone === 'rose')) {
+  throw new Error(`${SOURCE}: expected dark shapes, rose shapes and a sphere`);
+}
+
+// A square around the mark, centred on it, so every icon can scale it by one number.
+const side = Math.max(box.x1 - box.x0, box.y1 - box.y0);
+const round = (v) => Math.round(v * 100) / 100;
+const bounds = {
+  x: round((box.x0 + box.x1) / 2 - side / 2),
+  y: round((box.y0 + box.y1) / 2 - side / 2),
+  w: side,
+  h: side,
 };
-
-// Left half; the right half is its mirror image. Rings leave a small gap at the top and a wider
-// one at the bottom, where the two swooshes meet.
-const leftRing = arc(41, 260, 108);
-const leftSwoosh = chain(
-  cubic([31, 21], [22, 30], [18, 42], [25, 52]),
-  cubic([25, 52], [32, 61], [44, 64], [47.2, 82]),
-);
-const upperFlame = cubic([44, 22], [43.5, 31], [37, 39], [28, 46]);
-const lowerFlame = cubic([18.5, 59], [19, 67.5], [25.5, 74], [33.5, 79.5]);
-
-const ring = swell(8.6, 0.4, 0.4);
-const swoosh = swell(7.6, 0.2, 0.32);
-const flameUp = swell(5.8, 0.5, 0.32);
-const flameLow = swell(4.6, 0.5, 0.45);
-
-const dark = [
-  stroke(leftRing, ring),
-  stroke(mirror(leftRing), ring),
-  stroke(leftSwoosh, swoosh),
-  stroke(mirror(leftSwoosh), swoosh),
-];
-
-const rose = [
-  // Upper flames, pointed at the top and rounder at the foot.
-  stroke(upperFlame, flameUp),
-  stroke(mirror(upperFlame), flameUp),
-  // Lower flames along the inside of the rings.
-  stroke(lowerFlame, flameLow),
-  stroke(mirror(lowerFlame), flameLow),
-];
 
 const mark = {
-  _note:
-    'The Sukoon mark: dark crescents and swooshes holding rose flame leaves and a bronze sphere. Generated by scripts/make-mark.mjs as tapered strokes (frame 100 x 100). Do not edit by hand.',
-  bounds: { x: 7, y: 7, w: 86, h: 86 },
-  darkStroke: 0,
-  colors: { dark: '#2E2420', rose: '#C4968C', sphereLight: '#E9D3AE', sphereDark: '#A97F52', background: '#F4EFEA' },
-  dark,
-  rose,
-  sphere: { cx: 50, cy: 47, r: 7.4 },
+  _note: `The Sukoon mark: a dark swoosh holding rose flame leaves and a bronze sphere. Generated from ${SOURCE} by scripts/make-mark.mjs. Shapes are drawn in order (later on top), then the sphere. Do not edit by hand.`,
+  bounds,
+  colors,
+  shapes,
+  sphere: { cx: round(sphere.cx), cy: round(sphere.cy), r: round(sphere.r) },
 };
-writeFileSync(join(root, 'assets/brand/sukoon-mark.json'), JSON.stringify(mark, null, 2));
-console.log('wrote assets/brand/sukoon-mark.json');
+writeFileSync(join(root, 'assets/brand/sukoon-mark.json'), JSON.stringify(mark, null, 2) + '\n');
+console.log(
+  `wrote assets/brand/sukoon-mark.json: ${shapes.filter((s) => s.tone === 'dark').length} dark, ` +
+    `${shapes.filter((s) => s.tone === 'rose').length} rose, sphere r=${mark.sphere.r}, ${paths.length - shapes.length - 1} traced shapes dropped`,
+);

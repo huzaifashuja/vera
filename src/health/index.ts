@@ -98,6 +98,34 @@ export function openHealthSettings(): void {
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
+
+/** True when Health Connect holds at least one step record between the two times. */
+async function hasStepRecords(startMs: number, endMs: number): Promise<boolean> {
+  const res = await readRecords('Steps', {
+    timeRangeFilter: { operator: 'between', startTime: iso(startMs), endTime: iso(endMs) },
+    pageSize: 1,
+  });
+  return res.records.length > 0;
+}
+
+/** Days without step data before "no app is sharing steps" is shown. */
+const SHARING_DAYS = 3;
+
+/**
+ * Whether any app (Samsung Health, Google Fit, the phone itself) has shared steps with Health
+ * Connect in the last three days. Sukoon can only read steps another app has written there; Samsung
+ * Health writes them only once it is allowed to in Health Connect. Null when this cannot be known:
+ * Health Connect missing, or step access not given to Sukoon.
+ */
+export async function stepsShared(now = new Date()): Promise<boolean | null> {
+  try {
+    if ((await getAvailability()) !== 'available' || !(await ensureInit())) return null;
+    if (!(await getGrantedTypes()).steps) return null;
+    return await hasStepRecords(now.getTime() - SHARING_DAYS * 86400000, now.getTime());
+  } catch {
+    return null;
+  }
+}
 const SLEEPING_STAGES = new Set([2, 4, 5, 6]); // sleeping, light, deep, REM
 
 type Interval = { startTime: string; endTime: string };
@@ -157,7 +185,12 @@ export async function syncHealth(allowed: HealthOptIn, days = 14, now = new Date
           },
         });
         const row = rows.get(day);
-        if (row) row.steps = Math.round(res.COUNT_TOTAL ?? 0);
+        if (!row) continue;
+        const total = Math.round(res.COUNT_TOTAL ?? 0);
+        // Zero from the aggregate can mean nothing was recorded at all (no app shares steps):
+        // that day has no reading rather than a made-up 0.
+        const end = Math.min(startOfDayMs(addDays(day, 1)), rangeEnd);
+        row.steps = total > 0 || (await hasStepRecords(startOfDayMs(day), end)) ? total : null;
       } catch {
         // Leave the day empty.
       }

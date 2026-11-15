@@ -19,6 +19,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import AccessibilityReader from '../../modules/accessibility-reader';
 import { getActionsForDay, getPlanDays, setActionDone, type ActionRow } from '../db/actions';
 import { getDailyHealth } from '../db/health';
+import { openHealthSettings, stepsShared } from '../health';
 import { getPlanForDay } from '../db/plans';
 import type { DayMeasures } from '../plan/dayMetrics';
 import { DIRECTION } from '../plan/targets';
@@ -60,6 +61,8 @@ type Loaded = {
   note: string;
   screenMin: number | null;
   steps: number | null;
+  /** Step access is given but no app shares steps with Health Connect (Samsung Health needs allowing). */
+  stepsNotShared: boolean;
   reels: number | null;
   /** Today's brainrot videos and minutes, and the open session. */
   rot: BrainrotToday;
@@ -71,7 +74,8 @@ type View_ = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: Lo
 
 async function todayNumbers(
   day: string,
-): Promise<{ screenMin: number | null; steps: number | null; reels: number | null }> {
+  readSteps: boolean,
+): Promise<{ screenMin: number | null; steps: number | null; stepsNotShared: boolean; reels: number | null }> {
   let screenMin: number | null = null;
   let reels: number | null = null;
   let steps: number | null = null;
@@ -85,13 +89,17 @@ async function todayNumbers(
   } catch {
     // No usage access yet.
   }
-  try {
-    const [h] = await getDailyHealth(day, day);
-    steps = h?.steps ?? null;
-  } catch {
-    // Health not connected.
+  let stepsNotShared = false;
+  if (readSteps) {
+    try {
+      const [h] = await getDailyHealth(day, day);
+      steps = h?.steps ?? null;
+    } catch {
+      // Health not connected.
+    }
+    stepsNotShared = steps == null && (await stepsShared()) === false;
   }
-  return { screenMin, steps, reels };
+  return { screenMin, steps, stepsNotShared, reels };
 }
 
 export default function TodayScreen() {
@@ -111,7 +119,7 @@ export default function TodayScreen() {
         getActionsForDay(today),
         recomputeStreak(),
         getPlanForDay(today),
-        todayNumbers(today),
+        todayNumbers(today, settings.sources.health && settings.health.steps),
         AccessibilityReader.getDeviceScreenTime(today).catch(() => null),
         loadBrainrotToday(today),
         getPlanDays(today, 7).catch(() => []),
@@ -142,7 +150,7 @@ export default function TodayScreen() {
     } catch {
       setView({ kind: 'error' });
     }
-  }, [settings.goals.length]);
+  }, [settings.goals.length, settings.sources.health, settings.health.steps]);
 
   useFocusEffect(
     useCallback(() => {
@@ -255,7 +263,7 @@ function Ready({
   onFeed: () => void;
   goals: GoalKey[];
 }) {
-  const { state, strip, progress, actions, note, screenMin, steps, reels, measures, rot } = data;
+  const { state, strip, progress, actions, note, screenMin, steps, stepsNotShared, reels, measures, rot } = data;
   const paused = state.status === 'paused';
   const doneCount = actions.filter((a) => a.done_at != null).length;
   const untilDay = state.repairUntilDay ? weekdayName(state.repairUntilDay) : null;
@@ -383,14 +391,17 @@ function Ready({
             caption={hasCapture ? t.today.brainrotCaption(rot.videos) : undefined}
             onPress={onInsights}
           />
-          {steps != null ? (
+          {steps != null || stepsNotShared ? (
             <StatTile
               icon={Footprints}
               fg={color.nutrition}
               bg={color.nutritionSoft}
               label={t.today.stepsTile}
-              value={steps.toLocaleString()}
-              onPress={onInsights}
+              value={steps != null ? steps.toLocaleString() : t.today.noReading}
+              // Nothing reaches Health Connect: say so and open it, where the step app can be allowed.
+              caption={stepsNotShared ? t.today.stepsNotShared : undefined}
+              accessibilityLabel={stepsNotShared ? `${t.today.stepsTile}: ${t.today.stepsNotShared}. ${t.today.stepsNotSharedHint}` : undefined}
+              onPress={stepsNotShared ? openHealthSettings : onInsights}
             />
           ) : null}
         </TileGrid>
@@ -467,7 +478,8 @@ function ActionCard({
       accessibilityLabel={t.today.actionA11y(action.title, action.minutes, done)}
       accessibilityHint={t.today.tapForWhy}
       accessibilityState={{ expanded: open }}
-      tone={done ? 'sunk' : 'surface'}
+      // A done task stays a raised white card; the check, the struck-through title and the chip mark it done.
+      tone="surface"
     >
       <View style={styles.actionLine}>
         <IconBadge icon={Icon} fg={tint.fg} bg={tint.bg} size={44} />

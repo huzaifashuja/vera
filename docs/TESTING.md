@@ -45,6 +45,7 @@ adb logcat -s SukoonA11y        # native log
 - **Log out:** back to Welcome, the downloaded model stays. **Delete account:** the user and their rows are gone in Supabase.
 
 **Setup flow:** Welcome (Create account, I have an account, or Continue as a guest), then Goals, Baseline, Readiness, the optional verse step, Permissions, Model (SmolVLM2), then Apps.
+- **Questionnaire:** Baseline and Readiness have no skip. Continue stays off until every question is answered.
 - **Model download:**
   - Progress moves.
   - Turn Wi-Fi off and on (or stop `model:serve` and start it again): it shows "Waiting for a connection" and resumes from the same byte, not from 0.
@@ -69,6 +70,25 @@ adb logcat -s SukoonA11y        # native log
 
 **Insights:** minutes per app should be within a few minutes of Digital Wellbeing. Content categories, steps and sleep come from Health Connect; enter test data in the Health Connect app.
 
+**Steps:** Sukoon only sees steps another app shares with Health Connect.
+- **Samsung phones:** in Health Connect, open App permissions, then Samsung Health, and allow Steps. Open Samsung Health once so it shares them. Check with `adb shell dumpsys package com.sec.android.app.shealth | grep WRITE_STEPS` (it should say `granted=true`).
+- Today's Steps tile, Insights and the step tasks then show the same number as Samsung Health, after a pull to refresh or reopening the app.
+- A plan task with a steps target shows "150 of 1,500 steps" under it and ticks itself once reached. A screen time limit ("under 7 hours") ticks the next time the app opens after its day ends, if the day stayed under.
+- With nothing shared for 3 days, the tile reads "No reading" with "No app is sharing steps", and tapping it opens Health Connect.
+
+**Quran verse** (Settings, Daily Quran verse on):
+- Tap the verse on Today: the verse screen opens and the recitation starts. The ayah being recited is brighter than the others; with a basmala, it plays first.
+- Pause, play, back 5 s and forward 5 s work, also across ayat. Drag the bar: it moves there. At the end the button replays from the start.
+- Phone on silent or vibrate: it opens paused with a note; play works.
+- Press Home while it plays: it pauses. Close the screen: the sound stops.
+- After Breathe or Stretch, tap the verse: the same screen, and back returns to the result.
+- `node scripts/make-recitations.mjs --check` passes.
+
+**Breaks:**
+- Every break opens its intro first: steps to play, this round's goal and the studies. Not now stores nothing; Start starts the clock.
+- Find Suki: every hidden thing has a dark outline and can be spotted on the sand and in the sky.
+- Oasis Blocks: open squares, sand and placed blocks are easy to tell apart.
+
 **Offline:**
 - Airplane mode: the app opens with the cached or starter plan, with no spinner hanging longer than 15 s.
 - Back online: it syncs again by itself.
@@ -91,20 +111,21 @@ How to run them:
 | ID | Case | Steps | Expected | Result, final APK, 2026-11-08 |
 |---|---|---|---|---|
 | C1 | TikTok count | Open For You, 5 swipes | One row per video, split at the swipe (within about 1 s) | Pass: Feed 61 to 66 for 5 logged videos |
-| C2 | Skim threshold | Swipe twice with about 1 s between | Under 1.5 s is skimmed (counted, no model); 1.5 s and over is watched | Pass: 1.42 s and 1.28 s skimmed, skimmed 3 to 5 |
+| C2 | Skim threshold | Swipe twice with about 0.5 s between, then twice with about 1.5 s between | Under 1 s is skimmed (counted, no model); 1 s and over is watched and has at least one screenshot | Not yet run with the 1 s threshold (passed at the earlier 1.5 s) |
 | C3 | TikTok Lite count | 3 swipes | One row per video; the app's AI label is caught without the model | Pass: 4 counted |
 | C4 | Instagram Reels | Reels tab, 3 swipes | One row per reel; ads stored, not counted | Pass: Mashreq ad not counted |
 | C5 | Instagram home feed | Scroll the feed and stories | Photos, carousels and stories not counted | Pass (earlier build) |
 | C6 | Instagram Lite | Reels tab, 3 swipes | Reels counted, home feed (no text) not | Pass: 4 counted |
 | C7 | YouTube Shorts | Shorts feed, 3 swipes | Shorts and live streams counted, image posts and loading screens not, ads not counted | Pass: MrBeast "Sponsored" not counted, loading screen not counted |
-| C8 | Rewatch | Watch a reel, leave the app, reopen it on the same reel | Stored as "Seen again", not counted twice | Pass: TikTok and Instagram |
+| C8 | Rewatch | Watch a reel, leave the app, reopen it on the same reel. Once within 15 s, once after more than 15 s | Within 15 s: one row, its watch time is both parts together (log `reel resumed`). After 15 s: stored as "Seen again", not counted twice | Not yet run with resuming (the "Seen again" case passed on TikTok and Instagram) |
+| C8b | Slow caption | Swipe to a reel whose caption loads late, watch about 2 s | One row with the whole watch time, not skimmed | Not yet run |
 | C9 | Interruption | A permission dialog or the notification shade covers the app | Capture pauses, then resumes; the same video is not counted again | Pass |
 | C10 | Removed from recents | Swipe Sukoon away, scroll Reels | Capture keeps running (badge shows) | Pass (earlier build; recents would not open through the phone's third-party launcher this time) |
 | C11 | Restart with a model backlog | Scroll, then restart the service (reinstall, or kill the process on a test build) | `model queue recovered: N waiting, N queued again`, then each is labelled | Pass: 3 recovered after reinstall; 4 on the test build |
 | C12 | Crash during a model call | Test build: kill the process during a call, then again during the retry | `model_running`, then `model_retry`, then `model_failed`; no loop | Pass (test build) |
 | C13 | Live counts | Watch videos with Sukoon's Feed tab open afterwards | Feed number matches the log without reopening | Pass: every check matched exactly |
 | C14 | Daily limit | Pass the daily limit | One notification "You reached your daily limit" | Pass |
-| C15 | Model speed | Watch a few videos over 1.5 s with SmolVLM2 selected | Each is labelled brainrot and AI-made or not; Model results on Capture shows the time per video | Not yet run with SmolVLM2 (the earlier pass was with a model the app no longer uses) |
+| C15 | Model speed | Watch a few videos over 1 s with SmolVLM2 selected | Each is labelled brainrot and AI-made or not; Model results on Capture shows the time per video | Not yet run with SmolVLM2 (the earlier pass was with a model the app no longer uses) |
 
 Known limits:
 - **YouTube:** it sends no scroll events, so a new Short is noticed from its text 1 to 2 s after the swipe.
@@ -112,10 +133,10 @@ Known limits:
 
 ## 6. Automated tests
 
-- `npx tsc --noEmit`, then `npx jest` (214 tests).
-- `cd android && ./gradlew :accessibility-reader:testDebugUnitTest` (108 tests):
+- `npx tsc --noEmit`, then `npx jest` (229 tests).
+- `cd android && ./gradlew :accessibility-reader:testDebugUnitTest` (112 tests):
   - `VideoTextTest`: short-video markers per app, Instagram Lite, ads, interface text.
-  - `ReelKeysTest`: reel keys, boundaries after swipes, rewatch window, the recent list surviving a restart.
+  - `ReelKeysTest`: reel keys, boundaries after swipes, a caption still loading, rewatch window, the recent list surviving a restart.
   - `ModelAnswerTest`: the AI guess guard.
   - `SmolScoringTest`: SmolVLM2's questions, answer probabilities and thresholds.
   - `TriageSignalsTest`: AI labels, AI tools, brainrot tags.

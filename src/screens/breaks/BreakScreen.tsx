@@ -15,11 +15,12 @@ import OasisBlocksGame from '../../breaks/games/OasisBlocksGame';
 import StretchGame from '../../breaks/games/StretchGame';
 import type { GameResult } from '../../breaks/types';
 import { success } from '../../breaks/ui/haptics';
+import { BreakIntro } from '../../breaks/ui/BreakIntro';
 import { IconButton } from '../../breaks/ui/IconButton';
 import { durationText, nextLevel, resultLine, scoreLine, type LevelChange } from '../../breaks/ui/present';
 import { StudyLinks } from '../../breaks/ui/StudyLinks';
 import { recordBreak } from '../../db/breaks';
-import { BreakVerse } from '../../faith/ui/BreakVerse';
+import { BreakVerse, hasBreakVerse } from '../../faith/ui/BreakVerse';
 import { t } from '../../i18n';
 import type { RootParamList } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
@@ -36,8 +37,10 @@ type Outcome = { record: BreakRecord; change: LevelChange };
 
 /**
  * One break. Builds a fresh round from the engine (level from the user's own history, seed from
- * the clock), renders its game, times it and stores the result on the phone, finished or not.
- * Stop and Android back during play count as a quit. Then Suki shows a short, kind result.
+ * the clock) and first shows its intro: how to play, this round's goal and why it helps. Start
+ * renders the game, times it and stores the result on the phone, finished or not. Closing the
+ * intro stores nothing. Stop and Android back during play count as a quit. Then Suki shows a
+ * short, kind result.
  */
 export default function BreakScreen() {
   const navigation = useNavigation<Nav>();
@@ -48,11 +51,14 @@ export default function BreakScreen() {
   const s = t.breaks;
 
   const [play, setPlay] = useState<Play | null>(null);
+  const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const ended = useRef(false);
   const playRef = useRef<Play | null>(null);
   playRef.current = play;
+  const startedRef = useRef(false);
+  startedRef.current = started;
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -77,7 +83,8 @@ export default function BreakScreen() {
   const store = useCallback(
     (result: GameResult): { record: BreakRecord; p: Play } | null => {
       const p = playRef.current;
-      if (!p || ended.current) return null;
+      // A break closed on its intro was never played: nothing to store.
+      if (!p || !startedRef.current || ended.current) return null;
       ended.current = true;
       const record: BreakRecord = {
         game: id,
@@ -113,7 +120,7 @@ export default function BreakScreen() {
   }, []);
   const quit = useCallback(() => end({ completed: false, score: progress.current }), [end]);
 
-  const playing = !!play && !outcome;
+  const playing = !!play && started && !outcome;
   // Android back (and any other way off the screen) while playing stops the break instead.
   usePreventRemove(playing, quit);
 
@@ -137,6 +144,25 @@ export default function BreakScreen() {
         <ActivityIndicator color={color.brass} size="large" />
         <Text style={styles.loading}>{s.play.loading}</Text>
       </View>
+    );
+  }
+
+  const leave = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Tabs'));
+
+  if (!started) {
+    return (
+      <BreakIntro
+        id={id}
+        round={play.round}
+        level={play.level}
+        onClose={leave}
+        onStart={() => {
+          // The clock starts now, not when the intro opened.
+          setPlay({ ...play, startedAt: Date.now() });
+          startedRef.current = true;
+          setStarted(true);
+        }}
+      />
     );
   }
 
@@ -208,6 +234,9 @@ function Result({
   const s = t.breaks;
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
+  const { settings } = useApp();
+  // With the verse above it, the result card fades in after the verse.
+  const cardDelay = hasBreakVerse(id, settings.faithVerse) ? dur.short * 2 : dur.short;
   const { record, change } = outcome;
   const line = resultLine(id, record.completed, round.seed);
   const score = record.completed ? scoreLine(round, record.score) : null;
@@ -224,7 +253,11 @@ function Result({
           </Text>
         </Animated.View>
 
-        <Animated.View entering={reduce ? undefined : FadeIn.delay(dur.short).duration(dur.long)}>
+        {/* Opt-in only, after Breathe and Stretch (src/faith): the verse first, under Suki's line,
+            then the result card. Siblings, never one card inside the other. */}
+        <BreakVerse game={id} />
+
+        <Animated.View entering={reduce ? undefined : FadeIn.delay(cardDelay).duration(dur.long)}>
           <Card pad={space.lg} style={styles.card}>
             {score ? <Text style={styles.score}>{score}</Text> : null}
             <Text style={styles.detail}>{s.result.away(durationText(record.durationS))}</Text>
@@ -235,8 +268,6 @@ function Result({
             <StudyLinks refs={info.evidence.refs} />
           </Card>
         </Animated.View>
-        {/* Opt-in only, after Breathe and Stretch (src/faith); a sibling of the card, never inside it. */}
-        <BreakVerse game={id} />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>

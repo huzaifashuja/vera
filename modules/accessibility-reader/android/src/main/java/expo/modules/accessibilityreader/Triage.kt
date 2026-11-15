@@ -20,10 +20,11 @@ object Triage {
   fun config(ctx: Context): Config {
     val p = ServicePrefs.prefs(ctx)
     return Config(
-      watchMinMs = p.getLong("watch_min_ms", 1_500L),
-      modelMinMs = p.getLong("model_min_ms", 1_500L),
+      watchMinMs = p.getLong("watch_min_ms", 1_000L),
+      modelMinMs = p.getLong("model_min_ms", 1_000L),
       queueMax = p.getInt("model_queue_max", 20).coerceIn(0, 30),
-      frames = p.getInt("model_frames", 3).coerceIn(0, 3)
+      // Every video the model sees gets at least one screenshot and at most three.
+      frames = p.getInt("model_frames", 3).coerceIn(1, 3)
     )
   }
 

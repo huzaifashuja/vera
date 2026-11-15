@@ -42,6 +42,8 @@ export type RootParamList = {
   Breaks: { trigger?: BreakTrigger } | undefined;
   /** One break game, its round built fresh by the engine. */
   Break: { id: BreakId; trigger?: BreakTrigger };
+  /** One Quran verse full screen with its recitation (src/faith), by verse key such as "7:170". */
+  Verse: { key: string };
   /** Temporary: compares the classifiers. */
   Evals: undefined;
 };

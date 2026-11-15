@@ -39,8 +39,6 @@ export default function ReadinessScreen({ navigation, route }: NativeStackScreen
       onPrimary={() => void saveAndContinue({ stage, motivation, confidence })}
       secondaryLabel={t.common.back}
       onSecondary={() => navigation.goBack()}
-      skipLabel={t.common.skipForNow}
-      onSkip={() => void saveAndContinue({})}
     >
       <View style={styles.sections}>
         <Reveal index={2} style={styles.section}>

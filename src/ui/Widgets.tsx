@@ -45,6 +45,7 @@ export function StatTile({ icon, fg, bg, label, value, unit, caption, onPress, a
     <Card
       onPress={onPress}
       accessibilityLabel={accessibilityLabel ?? `${label}: ${value} ${unit ?? ''}`.trim()}
+      fill
       style={[styles.tile, style]}
     >
       <View style={styles.tileTop}>
@@ -69,7 +70,7 @@ export function StatTile({ icon, fg, bg, label, value, unit, caption, onPress, a
   );
 }
 
-/** Two columns of tiles. */
+/** Two columns of tiles. Tiles in a row share the taller one's height. */
 export function TileGrid({ children }: { children: ReactNode }) {
   const items = Children.toArray(children).filter(isValidElement);
   const rows: ReactNode[][] = [];

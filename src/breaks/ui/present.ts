@@ -1,4 +1,4 @@
-import { breaks as s } from '../../i18n/breaks';
+import { breaks as s, listText } from '../../i18n/breaks';
 import type { BreakId } from '../catalog';
 import { levelFor, type BreakRecord, type BreatheRound, type Round, type Suggestion } from '../engine';
 
@@ -52,6 +52,24 @@ export function nextLevel(
   const change: LevelChange =
     next > level ? (id === 'breathe' || id === 'stretch' ? 'longer' : 'harder') : next < level ? 'gentler' : 'same';
   return { next, change };
+}
+
+/** What this round asks for, in one sentence, from the round itself (the intro screen). */
+export function roundGoal(round: Round): string {
+  const g = s.intro.goal;
+  switch (round.kind) {
+    case 'oasis_blocks':
+      return g.oasis_blocks(round.target, durationText(round.timeLimitS));
+    case 'find_suki':
+      return g.find_suki(round.items.length, durationText(round.timeLimitS));
+    case 'breathe':
+      return g.breathe(round.breaths, round.inhaleS, round.exhaleS, durationText(Math.round(breatheTotalMs(round) / 1000)));
+    case 'stretch': {
+      const items = s.stretch.items as Record<string, { name: string } | undefined>;
+      const names = round.stretches.map((st) => (items[st.id]?.name ?? st.id).toLowerCase());
+      return g.stretch(names.length, round.stretches[0]?.holdS ?? 0, listText(names));
+    }
+  }
 }
 
 /** "1 minute 40 seconds". */

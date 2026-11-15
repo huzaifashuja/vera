@@ -10,6 +10,8 @@ import { breaksGames } from './breaksGames';
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const minutes = (n: number) => `${n} ${plural(n, 'minute', 'minutes')}`;
 const seconds = (n: number) => `${n} ${plural(n, 'second', 'seconds')}`;
+/** "a, b and c". */
+export const listText = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 type StretchId = (typeof STRETCHES)[number];
 
@@ -75,6 +77,51 @@ export const breaks = {
     many: 'Read the studies',
     a11y: (title: string) => `Read the study: ${title}`,
     hint: 'Opens in your browser',
+  },
+
+  /** The screen before every break: how to play, this round's goal and why it helps. */
+  intro: {
+    howTitle: 'How to play',
+    roundTitle: 'This round',
+    whyTitle: 'Why it helps',
+    stepA11y: (n: number, total: number, line: string) => `Step ${n} of ${total}. ${line}`,
+    start: 'Start',
+    startA11y: (title: string) => `Start ${title}`,
+    notNow: 'Not now',
+    close: 'Close without starting',
+    stopAnytime: 'You can stop at any time with the close button. Stopping early still counts as a break.',
+    steps: {
+      oasis_blocks: [
+        'Drag a block from the tray onto the board, or tap a block and then tap a spot for it.',
+        'Fill a whole row or column and it washes away.',
+        'You get three blocks at a time. New ones come once all three are placed.',
+        'If nothing fits, a breeze moves some old sand away so you can keep going.',
+      ],
+      breathe: [
+        'Sit or lie down comfortably and let your shoulders drop.',
+        'Breathe in while the sphere grows and out while it shrinks.',
+        'The pace runs on its own. Hold the sphere while you breathe in, if you like.',
+      ],
+      stretch: [
+        'Each stretch starts with a few seconds to get into position.',
+        'Then hold it gently while the ring counts down. One-sided stretches tell you when to switch sides.',
+        'Move slowly and stop if anything hurts. Skip any stretch that does not suit you.',
+      ],
+      find_suki: [
+        'Look slowly over the desert scene. Suki and a few small things are tucked into it, each with a dark outline.',
+        'Tap a thing when you spot it. The list under the scene shows what is left to find.',
+        'A wrong tap costs nothing. If nothing is found for a while, Suki whispers a hint.',
+      ],
+    } satisfies Record<BreakId, readonly string[]>,
+    goal: {
+      oasis_blocks: (lines: number, time: string) => `Clear ${lines} ${plural(lines, 'line', 'lines')} within ${time}.`,
+      find_suki: (n: number, time: string) => `Find ${n} ${plural(n, 'thing', 'things')}, Suki among them, within ${time}.`,
+      breathe: (n: number, inS: number, outS: number, time: string) =>
+        `${n} slow ${plural(n, 'breath', 'breaths')}, ${seconds(inS)} in and ${seconds(outS)} out. About ${time}.`,
+      /** `names` is already a list in words ("neck tilt, reach up and side bend"). */
+      stretch: (n: number, holdS: number, names: string) =>
+        `${n} ${plural(n, 'stretch', 'stretches')}, held for ${seconds(holdS)} each: ${names}.`,
+    },
   },
 
   play: {

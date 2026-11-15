@@ -78,7 +78,12 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
     var lastHash: Long? = null
     var thumb: String? = null
     var scrollVelocity = "unknown"
+    /** Time spent away (another app, screen off) before coming back to this same reel. */
+    var awayMs = 0L
   }
+
+  /** A reel whose screenshot was still being read when it closed, held until that frame is in. */
+  private inner class Closing(val reel: ReelBuilder, val end: Long, val endedBySwipe: Boolean)
 
   var app: String? = null
     private set
@@ -91,7 +96,23 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
   private var frameInFlight = false
   private var frameStartedAt = 0L
   private var frameToken = 0
+  /** The reel the screenshot in flight belongs to. */
+  private var frameTarget: ReelBuilder? = null
   private var reel: ReelBuilder? = null
+  /** Delay to the next tick; a tick can ask for an earlier one (a new reel's first screenshot). */
+  private var nextTickMs = TICK_MS
+
+  /**
+   * The reel on screen when the user left (Home, the notification shade, screen off). Coming back
+   * to it within PARK_MS continues it, so one reel watched in two parts is one video with its whole
+   * watch time, not a short piece stored as skimmed plus a "seen again" copy.
+   */
+  private var parked: ReelBuilder? = null
+  private var parkedAt = 0L
+  private val parkTimeout = Runnable { flushParked() }
+
+  private var closing: Closing? = null
+  private val closingTimeout = Runnable { finishClosing() }
 
   /** The last few reels per app, to spot a reel seen again. Loaded from storage on first use. */
   private val recent: ReelKeys.RecentList by lazy {
@@ -110,8 +131,9 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
   private val tick = object : Runnable {
     override fun run() {
       if (!ticking) return
+      nextTickMs = TICK_MS
       onTick()
-      if (ticking) handler.postDelayed(this, TICK_MS)
+      if (ticking) handler.postDelayed(this, nextTickMs)
     }
   }
 
@@ -121,6 +143,8 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
       return
     }
     if (app != null) leave("switch to $newApp")
+    // A reel parked in another app is finished: the user moved on.
+    parked?.let { if (it.app != newApp) flushParked() }
     app = newApp
     unknownActiveTicks = 0
     Diagnostics.sessionApp = newApp
@@ -132,7 +156,7 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
   fun leave(reason: String) {
     val current = app ?: return
     stopTicking()
-    flushReel()
+    parkReel()
     app = null
     Diagnostics.sessionApp = null
     Diagnostics.log("session stop app=$current reason=$reason")
@@ -176,8 +200,14 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
 
   fun destroy() {
     stopTicking()
+    handler.removeCallbacks(parkTimeout)
+    handler.removeCallbacks(closingTimeout)
     reel?.frames?.forEach { it.recycle() }
+    parked?.frames?.forEach { it.recycle() }
+    closing?.reel?.frames?.forEach { it.recycle() }
     reel = null
+    parked = null
+    closing = null
     app = null
   }
 
@@ -217,7 +247,34 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
     val texts = host.collectTexts(current)
     if (texts != null) {
       val key = keyOf(texts)
-      if (isNewReel(key)) {
+      val open = reel
+      val waiting = parked
+      // An unused swipe made after the open reel started: the screen may already show the next one.
+      val swipeSince = lastSwipeAt > 0 && now - lastSwipeAt <= SWIPE_MATCH_MS && (open == null || lastSwipeAt > open.startTs)
+      if (open == null && waiting != null) {
+        when {
+          waiting.app == current && key.isNotEmpty() && !ReelKeys.isNewReel(key, waiting.keySet, recentSwipe = false) -> {
+            // Back on the reel the user left: carry on with it, without the time away.
+            handler.removeCallbacks(parkTimeout)
+            parked = null
+            waiting.awayMs += now - parkedAt
+            reel = waiting
+            lastActivityAt = now
+            Diagnostics.log("reel resumed app=$current after ${now - parkedAt}ms away")
+          }
+          // Still loading after coming back: wait for the caption before deciding.
+          key.isEmpty() && waiting.app == current && now - parkedAt < PARK_MS -> {}
+          else -> flushParked()
+        }
+      }
+      val loading = open != null &&
+        ReelKeys.stillLoading(key, open.keySet, open.startedBySwipe, now - open.startTs, swipeSince)
+      if (loading && open != null) {
+        // The swiped-to reel's caption arriving: same reel, so it keeps the swipe as its start.
+        if (key.size > open.keySet.size) open.keySet = key
+      } else if (reel == null && parked != null) {
+        // Waiting to see whether the user is back on the parked reel.
+      } else if (isNewReel(key)) {
         // Use the swipe time as the boundary when the swipe belongs to this change.
         val previous = reel
         val swipe = lastSwipeAt
@@ -231,6 +288,10 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
         reel = ReelBuilder(current, key, startTs = boundary, startedBySwipe = bySwipe).apply {
           scrollVelocity = if (gap < FAST_REEL_MS) "fast" else "slow"
         }
+        // Come back for the first screenshot as soon as the reel has settled, so even a reel
+        // watched for about a second has one.
+        val due = boundary + FRAME_DELAY_MS - now
+        if (due in 1 until nextTickMs) nextTickMs = due
       }
       reel?.texts?.addAll(texts)
     }
@@ -241,13 +302,15 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
       Diagnostics.log("frame timed out, continuing")
       frameInFlight = false
     }
-    // No screenshot in a reel's first FRAME_DELAY_MS: a skipped reel never gets one, and a frame
-    // taken right after a swipe (when the app has not updated its text yet) can no longer land on
-    // the previous reel. The quick tick after a swipe still reads the text to find the boundary.
-    val settled = target != null && now - target.startTs >= FRAME_DELAY_MS && now - swipeStartAt >= FRAME_DELAY_MS
+    // No screenshot in a reel's first FRAME_DELAY_MS: a swiped-past reel never gets one, and a
+    // frame taken right after a swipe (when the app has not updated its text yet) can no longer land
+    // on the previous reel. A swipe the text has not caught up with yet also waits.
+    val settled = target != null && now - target.startTs >= FRAME_DELAY_MS && now - swipeStartAt >= FRAME_DELAY_MS &&
+      !(lastSwipeAt > target.startTs && now - lastSwipeAt < SWIPE_SETTLE_MS)
     if (target != null && settled && !frameInFlight) {
       frameInFlight = true
       frameStartedAt = now
+      frameTarget = target
       val token = ++frameToken
       host.captureFrame { frame ->
         if (token != frameToken) {
@@ -255,7 +318,9 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
           return@captureFrame
         }
         frameInFlight = false
+        frameTarget = null
         attachFrame(target, frame)
+        if (closing?.reel === target) finishClosing()
       }
     }
 
@@ -267,8 +332,9 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
 
   private fun attachFrame(target: ReelBuilder, frame: FrameResult?) {
     if (frame == null) return
-    // The reel may have closed while OCR ran; its OCR text is still worth keeping only if open.
-    if (reel !== target) {
+    // The reel may have closed while OCR ran: keep the frame only if it is still open, parked, or
+    // held for exactly this frame.
+    if (reel !== target && parked !== target && closing?.reel !== target) {
       frame.bitmap.recycle()
       return
     }
@@ -300,6 +366,48 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
   private fun flushReel(end: Long = System.currentTimeMillis(), endedBySwipe: Boolean = false) {
     val r = reel ?: return
     reel = null
+    finishClosing()
+    // Its first screenshot is still being read: wait for it (briefly), so a reel watched for about
+    // a second still reaches the model with one picture.
+    if (frameInFlight && frameTarget === r && r.frames.isEmpty()) {
+      closing = Closing(r, end, endedBySwipe)
+      handler.postDelayed(closingTimeout, CLOSE_WAIT_MS)
+      return
+    }
+    emit(r, end, endedBySwipe)
+  }
+
+  private fun finishClosing() {
+    val c = closing ?: return
+    closing = null
+    handler.removeCallbacks(closingTimeout)
+    emit(c.reel, c.end, c.endedBySwipe)
+  }
+
+  /** Leaving the app: hold the open reel in case the user comes straight back to it. */
+  private fun parkReel() {
+    val r = reel ?: return
+    reel = null
+    flushParked()
+    parked = r
+    parkedAt = System.currentTimeMillis()
+    handler.postDelayed(parkTimeout, PARK_MS)
+  }
+
+  private fun flushParked() {
+    val p = parked ?: return
+    parked = null
+    handler.removeCallbacks(parkTimeout)
+    if (frameInFlight && frameTarget === p && p.frames.isEmpty()) {
+      finishClosing()
+      closing = Closing(p, parkedAt, false)
+      handler.postDelayed(closingTimeout, CLOSE_WAIT_MS)
+      return
+    }
+    emit(p, parkedAt, endedBySwipe = false)
+  }
+
+  private fun emit(r: ReelBuilder, end: Long, endedBySwipe: Boolean) {
     if (r.texts.isEmpty() && r.ocr.isEmpty()) {
       r.frames.forEach { it.recycle() }
       return
@@ -312,7 +420,7 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
         app = r.app,
         startTs = r.startTs,
         endTs = end,
-        dwellMs = end - r.startTs,
+        dwellMs = (end - r.startTs - r.awayMs).coerceAtLeast(0L),
         texts = r.texts.toList(),
         ocrTexts = r.ocr.toList(),
         frameCount = r.frames.size,
@@ -338,8 +446,14 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
 
   companion object {
     const val TICK_MS = 1_000L
-    /** No screenshots until a reel has been on screen this long. */
-    const val FRAME_DELAY_MS = 1_000L
+    /** No screenshots until a reel has been on screen this long (under the 1 s watch threshold). */
+    const val FRAME_DELAY_MS = 600L
+    /** A swipe whose reel change the text has not shown yet blocks screenshots for up to this long. */
+    private const val SWIPE_SETTLE_MS = 2_000L
+    /** How long a closed reel waits for the screenshot it is owed. */
+    private const val CLOSE_WAIT_MS = 2_500L
+    /** Coming back within this long to the reel you left continues it. */
+    private const val PARK_MS = 15_000L
     /** Scroll events closer than this belong to one swipe. */
     private const val SCROLL_DEBOUNCE_MS = 600L
     /** After a swipe, read the screen this soon instead of waiting for the next tick. */

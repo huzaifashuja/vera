@@ -30,6 +30,6 @@ Things to do:
 | Automatic ticks for steps, short-video time and whole-phone screen time | `src/plan/autoComplete.ts`; "at most" targets settle the next day and count for their own day's streak |
 | Brainrot counter at P(brainrot) >= 0.35, P(AI) >= 0.45, AI counted as brainrot | `SmolScoring.kt`, `Labels.isRot`, `WellbeingWatch.kt`. Only SmolVLM2 gives probabilities; Rules gives yes or no |
 | The plan agent sets the brainrot box limit | `brainrot_limit_minutes` (5 to 20, default 10), applied in `src/state/AppState.tsx` |
-| All frames to the model | SmolVLM2 gets up to 3 (`MODEL_FRAMES=3`), captured every 1 s |
+| All frames to the model | SmolVLM2 gets 1 to 3 (`MODEL_FRAMES=3`), the first 0.6 s in, then every 1 s |
 
 Details: `docs/ARCHITECTURE.md`, section 4, "The day-to-day planning loop".

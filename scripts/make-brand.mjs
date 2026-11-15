@@ -1,7 +1,8 @@
 // Renders the Sukoon mark into every raster the app needs: launcher, adaptive icon layers,
 // monochrome icon, splash, favicon and the white notification icon.
-// The mark (dark crescents and swoosh, rose flame leaves, a bronze sphere) lives in
-// assets/brand/sukoon-mark.json, shared with src/ui/Logo.tsx. Run: node scripts/make-brand.mjs
+// The mark (a dark swoosh, rose flame leaves, a bronze sphere) lives in
+// assets/brand/sukoon-mark.json, built from the team's logo by scripts/make-mark.mjs and shared
+// with src/ui/Logo.tsx. Run: node scripts/make-brand.mjs
 import { Resvg } from '@resvg/resvg-js';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,8 +28,7 @@ function art({ fill = 80, mono = null } = {}) {
     : `<defs><radialGradient id="sp" cx="0.38" cy="0.32" r="0.75"><stop offset="0" stop-color="${C.sphereLight}"/><stop offset="1" stop-color="${C.sphereDark}"/></radialGradient></defs>
        <circle cx="${M.sphere.cx}" cy="${M.sphere.cy}" r="${M.sphere.r}" fill="url(#sp)"/>`;
   return `<g transform="translate(${tx} ${ty}) scale(${s})">
-    ${M.dark.map((d) => `<path d="${d}" fill="${dark}" stroke="${dark}" stroke-width="${M.darkStroke}" stroke-linejoin="round"/>`).join('')}
-    ${M.rose.map((d) => `<path d="${d}" fill="${rose}"/>`).join('')}
+    ${M.shapes.map((sh) => `<path d="${sh.d}" fill="${sh.tone === 'dark' ? dark : rose}"/>`).join('')}
     ${sphere}
   </g>`;
 }

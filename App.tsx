@@ -35,7 +35,7 @@ const linking = {
   prefixes: ['sukoon://'],
   // Confirmation-email links are handled by AuthLinkHandler, not by a screen.
   filter: (url: string) => !isAuthCallback(url),
-  config: { screens: { Breaks: 'breaks', Break: 'break/:id' } },
+  config: { screens: { Breaks: 'breaks', Break: 'break/:id', Verse: 'verse/:key' } },
 };
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});

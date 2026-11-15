@@ -174,8 +174,8 @@ function WaveTile({ left, top, size, lift, kind, delay, mode }: WaveProps) {
 }
 
 const styles = StyleSheet.create({
-  board: { borderRadius: radius.tile, backgroundColor: color.paper2 },
-  ghostOk: { position: 'absolute', borderRadius: radius.part, backgroundColor: color.brassSoft, borderWidth: 2, borderColor: color.brass },
+  board: { borderRadius: radius.tile, backgroundColor: color.paper3 },
+  ghostOk: { position: 'absolute', borderRadius: radius.part, backgroundColor: color.brassSoft, borderWidth: 2, borderColor: color.brassInk },
   ghostNo: { position: 'absolute', borderRadius: radius.part, backgroundColor: color.roseSoft, borderWidth: 2, borderColor: color.roseInk, opacity: 0.85 },
   clears: { position: 'absolute', borderRadius: radius.part, backgroundColor: color.brassGlow, opacity: 0.45 },
 });

@@ -78,7 +78,7 @@ The cloud has three Edge Functions: `generate-plan` (the daily plan), `model-url
 | Place | What it shows |
 |---|---|
 | Welcome | Create account, I have an account, or Continue as a guest (section 6) |
-| Setup | Goals, Baseline, Readiness, an optional verse step (section 5b), Permissions, Model (SmolVLM2 download), Apps. Permissions come before the download so it can keep running in the background |
+| Setup | Goals, Baseline, Readiness, an optional verse step (section 5b), Permissions, Model (SmolVLM2 download), Apps. Every Baseline and Readiness question must be answered; there is no skip. An account restored on a new phone with unanswered questions goes through them again. Permissions come before the download so it can keep running in the background |
 | Today | The daily plan, a week strip with part-done segments, the verse card (opt-in), "Breaks with Suki" (section 5a), the user's goals as a row of chips under it (a check once a goal has a done action), one status message and compact tiles. A measurable task shows its progress, such as "3,200 of 5,000 steps", and a "Done automatically" chip once the app ticks it |
 | Insights | One brainrot section: minutes of brainrot or AI-made videos per day this week, the session limit (and whether the plan set it) and how many brainrot boxes opened |
 | Feed | All six limits (section 4) and the check-in switches that apply in focus mode |
@@ -123,7 +123,8 @@ sequenceDiagram
 - **Only** while Instagram, YouTube or TikTok is in front, that app's switch is on, and capture is not paused.
 - **The accessibility service only hears from those three apps.** Its `packageNames` filter lists Instagram, YouTube and TikTok and their Lite apps, so no other app, such as a banking app, ever sends it events. Banking apps often refuse to open while a service can watch them. Because the service cannot see other apps open, it notices leaving by checking the window in front about once a second while a capture session runs (`FrontCheck.kt`). After 2 seconds in another app the session ends. The notification shade, the keyboard and Sukoon's own overlays do not count as leaving.
 - **Every 1 second** while the user scrolls. Ticking pauses after 4 seconds with no scrolling and stops when they leave the app or lock the screen.
-- **Never in a video's first 1 second** (`CaptureSession.FRAME_DELAY_MS`). A skipped video often costs no screenshot, and a frame taken mid-swipe can no longer land on the previous video. The quick read right after a swipe still reads the text, to find where one video ends.
+- **Never in a video's first 0.6 seconds** (`CaptureSession.FRAME_DELAY_MS`), and not while a swipe's new text has yet to appear (up to 2 s). A skipped video costs no screenshot, and a frame taken mid-swipe can no longer land on the previous video. The quick read right after a swipe still reads the text, to find where one video ends.
+- **The first screenshot is due 0.6 s in.** A tick is scheduled for that moment rather than the next whole second. If the video closes while that screenshot is still being read, its row waits for it (up to 2.5 s), so every video watched for 1 second or more reaches the model with at least one screenshot.
 - Each screenshot is shrunk to **512 px wide** and kept **in memory only**. OCR reads the text burned into the video.
 - Each frame gets a score (`FramePick.kt`): more detail scores higher, on-screen text adds points, and blank frames (black, white, a fade) score lowest. Near-duplicates are skipped by image hash. A video keeps its **3 best distinct frames** across its whole time on screen, and they are sorted best first. Scoring took about 3 ms per frame on a Realme RMX3930.
 - When the user moves to the next video, up to 3 best frames can go to the selected model together with the text. **Right after labelling they are deleted.** No screenshot is ever written to storage or uploaded.
@@ -199,7 +200,7 @@ flowchart TD
 |---|---|---|
 | App text | Accessibility tree: caption, hashtags, song, creator | App buttons and duplicates removed by `VideoText.content` |
 | On-screen text | ML Kit OCR of the screenshots | Same clean-up |
-| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 1 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. SmolVLM2 gets the first `MODEL_FRAMES` (default 3) |
+| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 0.6 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. SmolVLM2 gets the first `MODEL_FRAMES` (at least 1, at most 3; default 3) |
 | Watch time, swipes, visual cuts | Capture session | Used by the triage gates, not sent to a model |
 
 The text the model gets comes from `SmolVlmClassifier.flagsText`: cleaned text with lines joined by ` / `, cut to 240 characters, or `(no text)` when empty.
@@ -214,11 +215,19 @@ Models are slow, so `AccessibilityReaderService` and `Triage.kt` apply these che
 | Not a video | Login, menus, story trays, home feed posts | Stored for review, not counted | No |
 | Picture post | Instagram's "Reel by" label without the play label (a still-image reel), or a still picture with its own text between two swipes right after a video, in any of the three apps (`VideoText.isPictureInFeed`). Sheets and prompts such as "Not interested" are excluded | Counted as a video and goes through the steps below | Maybe |
 | Ad | The app labels it Ad or Sponsored | Stored, not counted | No |
-| Seen again | Same reel reopened | Stored, not counted twice | No |
-| Skimmed | Watched under `WATCH_MIN_SECONDS` (1.5 s) | Counted; signals still apply | No |
+| Seen again | Same reel reopened more than 15 s after leaving it (sooner, it simply continues; see below) | Stored, not counted twice | No |
+| Skimmed | Watched under `WATCH_MIN_SECONDS` (1 s) | Counted; signals still apply | No |
 | Seen before | Same content already labelled **in this mode** | Reuses that label. The cache is per mode, so modes never borrow each other's answers | No |
 | Clear signals | The app's AI label, AI tool watermark or AI hashtag; brainrot tags, several weak tags, or weak tags with fast cuts | Label set from the signals | No |
-| Unclear | Watched at least `MODEL_MIN_SECONDS` (1.5 s), and has a screenshot or at least 12 characters of text | Goes to the selected model | **Yes** |
+| Unclear | Watched at least `MODEL_MIN_SECONDS` (1 s), and has a screenshot or at least 12 characters of text | Goes to the selected model | **Yes** |
+
+**Watch time is measured over the whole video.** A video's watch time runs from the swipe that brought it to the swipe that left it. Three cases used to cut one video into short pieces, each under the threshold, so a video watched for seconds was stored as skimmed (`ReelKeys.kt`, `CaptureSession.kt`):
+
+| Case | Now |
+|---|---|
+| The caption loads after the swipe (only buttons at first, or the creator before the caption) | Up to 4 s after a swipe, with no new swipe, text that arrives or grows is the same video. It keeps the swipe as its start |
+| More text appears around the same caption without a swipe (the comments open) | Same video |
+| The user leaves (Home, the shade, screen off) and comes back to the same video within 15 s | The video continues; the time away is left out |
 
 The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-watched first. When it is full, the shortest-watched video is dropped and keeps its instant label.
 
@@ -466,11 +475,16 @@ flowchart TD
 | `short_video_minutes` | at most | Instagram, YouTube and TikTok time from usage stats | 15 to 360 |
 | `screen_time_minutes` | at most | Whole-phone screen time from usage stats, leaving out the home screen, System UI and Sukoon | 60 to 720 |
 
-**Automatic completion** (`src/plan/autoComplete.ts`, `autoDecision.ts`) runs in every app cycle, before and after the plan request:
+The planner is asked to give a target to one movement task (when steps were measured) and one screen-time task (when screen time was measured), and to any task whose title states a number. If a plan still leaves the target out, the app takes it from the title (`targetFromTitle`): "Walk 1,500 steps today" becomes a steps target of 1,500, "Keep screen time under 7 hours" a whole-phone limit of 420 minutes, and a limit naming Instagram, YouTube, TikTok or scrolling a `short_video_minutes` limit. Only numbers inside the allowed range are taken, exactly as written.
+
+Under a measurable task, Today shows its progress from today's readings: "150 of 1,500 steps", or "Screen time: 3 h 10 min of 7 h so far" (over the limit: "Screen time: 7 h 20 min, over the 7 h limit").
+
+**Automatic completion** (`src/plan/autoComplete.ts`, `autoDecision.ts`) runs in every app cycle (app start, every return to the app, pull to refresh), before and after the plan request. Nothing runs at midnight on its own:
 - An "at least" target is ticked as soon as it is reached.
 - An "at most" target can only be judged once its day is over. The next time the app opens, earlier days are measured in full and a met target is ticked at 23:59:59 of its own day, so it counts toward that day's streak.
 - The user's own tick is never changed, and unticking an automatic tick stops the app from ticking it again.
 - A day without data (no permission, or Health Connect not synced yet) is retried for 2 days, then settled as unknown.
+- **Steps come only from apps that share them with Health Connect.** Samsung Health shares steps only after it is allowed to write Steps in Health Connect (App permissions, Samsung Health). A day with no step records at all is stored as no reading, not 0. When no step record has arrived for 3 days, Today shows "No app is sharing steps" on the Steps tile (tapping it opens Health Connect) and Insights explains how to allow it (`stepsShared` in `src/health`).
 
 **What the planner gets about the last plan** (`sync/index.ts`, checked by `progression.ts`):
 
@@ -632,6 +646,10 @@ A break is a short game that gives the user something else to do with their hand
 | Finished under 70% | That game | +2 x (rate - 0.5) |
 | Played last time | That game | -1.5 |
 
+### Before every game
+
+Starting any break first opens its intro (`src/breaks/ui/BreakIntro.tsx`): what it is, numbered steps on how to play, this round's goal with its real numbers (from the round the engine built, `roundGoal` in `present.ts`), a note that stopping early still counts, and the research behind it. Nothing is timed or stored until the user taps Start; closing the intro stores nothing.
+
 ### Levels and rounds
 
 Each game has a level from 1 to 10, starting at 2. The level is a staircase over the game's last 20 rounds: a round scored 0.7 or more raises it by one, a quit or a round with nothing done lowers it by one. Late at night every game except Breathe is eased by 2. Every round is built fresh from a random seed.
@@ -678,7 +696,12 @@ An optional verse for Muslim users. It is off by default.
 | How a verse is picked | `pickVerse` in `src/faith/pick.ts`, from today's data, first match wins: high brainrot (theme time), after 21:00 (rest), streak paused (patience, then hope), all actions done (gratitude), sleep goal (rest). Otherwise the theme rotates by day. The code only picks a verse; it never writes or changes verse text |
 | Fixed for the day | The first pick of the day is stored and kept, using a seed from the day |
 | No repeat | A verse shown is not shown again for 14 days (30 days of history kept) |
-| Where it shows | The Today card, the Breathe and Stretch result screens, and one English line in the brainrot box |
+| Where it shows | The Today card; the Breathe and Stretch result screens, where the verse comes first, right under Suki's line, and the result card follows; and one English line in the brainrot box |
+| Verse screen | Tapping the verse card on Today or after a break opens `VerseScreen` (route `Verse`, link `sukoon://verse/<key>`): the verse full screen on a night sky drawn in code (`src/faith/ui/NightSky.tsx`), the Arabic, the English and the reference, with the recitation below |
+| Recitation | Mishary Rashid Alafasy, one file per ayah (44 ayat plus the basmala, 64 kbps, about 5 MB), bundled in `assets/recitations/` by `scripts/make-recitations.mjs` from EveryAyah (`everyayah.com/data/Alafasy_64kbps/`). Every file matches EveryAyah's published MD5 checksum and is copied unchanged; `--check` verifies the bundled files. The basmala is recited before the first ayah of a surah, from EveryAyah's `001001.mp3`, as Quran apps do |
+| License of the recitation | **Not stated by the source.** EveryAyah publishes no license or terms for redistributing its files. Permission from the Quran.com / Quran Foundation team is needed before any public release |
+| Player | `expo-audio` playlist, one track per ayah, shown as one passage (`src/faith/player.ts`, unit tested): play and pause, back and forward 5 s, a bar to tap or drag, elapsed and total time. The ayah being recited is highlighted. It starts on its own, except when the phone is on silent or vibrate (ringer mode from the native module): then it waits for play. It pauses when the app leaves the screen and stops when the screen closes. No microphone permission and no background playback (`app.json` plugin options) |
+| Recitation privacy | The files are on the phone, so playing a verse sends nothing anywhere |
 
 ## 6. Accounts and sign-in
 

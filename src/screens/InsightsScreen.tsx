@@ -27,7 +27,7 @@ import AccessibilityReader, {
 } from '../../modules/accessibility-reader';
 import { config } from '../config';
 import { getDailyHealth, type DailyHealth } from '../db/health';
-import { getGrantedTypes, requestTypes, syncHealth } from '../health';
+import { getGrantedTypes, openHealthSettings, requestTypes, stepsShared, syncHealth } from '../health';
 import { t } from '../i18n';
 import { addDays, dayKey, minutesOfDay } from '../streak/dayKey';
 import { effectiveBrainrotLimit, rotMinutes } from '../plan/brainrot';
@@ -98,6 +98,8 @@ type Data = {
   reels: number;
   health: DailyHealth[];
   healthConnected: boolean;
+  /** False when step access is given but no app has shared steps with Health Connect lately. */
+  stepsShared: boolean | null;
 };
 
 type ViewState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: Data };
@@ -186,10 +188,12 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
 
   let health: DailyHealth[] = [];
   let healthConnected = false;
+  let shared: boolean | null = null;
   if (wantHealth) {
     health = await getDailyHealth(from, to);
     const granted = await getGrantedTypes();
     healthConnected = Object.values(granted).some(Boolean);
+    shared = await stepsShared();
   }
   return {
     days,
@@ -206,6 +210,7 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
     reels,
     health,
     healthConnected,
+    stepsShared: shared,
   };
 }
 
@@ -717,6 +722,15 @@ function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void 
         <SectionHeader title={t.insights.health} />
         <Label>{t.insights.week}</Label>
       </View>
+      {data.stepsShared === false ? (
+        <NoticeCard
+          icon={Footprints}
+          title={t.insights.stepsNotSharedTitle}
+          body={t.insights.stepsNotSharedBody}
+          actionLabel={t.insights.stepsNotSharedAction}
+          onAction={openHealthSettings}
+        />
+      ) : null}
       <TileGrid>
         {sleep.length > 0 ? (
           <StatTile

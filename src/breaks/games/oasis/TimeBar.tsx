@@ -92,12 +92,11 @@ export function TimeBar({ limitS, leftS, running, reduceMotion }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { gap: space['2xs'] },
-  label: { fontFamily: font.body, fontSize: text.xs, lineHeight: leading.xs, color: color.muted, textAlign: 'right' },
+  label: { fontFamily: font.bodyMedium, fontSize: text.xs, lineHeight: leading.xs, color: color.ink2, textAlign: 'right' },
   track: { height: BAR, borderRadius: radius.pill, backgroundColor: color.paper3, overflow: 'hidden' },
   fill: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: color.brass,
-    opacity: 0.7,
+    backgroundColor: color.brassInk,
     borderRadius: radius.pill,
     transformOrigin: 'left center',
   },

@@ -34,7 +34,7 @@ export function CountdownRing({ progress, size = 128, stroke = 8, children, acce
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={color.brass}
+          stroke={color.brassInk}
           strokeWidth={stroke}
           strokeLinecap="round"
           fill="none"

@@ -10,6 +10,7 @@ import {
   nextLevel,
   reasonText,
   resultLine,
+  roundGoal,
   scoreCount,
   scoreLine,
   stretchScore,
@@ -169,5 +170,32 @@ describe('stretch countdown', () => {
   test('score is the share held to the end', () => {
     expect(stretchScore(2, 3)).toBeCloseTo(2 / 3);
     expect(stretchScore(0, 0)).toBe(0);
+  });
+});
+
+describe('intro: the round goal', () => {
+  test('comes from the round itself, for every break', () => {
+    for (const id of BREAK_IDS) {
+      const round = makeRound(id, 3, 42, ctx);
+      const line = roundGoal(round);
+      expect(line.length).toBeGreaterThan(10);
+      expect(line).not.toMatch(/\u2014/);
+    }
+  });
+
+  test('names the numbers of this round', () => {
+    const oasis = makeRound('oasis_blocks', 4, 1, ctx);
+    if (oasis.kind !== 'oasis_blocks') throw new Error('kind');
+    expect(roundGoal(oasis)).toBe(`Clear ${oasis.target} lines within 3 minutes.`);
+    const find = makeRound('find_suki', 2, 1, ctx);
+    if (find.kind !== 'find_suki') throw new Error('kind');
+    expect(roundGoal(find)).toBe(`Find ${find.items.length} things, Suki among them, within 1 minute.`);
+    const stretch = makeRound('stretch', 1, 7, ctx);
+    if (stretch.kind !== 'stretch') throw new Error('kind');
+    expect(roundGoal(stretch)).toMatch(/^3 stretches, held for 20 seconds each: .+, .+ and .+\.$/);
+  });
+
+  test('every break has steps to read before it starts', () => {
+    for (const id of BREAK_IDS) expect(s.intro.steps[id].length).toBeGreaterThanOrEqual(3);
   });
 });

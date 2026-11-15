@@ -41,6 +41,16 @@ export function isReadinessComplete(answers: Pick<BaselineAnswers, 'stage' | 'mo
 }
 
 /**
+ * True when every setup question for these goals and all three readiness questions are answered.
+ * The questionnaire cannot be skipped; an account set up by an older build that allowed skipping
+ * answers it again on its next login.
+ */
+export function isQuestionnaireComplete(baseline: BaselineAnswers | null | undefined, goals: Behavior[]): boolean {
+  if (!baseline || goals.length === 0) return false;
+  return isHabitsComplete(baseline, goals) && isReadinessComplete(baseline);
+}
+
+/**
  * What may leave the phone for the plan: only answers for the user's current goals, so a goal
  * they dropped stops being sent. "Not sure" carries nothing useful. Null when nothing is left.
  */

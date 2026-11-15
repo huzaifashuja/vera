@@ -46,11 +46,13 @@ export function PieceShape({ piece, cell, gap }: { piece: Piece; cell: number; g
 
 const styles = StyleSheet.create({
   tile: { borderRadius: radius.part, overflow: 'hidden' },
-  ripple: { position: 'absolute', height: StyleSheet.hairlineWidth * 2, borderRadius: radius.pill, backgroundColor: color.rule },
+  ripple: { position: 'absolute', height: 1.5, borderRadius: radius.pill, backgroundColor: color.sandEdge },
 });
 
+// Open squares are light; sand and blocks carry a dark edge, so filled and open read apart at a
+// glance (3:1 or more), not only by a slight change of tone.
 const tileStyle = StyleSheet.create({
-  empty: { backgroundColor: color.paper },
-  sand: { backgroundColor: color.paper3 },
-  block: { backgroundColor: color.brass, borderTopWidth: 2, borderTopColor: color.brassGlow },
+  empty: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.rule },
+  sand: { backgroundColor: color.sandFill, borderWidth: 1.5, borderColor: color.sandEdge },
+  block: { backgroundColor: color.brass, borderWidth: 1.5, borderColor: color.brassInk, borderTopColor: color.brassGlow },
 });

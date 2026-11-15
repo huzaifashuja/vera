@@ -5,8 +5,9 @@ import mark from '../../assets/brand/sukoon-mark.json';
 import { color, font } from '../theme';
 
 /**
- * The Sukoon mark: dark crescents and a swoosh holding rose flame leaves and a bronze sphere.
- * Same art as the launcher icon from scripts/make-brand.mjs (assets/brand/sukoon-mark.json).
+ * The Sukoon mark: a dark swoosh holding rose flame leaves and a bronze sphere, from the team's
+ * logo (assets/brand/sukoon-logo.svg, turned into assets/brand/sukoon-mark.json by
+ * scripts/make-mark.mjs). Same art as the launcher icon from scripts/make-brand.mjs.
  */
 const B = mark.bounds;
 const C = mark.colors;
@@ -27,11 +28,9 @@ function MarkArt({ fill, ink }: { fill: number; ink?: string }) {
           <Stop offset="1" stopColor={C.sphereDark} />
         </RadialGradient>
       </Defs>
-      {mark.dark.map((d) => (
-        <Path key={d} d={d} fill={dark} stroke={dark} strokeWidth={mark.darkStroke} strokeLinejoin="round" />
-      ))}
-      {mark.rose.map((d) => (
-        <Path key={d} d={d} fill={C.rose} />
+      {/* In order: the trace stacks shapes, so a later one may lie on top of an earlier one. */}
+      {mark.shapes.map((sh, i) => (
+        <Path key={i} d={sh.d} fill={sh.tone === 'dark' ? dark : C.rose} />
       ))}
       <Circle cx={mark.sphere.cx} cy={mark.sphere.cy} r={mark.sphere.r} fill={`url(#${id})`} />
     </G>

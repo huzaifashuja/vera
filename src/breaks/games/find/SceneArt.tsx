@@ -22,7 +22,8 @@ type Props = {
 /**
  * The oasis, drawn from the round: a warm dusk sky, three dune layers from its profile (each
  * with fine contour lines), palms on the middle dune with a small pool, and the hidden things
- * on top in the dunes' own tones. Found things get a thin brass ring.
+ * on top in the dunes' tones with a dark outline, so each one stands out from the sand once you
+ * look at it (3:1 or more). Found things get a thin brass ring.
  */
 export const Scene = memo(function Scene({ round, found, width, height }: Props) {
   const far = round.dunes;
@@ -84,10 +85,10 @@ export const Scene = memo(function Scene({ round, found, width, height }: Props)
         const s = ART * item.scale;
         return (
           <G key={item.id} transform={`translate(${item.x} ${item.y})`}>
-            <G transform={`scale(${s})`} opacity={isFound ? 1 : 0.88}>
+            <G transform={`scale(${s})`}>
               <ItemArt id={item.id} />
             </G>
-            {isFound ? <Circle r={ITEM_R * item.scale + 1.6} stroke={color.brassInk} strokeWidth={0.5} fill="none" /> : null}
+            {isFound ? <Circle r={ITEM_R * item.scale + 1.6} stroke={color.brassInk} strokeWidth={0.8} fill="none" /> : null}
           </G>
         );
       })}

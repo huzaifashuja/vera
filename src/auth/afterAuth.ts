@@ -1,7 +1,8 @@
 import AccessibilityReader from '../../modules/accessibility-reader';
 import { clearAllData } from '../db';
-import { loadSettings } from '../db/settings';
+import { BEHAVIORS, loadSettings } from '../db/settings';
 import { resetTo } from '../navigation/types';
+import { isQuestionnaireComplete } from '../plan/baseline';
 import { pullProfile, pushProfile } from '../sync/profile';
 import { clearThumbnails } from '../utils/fileLogger';
 
@@ -10,7 +11,7 @@ import { clearThumbnails } from '../utils/fileLogger';
  * - setup already finished on this phone (an older anonymous install that just signed up): Today
  * - log in with a finished profile (new phone or reinstall): only the phone steps are left
  *   (verse choice, permissions, model, apps), because those belong to the phone
- * - otherwise: setup from the goals
+ * - otherwise, including a profile with unanswered setup questions: setup from the goals
  */
 export async function routeAfterAuth(kind: 'signUp' | 'logIn', reloadSettings: () => Promise<unknown>): Promise<void> {
   const local = await loadSettings();
@@ -21,8 +22,9 @@ export async function routeAfterAuth(kind: 'signUp' | 'logIn', reloadSettings: (
   }
   if (kind === 'logIn') {
     const restored = await pullProfile();
-    await reloadSettings();
-    if (restored?.onboardingDone) {
+    const s = await reloadSettings().then(() => loadSettings());
+    const goals = BEHAVIORS.filter((b) => s.goals.includes(b));
+    if (restored?.onboardingDone && isQuestionnaireComplete(s.baseline, goals)) {
       // The phone steps: the verse choice (kept on the phone only), then permissions, model, apps.
       resetTo('Setup', 'Faith');
       return;

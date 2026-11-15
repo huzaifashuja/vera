@@ -66,6 +66,8 @@ const AccessibilityReader = {
 
   hasUsageAccess: () => AccessibilityReaderModule.hasUsageAccess(),
   getDeviceScreenTime: (day: string) => AccessibilityReaderModule.getDeviceScreenTime(day),
+  /** The phone's ringer mode; 'unknown' when it cannot be read. */
+  getRingerMode: () => AccessibilityReaderModule.getRingerMode(),
   getSessionStatus: () => AccessibilityReaderModule.getSessionStatus(),
   openUsageAccessSettings: () => AccessibilityReaderModule.openUsageAccessSettings(),
   /** Days as YYYY-MM-DD, inclusive, local time. */

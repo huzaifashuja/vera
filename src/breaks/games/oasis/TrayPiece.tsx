@@ -218,6 +218,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  selected: { backgroundColor: color.brassSoft, borderColor: color.brass },
-  empty: { flex: 0, borderColor: color.rule, borderStyle: 'dashed', borderWidth: 1.5 },
+  selected: { backgroundColor: color.brassSoft, borderColor: color.brassInk },
+  empty: { flex: 0, borderColor: color.sandEdge, borderStyle: 'dashed', borderWidth: 1.5 },
 });

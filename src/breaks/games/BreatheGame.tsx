@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   layer: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   halo: { backgroundColor: color.brassSoft },
   glow: { backgroundColor: color.roseSoft },
-  ring: { borderWidth: 2, borderColor: color.brass },
+  ring: { borderWidth: 2, borderColor: color.brassInk },
   bottom: { alignItems: 'center', gap: space.xs, minHeight: leading.display + leading.sm * 3 },
   phase: {
     fontFamily: font.display,

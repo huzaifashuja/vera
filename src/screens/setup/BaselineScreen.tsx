@@ -17,7 +17,8 @@ import { SliderRow } from '../../ui/SliderRow';
 import { SetupFrame } from './SetupFrame';
 
 export default function BaselineScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Baseline'>) {
-  const { settings, update } = useApp();
+  // Every question is required: the plan's starting points come from these answers.
+  const { settings } = useApp();
   const goals = BEHAVIORS.filter((b) => settings.goals.includes(b));
   const [answers, setAnswers] = useState<HabitAnswers>(() => habitsForGoals(settings.baseline ?? {}, goals));
   const complete = isHabitsComplete(answers, goals);
@@ -104,11 +105,6 @@ export default function BaselineScreen({ navigation }: NativeStackScreenProps<Se
       onPrimary={() => navigation.navigate('Readiness', { habits: habitsForGoals(answers, goals) })}
       secondaryLabel={t.common.back}
       onSecondary={() => navigation.goBack()}
-      skipLabel={t.common.skipForNow}
-      onSkip={async () => {
-        await update('baseline', null);
-        navigation.navigate('Faith');
-      }}
     >
       <View style={styles.groups}>
         {goals.map((goal, i) => (

@@ -11,13 +11,30 @@ import type { Verse } from '../verses';
  * `today` is the quiet card under Suki's message; `break` is the smaller one after a break.
  * Text is shown exactly as stored in verses.ts.
  */
-export function VerseCard({ verse, variant = 'today' }: { verse: Verse; variant?: 'today' | 'break' }) {
+export function VerseCard({
+  verse,
+  variant = 'today',
+  onPress,
+}: {
+  verse: Verse;
+  variant?: 'today' | 'break';
+  /** Opens the verse full screen with its recitation. */
+  onPress?: () => void;
+}) {
   const small = variant === 'break';
   const s = t.faith.card;
   const ref = reference(verse);
   const english = englishText(verse);
   return (
-    <Card tone={small ? 'sunk' : 'surface'} flat={small} pad={small ? space.md : space.lg} style={styles.card}>
+    // Both variants are the same raised white card as the result card on a break's result screen.
+    <Card
+      tone="surface"
+      pad={space.lg}
+      style={styles.card}
+      onPress={onPress}
+      accessibilityLabel={onPress ? (small ? s.breakA11y(ref, english) : s.a11y(ref, english)) : undefined}
+      accessibilityHint={onPress ? s.openHint : undefined}
+    >
       <Text style={styles.title} accessibilityRole="header">
         {small ? s.breakTitle : s.title}
       </Text>
@@ -34,7 +51,8 @@ export function VerseCard({ verse, variant = 'today' }: { verse: Verse; variant?
         {arabicText(verse)}
       </Text>
       <View
-        accessible
+        // When the card is a button it is read as one; otherwise the English and reference are their own line.
+        accessible={!onPress}
         accessibilityLabel={small ? s.breakA11y(ref, english) : s.a11y(ref, english)}
         style={styles.english}
       >
