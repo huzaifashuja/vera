@@ -10,6 +10,7 @@ import { planToNewActions, starterPlan } from '../plan/starterPlan';
 import { addDays, dayKey } from '../streak/dayKey';
 import { computeStreak } from '../streak/streakEngine';
 import { config } from '../config';
+import { devLog } from '../utils/devLog';
 import { ensureSession, getSupabase } from './client';
 
 /**
@@ -155,17 +156,25 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
   };
 
   // Each way to the starter plan says why in the log (adb logcat -s ReactNativeJS), never on screen.
-  const offline = async (why: string): Promise<SyncResult> => {
-    console.log(`[sync] using the starter plan: ${why}`);
-    return await fallback();
+  // Expected reasons (offline build, signed out) only in development; failures in every build.
+  const offline = async (why: string, failure = true): Promise<SyncResult> => {
+    if (failure) console.warn(`[sync] using the starter plan: ${why}`);
+    else devLog(`[sync] using the starter plan: ${why}`);
+    try {
+      return await fallback();
+    } catch (e) {
+      // Even the local database failed: today's screen still shows the starter note.
+      console.warn(`[sync] local fallback failed: ${String(e)}`);
+      return { source: 'starter', note: t.starter.note, online: false };
+    }
   };
 
   try {
     const supabase = getSupabase();
-    if (!supabase) return await offline('no Supabase URL or key in this build');
+    if (!supabase) return await offline('no Supabase URL or key in this build', false);
     const settings = await loadSettings();
     const userId = await withTimeout(ensureSession());
-    if (!userId) return await offline('could not sign in (anonymous sign-ins off, or no connection)');
+    if (!userId) return await offline('nobody is signed in', false);
 
     const days = [addDays(day, -1), day];
     const health = await getDailyHealth(days[0], days[1]);
@@ -205,7 +214,7 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
     if (error || !data?.plan?.actions?.length || data.model === 'fallback') {
       return await offline(error ? `plan request failed: ${String(error.message ?? error)}` : `no usable plan (model ${data?.model ?? 'none'})`);
     }
-    console.log(`[sync] plan from ${data.model}${data.cached ? ' (cached)' : ''}`);
+    devLog(`[sync] plan from ${data.model}${data.cached ? ' (cached)' : ''}`);
 
     await savePlan(day, data.plan, data.model ?? null);
     await replaceDayActions(day, 'plan', planToNewActions(day, data.plan));

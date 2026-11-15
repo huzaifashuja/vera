@@ -89,7 +89,7 @@ export type ContentEvent = {
   /** Which gate decided: glance, cache, signals, model, rules, queued, ad, not_video, rewatch. */
   triage?: TriageGate;
   confidence: number;
-  model: 'rules' | 'gemma3n' | string;
+  model: 'rules' | 'smolvlm2' | string;
   /** Optional JPEG thumbnail (base64) for local inspection only */
   thumbBase64?: string | null;
 };
@@ -171,15 +171,18 @@ export type ModelState =
   | 'error'
   | 'unsupported';
 
-/** Classifier routing, pushed to native from the .env-backed app config. */
+/** Classifier settings, pushed to native from the .env-backed app config. */
 export type NativeConfig = {
-  /** Development only: computer sends videos to Ollama. Otherwise the Capture screen's choice is used. */
-  classifierMode?: 'auto' | 'device' | 'computer' | 'rules';
-  /** Where each model downloads from. The token is only sent to Hugging Face. */
+  /**
+   * Development only: the dev computer's model server (npm run model:serve). Empty means the links
+   * come from the model-url edge function.
+   */
   modelUrl?: string;
-  gemmaDownloadToken?: string;
-  smolvlmLmUrl?: string;
-  smolvlmMmprojUrl?: string;
+  /** Supabase project, for the model-url edge function (the anon key is public by design). */
+  cloudUrl?: string;
+  cloudAnonKey?: string;
+  /** The signed-in user's access token (short-lived), pushed again on every refresh. Empty when signed out. */
+  cloudAccessToken?: string;
   smolvlmLmSha256?: string;
   smolvlmMmprojSha256?: string;
   smolvlmThreads?: number;
@@ -187,12 +190,6 @@ export type NativeConfig = {
   /** P(yes) cut-offs for SmolVLM2's brainrot and AI-made answers. */
   smolvlmBrainrotThreshold?: number;
   smolvlmAiThreshold?: number;
-  /** On-device model backend. gpu is faster on some phones but can hang on others. */
-  modelBackend?: 'cpu' | 'gpu';
-  /** Model file name in the app's models folder, whether it reads images, and RAM it needs. */
-  modelFile?: string;
-  modelVision?: boolean;
-  modelMinRamGb?: number;
   /** Triage: skimmed below this many seconds (never sent to the model). */
   watchMinSeconds?: number;
   /** Only videos watched at least this long, with no clear signal, go to the model. */
@@ -201,11 +198,6 @@ export type NativeConfig = {
   modelQueueMax?: number;
   /** Screenshots per model call (0 = text only). */
   modelFrames?: number;
-  /** Ollama base URL on the dev computer, e.g. http://localhost:11434 (via adb reverse). Empty disables. */
-  computerUrl?: string;
-  computerModel?: string;
-  /** Send up to 3 frames to the computer (dev only). Off: text only. */
-  computerSendFrames?: boolean;
 
   /** Scrolling nudges (defaults from .env NUDGE_*). */
   nudgesEnabled?: boolean;
@@ -221,9 +213,14 @@ export type NativeConfig = {
   reelWarnPercent?: number;
   /** Minutes per day across the three apps. 0 = no limit. */
   screenTimeDailyLimit?: number;
+
+  /** The user chose the daily Quran verse (src/faith). Off: the brainrot box is unchanged. */
+  faithVerse?: boolean;
+  /** The verse line for the brainrot box: the English, a newline, then the reference. */
+  faithVerseLine?: string;
 };
 
-export type ModelPackId = 'smolvlm' | 'gemma';
+export type ModelPackId = 'smolvlm';
 export type ClassifierId = ModelPackId | 'rules';
 
 export type ModelStatus = {

@@ -26,7 +26,7 @@ export default function ReadinessScreen({ navigation, route }: NativeStackScreen
 
   const saveAndContinue = async (readiness: Partial<BaselineAnswers>) => {
     await update('baseline', { capturedAt: dayKey(new Date()), ...habits, ...readiness });
-    navigation.navigate('Permissions');
+    navigation.navigate('Faith');
   };
 
   return (

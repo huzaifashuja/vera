@@ -1,5 +1,6 @@
 import { Check, Flame, Snowflake, Trophy } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { t } from '../i18n';
 import type { StreakState, StripDay } from '../streak/streakEngine';
@@ -13,10 +14,47 @@ function weekday(key: string, style: 'narrow' | 'long'): string {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: style });
 }
 
-function DayDot({ day }: { day: StripDay }) {
+/** Actions planned and done on one day. */
+export type DayProgress = { done: number; planned: number };
+
+/**
+ * One segment per planned action, brass for each one done, so a day with 1 or 2 of 3 done reads
+ * as part done. Sizes are measured numbers (percent sizes render wrong in react-native-svg here).
+ */
+function Segments({ done, planned }: DayProgress) {
+  const stroke = 3;
+  const r = (DOT - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const step = c / planned;
+  const gap = planned > 1 ? 3 : 0;
+  return (
+    <Svg width={DOT} height={DOT} style={StyleSheet.absoluteFill}>
+      {Array.from({ length: planned }, (_, i) => (
+        <Circle
+          key={i}
+          cx={DOT / 2}
+          cy={DOT / 2}
+          r={r}
+          fill="none"
+          stroke={i < done ? color.brass : color.nightLine}
+          strokeWidth={stroke}
+          strokeDasharray={`${step - gap} ${c}`}
+          strokeDashoffset={-i * step}
+          strokeLinecap="butt"
+          transform={`rotate(-90 ${DOT / 2} ${DOT / 2})`}
+        />
+      ))}
+    </Svg>
+  );
+}
+
+function DayDot({ day, progress }: { day: StripDay; progress?: DayProgress }) {
   const s = day.status;
   const isToday = s === 'today';
-  const filled = s === 'done' || (isToday && day.done);
+  // A full tick only when every planned action is done; a day with some done shows segments.
+  const all = progress && progress.planned > 0 ? progress.done >= progress.planned : true;
+  const filled = (s === 'done' || (isToday && day.done)) && all;
+  const partial = !filled && progress != null && progress.planned > 1 && progress.done > 0 && progress.done < progress.planned;
   return (
     <View style={styles.dayCell}>
       <Text style={[styles.dayLetter, isToday && styles.dayLetterToday]}>{weekday(day.day, 'narrow')}</Text>
@@ -28,8 +66,10 @@ function DayDot({ day }: { day: StripDay }) {
           s === 'repaired' && styles.dotRepaired,
           isToday && !day.done && styles.dotToday,
           (s === 'future' || s === 'before') && styles.dotFuture,
+          partial && styles.dotPartial,
         ]}
       >
+        {partial ? <Segments done={progress!.done} planned={progress!.planned} /> : null}
         {filled ? <Check size={14} color={color.night} strokeWidth={3} /> : null}
         {s === 'freeze' ? <Snowflake size={13} color={color.night} strokeWidth={2.5} /> : null}
       </View>
@@ -42,10 +82,12 @@ type Props = {
   strip: StripDay[];
   done: number;
   total: number;
+  /** Actions planned and done per day (by date key), for the part-done segments. */
+  progress?: Record<string, DayProgress>;
 };
 
 /** The streak card: Deep Oud with a brass glow, the count, today's ring and the last 7 days. */
-export function StreakHero({ state, strip, done, total }: Props) {
+export function StreakHero({ state, strip, done, total, progress: days = {} }: Props) {
   const todayIdx = Math.max(
     0,
     strip.findIndex((d) => d.status === 'today'),
@@ -55,7 +97,11 @@ export function StreakHero({ state, strip, done, total }: Props) {
   const showBest = state.longest > state.current;
   // Read as weekday names ("Monday done"), not the stored date keys.
   const summary = week
-    .map((d) => `${weekday(d.day, 'long')} ${t.today.stripStatus[d.status === 'today' && d.done ? 'todayDone' : d.status]}`)
+    .map((d) => {
+      const p = days[d.day];
+      const part = p && p.planned > 0 && p.done > 0 && p.done < p.planned ? `, ${t.today.progress(p.done, p.planned)}` : '';
+      return `${weekday(d.day, 'long')} ${t.today.stripStatus[d.status === 'today' && d.done ? 'todayDone' : d.status]}${part}`;
+    })
     .join(', ');
 
   return (
@@ -92,7 +138,7 @@ export function StreakHero({ state, strip, done, total }: Props) {
 
       <View style={styles.week} accessible accessibilityLabel={`${t.today.weekA11y}. ${summary}`}>
         {week.map((d) => (
-          <DayDot key={d.day} day={d} />
+          <DayDot key={d.day} day={d} progress={days[d.day]} />
         ))}
       </View>
 
@@ -187,6 +233,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.brass,
   },
+  // Segments draw the edge; no border underneath.
+  dotPartial: { backgroundColor: color.night2, borderWidth: 0 },
   dotFuture: {
     backgroundColor: color.night,
     borderWidth: 1,

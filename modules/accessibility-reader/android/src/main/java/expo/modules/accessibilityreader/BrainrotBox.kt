@@ -2,7 +2,6 @@ package expo.modules.accessibilityreader
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -109,7 +108,8 @@ object BrainrotBox {
       }
 
     val camel = ImageView(service).apply {
-      setImageBitmap(BitmapFactory.decodeResource(service.resources, R.drawable.mascot))
+      // Round, with a brass ring, like Suki's avatar in the app.
+      setImageBitmap(Suki.face(service))
       scaleType = ImageView.ScaleType.FIT_CENTER
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -118,6 +118,9 @@ object BrainrotBox {
     }
     val level = label(body(minutes), 16f, INK2)
     val limitLine = label("Your limit is $limit minutes per session.", 14f, MUTED)
+    // Only for users who chose the daily Quran verse: the time-and-attention verse in English and its
+    // reference, exactly as JS sent it (src/faith). Null when off, so the box is unchanged.
+    val verse = ServicePrefs.faithVerseLine(service)?.let { label(it, 14f, BRASS_INK, serif = true) }
     val why = label(WHY, 14f, INK2)
     val source = label(SOURCE, 12f, MUTED)
 
@@ -169,6 +172,7 @@ object BrainrotBox {
       addView(title, gap(12))
       addView(level, gap(8))
       addView(limitLine, gap(4))
+      verse?.let { addView(it, gap(12)) }
       addView(why, gap(16))
       addView(source, gap(6))
       addView(takeBreak, gap(20))

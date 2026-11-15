@@ -84,6 +84,8 @@ export type Settings = {
   limitsByUser: LimitKey[];
   /** The latest plan's limits, so the user can go back to them. */
   planLimits: PlanLimits | null;
+  /** Opt-in daily Quran verse (src/faith). A preference only: phone-only, never synced, never in notifications. */
+  faithVerse: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -109,6 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   inBedMin: null,
   limitsByUser: [],
   planLimits: null,
+  faithVerse: false,
 };
 
 export async function kvGet(key: string): Promise<string | null> {
@@ -157,6 +160,7 @@ export async function loadSettings(): Promise<Settings> {
     inBedMin,
     limitsByUser,
     planLimits,
+    faithVerse,
   ] = await Promise.all([
     kvGetJson<Behavior[]>('goals', d.goals),
     kvGetJson<BaselineAnswers | null>('baseline', d.baseline),
@@ -180,6 +184,7 @@ export async function loadSettings(): Promise<Settings> {
     kvGetJson<number | null>('in_bed_min', d.inBedMin),
     kvGetJson<LimitKey[]>('limits_by_user', d.limitsByUser),
     kvGetJson<PlanLimits | null>('plan_limits', d.planLimits),
+    kvGetJson<boolean>('faith_verse', d.faithVerse),
   ]);
   return {
     goals,
@@ -204,6 +209,7 @@ export async function loadSettings(): Promise<Settings> {
     inBedMin,
     limitsByUser,
     planLimits,
+    faithVerse: faithVerse === true,
   };
 }
 
@@ -230,6 +236,7 @@ const KEYS: { [K in keyof Settings]: string } = {
   inBedMin: 'in_bed_min',
   limitsByUser: 'limits_by_user',
   planLimits: 'plan_limits',
+  faithVerse: 'faith_verse',
 };
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void> {

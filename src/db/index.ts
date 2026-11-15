@@ -101,6 +101,21 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   }
 }
 
+/**
+ * One transaction at a time on the shared connection. Two screens (or the sync cycle and Today)
+ * writing at once used to fail with "cannot start a transaction within a transaction"; each
+ * transaction now waits for the one before it. A failed transaction does not block the next.
+ */
+let txQueue: Promise<unknown> = Promise.resolve();
+export function serialTransaction(work: (db: SQLite.SQLiteDatabase) => Promise<void>): Promise<void> {
+  const run = txQueue.then(async () => {
+    const db = await getDb();
+    await db.withTransactionAsync(() => work(db));
+  });
+  txQueue = run.catch(() => {});
+  return run;
+}
+
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {

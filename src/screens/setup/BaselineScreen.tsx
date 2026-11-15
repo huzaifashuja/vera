@@ -107,7 +107,7 @@ export default function BaselineScreen({ navigation }: NativeStackScreenProps<Se
       skipLabel={t.common.skipForNow}
       onSkip={async () => {
         await update('baseline', null);
-        navigation.navigate('Permissions');
+        navigation.navigate('Faith');
       }}
     >
       <View style={styles.groups}>

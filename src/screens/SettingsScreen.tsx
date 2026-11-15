@@ -11,6 +11,7 @@ import {
   HeartHandshake,
   HeartPulse,
   KeyRound,
+  UserPlus,
   LogOut,
   ShieldCheck,
   ScanText,
@@ -27,6 +28,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { MIN_PASSWORD, passwordError } from '../auth/validate';
 import { config } from '../config';
 import { clearAllData } from '../db';
+import { FaithSettings } from '../faith/ui/FaithSettings';
 import { HEALTH_TYPES, requestTypes, syncHealth, type HealthType } from '../health';
 import { t } from '../i18n';
 import { navigationRef, resetTo } from '../navigation/types';
@@ -361,29 +363,48 @@ export default function SettingsScreen() {
         </Reveal>
       ) : null}
 
+      {/* The opt-in daily Quran verse and its attribution (src/faith). */}
+      <Reveal index={6} style={styles.group}>
+        <FaithSettings />
+      </Reveal>
+
       {config.cloudConfigured ? (
         <Reveal index={6} style={styles.group}>
           <SectionHeader title={s.account} />
           {auth.email ? <Label>{s.signedInAs(auth.email)}</Label> : null}
+          {auth.isGuest ? <Label>{s.guestLabel}</Label> : null}
           {mode === null ? (
             <ListGroup>
-              <ListItem
-                icon={KeyRound}
-                fg={color.brassInk}
-                bg={color.brassSoft}
-                title={s.changePassword}
-                onPress={() => {
-                  setNotice(null);
-                  setMode('password');
-                }}
-                chevron
-              />
+              {auth.isGuest ? (
+                // A guest becomes an account with the same id, so nothing is lost (AuthProvider.signUp).
+                <ListItem
+                  icon={UserPlus}
+                  fg={color.brassInk}
+                  bg={color.brassSoft}
+                  title={s.saveProgress}
+                  subtitle={s.saveProgressBody}
+                  onPress={() => navigationRef.navigate('Auth', { screen: 'SignUp' })}
+                  chevron
+                />
+              ) : (
+                <ListItem
+                  icon={KeyRound}
+                  fg={color.brassInk}
+                  bg={color.brassSoft}
+                  title={s.changePassword}
+                  onPress={() => {
+                    setNotice(null);
+                    setMode('password');
+                  }}
+                  chevron
+                />
+              )}
               <ListItem
                 icon={LogOut}
                 fg={color.brassInk}
                 bg={color.brassSoft}
                 title={s.logOut}
-                subtitle={s.logOutBody}
+                subtitle={auth.isGuest ? s.guestLogOutBody : s.logOutBody}
                 onPress={() => {
                   setNotice(null);
                   setMode('logout');
@@ -440,7 +461,7 @@ export default function SettingsScreen() {
             <Card tone="rose" flat>
               <View style={styles.privacy}>
                 <IconBadge icon={mode === 'delete' ? TriangleAlert : LogOut} fg={color.night} bg={color.rose} size={44} />
-                <Body style={styles.privacyText}>{mode === 'delete' ? s.deleteAccountConfirmBody : s.logOutConfirmBody}</Body>
+                <Body style={styles.privacyText}>{mode === 'delete' ? s.deleteAccountConfirmBody : auth.isGuest ? s.guestLogOutConfirmBody : s.logOutConfirmBody}</Body>
               </View>
               <View style={styles.buttons}>
                 <Button

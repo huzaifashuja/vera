@@ -4,14 +4,14 @@ Sukoon helps people keep small healthy habits. It notices what they watch on Ins
 
 AI is used in two places with very different jobs:
 
-| | On-device classifier (SmolVLM2 or Gemma 3n) | Gemini (in the cloud) |
+| | On-device classifier (SmolVLM2) | Gemini (in the cloud) |
 |---|---|---|
 | Job | Label each video: brainrot and AI-generated | Write today's 3 to 5 small actions |
 | Runs | On the phone, after each video that needs it | In a Supabase Edge Function, once a day |
 | Sees | One video's text and up to 3 screenshots | Daily numbers and setup answers |
 | Never sees | Anything from other apps | Captions, screenshots, app content, accounts |
 
-The user chooses the on-device classifier on the Capture screen (Settings, then **Capture and model**): SmolVLM2, Gemma 3n, or keyword Rules with no model. Section 3 explains each one from input to output.
+Sukoon uses one on-device model, SmolVLM2. On the Capture screen (Settings, then **Capture and model**) the user picks SmolVLM2 or keyword Rules with no model; Rules is also the fallback on phones that cannot run SmolVLM2. Section 3 explains both from input to output.
 
 ## 1. The whole system
 
@@ -24,13 +24,15 @@ flowchart TD
     Filter{"Is it a video or a picture post?<br/>(not a login, menu, onboarding)"}
     Route{"Triage and the<br/>selected classifier"}
     Smol["SmolVLM2<br/>llama.cpp"]
-    Gemma["Gemma 3n<br/>MediaPipe"]
     Rules["Instant signals only"]
     Store[("SQLite sukoon.db<br/>per video + daily totals")]
     Watch["Wellbeing watch<br/>session minutes, video count"]
     Notify["Notifications with the camel<br/>check-ins, limits, streak"]
     Box["Brainrot box<br/>over the feed"]
-    App["Sukoon app<br/>Today, Insights, Feed, Settings"]
+    App["Sukoon app<br/>5 tabs: Today, Insights, Feed, Breaks, Settings"]
+    Breaks["Breaks hub<br/>4 games, Suki's pick"]
+    Verse["Daily verse<br/>opt-in, phone only"]
+    Guest["Guest mode<br/>anonymous user"]
     HC["Health Connect<br/>steps, sleep, exercise"]
     Usage["Usage stats<br/>minutes and opens per app"]
   end
@@ -38,16 +40,18 @@ flowchart TD
     Supa[("Supabase<br/>daily_aggregates, plans")]
     Fn["Edge Function generate-plan"]
     Gemini["Gemini (free tier)"]
+    ModelUrl["Edge Function model-url<br/>SmolVLM2 download links"]
+    Del["Edge Function delete-account"]
+    Auth["Supabase Auth<br/>email, password, guests"]
+    Drive["Private Drive links<br/>SmolVLM2, held as secrets"]
   end
 
   A11y --> Session --> Shot --> Filter
   Filter -- no --> Drop["Dropped, not counted"]
   Filter -- yes --> Route
   Route -- "SmolVLM2 selected and needed" --> Smol
-  Route -- "Gemma selected and needed" --> Gemma
   Route -- otherwise --> Rules
   Smol --> Store
-  Gemma --> Store
   Rules --> Store
   Store --> Watch --> Notify
   Watch --> Box
@@ -56,17 +60,30 @@ flowchart TD
   Usage --> App
   App -- "daily totals only" --> Supa
   Supa --> Fn --> Gemini --> Fn --> Supa --> App
+  Watch -- "Take a break" --> Breaks
+  Notify -- "Take a break" --> Breaks
+  App --- Breaks
+  App --- Verse
+  Guest --> Auth
+  App -- "sign in, sign up" --> Auth
+  App -- "ask for a model link" --> ModelUrl
+  ModelUrl --> Drive
+  App -- "Delete account" --> Del
 ```
+
+The cloud has three Edge Functions: `generate-plan` (the daily plan), `model-url` (a download link for one model file, section 3.10) and `delete-account` (section 6). Each checks the caller's sign-in token, guests included.
 
 ### The app at a glance
 
 | Place | What it shows |
 |---|---|
-| Setup | Welcome, then Goals, Baseline, Readiness, Permissions, Model (SmolVLM2 download), Apps. Permissions come before the download so it can keep running in the background |
-| Today | The daily plan, the user's goals as a row of chips under it (a check once a goal has a done action), one status message and compact tiles. A measurable task shows its progress, such as "3,200 of 5,000 steps", and a "Done automatically" chip once the app ticks it |
+| Welcome | Create account, I have an account, or Continue as a guest (section 6) |
+| Setup | Goals, Baseline, Readiness, an optional verse step (section 5b), Permissions, Model (SmolVLM2 download), Apps. Permissions come before the download so it can keep running in the background |
+| Today | The daily plan, a week strip with part-done segments, the verse card (opt-in), "Breaks with Suki" (section 5a), the user's goals as a row of chips under it (a check once a goal has a done action), one status message and compact tiles. A measurable task shows its progress, such as "3,200 of 5,000 steps", and a "Done automatically" chip once the app ticks it |
 | Insights | One brainrot section: minutes of brainrot or AI-made videos per day this week, the session limit (and whether the plan set it) and how many brainrot boxes opened |
-| Feed | One **Daily limits** section: the video limit and the screen time limit, plus the check-ins that apply in focus mode (brainrot, long session, late night) |
-| Settings | Reminders, data and privacy. **Capture and model** opens the Capture screen: capture status, the classifier picker and recent captures. Its **Compare classifiers** row opens the Evals screen |
+| Feed | All six limits (section 4) and the check-in switches that apply in focus mode |
+| Breaks | The Breaks hub: Suki's pick and the four games (section 5a) |
+| Settings | An Account section (guest or email), the verse switch with its sources, reminders, data and privacy. A crash screen offers Try again. **Capture and model** opens the Capture screen: capture status, the classifier picker and recent captures. Its **Model results** row opens the Evals screen |
 
 The look follows `CLAUDE.md`: the logo is the word سكون with a brass sukūn ring and a rose curve, and dark hero cards use soft brass and rose light with fine dune lines (`Aurora` in `ui/Atmosphere.tsx`) instead of the old star tile pattern.
 
@@ -115,20 +132,20 @@ sequenceDiagram
 
 This section follows one finished video from input to stored label. If you read only one part of this document to understand the on-device models, read this one.
 
-### 3.1 The three modes
+### 3.1 The two modes
 
-The user picks one mode on the Capture screen. The choice is stored in `sukoon_prefs`, so it keeps working when the app is closed. Onboarding selects SmolVLM2 if the user downloads a model, and Rules if they skip.
+The user picks one mode on the Capture screen. The choice is stored in `sukoon_prefs`, so it keeps working when the app is closed. Onboarding selects SmolVLM2 if the user downloads the model, and Rules if they skip. SmolVLM2 is the only on-device model; Rules is the fallback on phones that cannot run it.
 
-| | SmolVLM2-2.2B | Gemma 3n E2B | Rules |
-|---|---|---|---|
-| Runtime | llama.cpp with its `mtmd` vision library, compiled into the app and called through JNI | Google MediaPipe LLM Inference (`tasks-genai` 0.10.35) | None |
-| Model files | Language model `SmolVLM2-2.2B-Instruct-Q8_0.gguf` (1.93 GB) and vision model `SmolVLM2-2.2B-Instruct-mmproj-F16.gguf` (0.87 GB) | `gemma-3n-e2b.task` (about 3.1 GB) | None |
-| Sees the screenshot | Yes, up to `MODEL_FRAMES` (1 to 3), best first | Yes, up to `MODEL_FRAMES` (1 to 3), best first | No |
-| Reads the text | Yes, up to 240 characters | Yes, up to 240 characters | Fixed word lists |
-| Questions asked | 2 by default (brainrot, AI-made) | 2 in one prompt (brainrot, AI-made) | None |
-| Raw output | Probability of each candidate first word | A short line of text such as `brainrot=no ai=no` | Matched signals |
-| Runs on | CPU only | CPU by default; GPU is opt-in with `MODEL_BACKEND=gpu` | CPU, instantly |
-| Needs | 64-bit ARM with dot-product and half-precision instructions (ARMv8.2), about 5.2 GB RAM or more | About 5.2 GB RAM or more | Nothing |
+| | SmolVLM2-2.2B | Rules |
+|---|---|---|
+| Runtime | llama.cpp with its `mtmd` vision library, compiled into the app and called through JNI | None |
+| Model files | Language model `SmolVLM2-2.2B-Instruct-Q8_0.gguf` (1.93 GB) and vision model `SmolVLM2-2.2B-Instruct-mmproj-F16.gguf` (0.87 GB) | None |
+| Sees the screenshot | Yes, up to `MODEL_FRAMES` (1 to 3), best first | No |
+| Reads the text | Yes, up to 240 characters | Fixed word lists |
+| Questions asked | 2 by default (brainrot, AI-made) | None |
+| Raw output | Probability of each candidate first word | Matched signals |
+| Runs on | CPU only | CPU, instantly |
+| Needs | 64-bit ARM with dot-product and half-precision instructions (ARMv8.2), about 5.2 GB RAM or more | Nothing |
 
 ### 3.2 What is classified: two labels only
 
@@ -141,9 +158,9 @@ The user picks one mode on the Capture screen. The choice is stored in `sukoon_p
 
 A video that is brainrot **or** AI-generated counts toward the brainrot level (`Labels.isRot`), once even when both are true. Its minutes are kept per day as the `rot` flag, next to `ai_generated`.
 
-**Neither model is asked about food, sleep, fitness or any other topic.** The `category` field is always `other`, and `confidence` stays at a fixed 0.5 that carries no meaning in this mode. The other tones (low mood, outrage, hard news and so on) are off too.
+**The model is not asked about food, sleep, fitness or any other topic.** The `category` field is always `other`, and `confidence` stays at a fixed 0.5 that carries no meaning in this mode. The other tones (low mood, outrage, hard news and so on) are off too.
 
-The older multi-class prompt, with seven categories and eight tones, is still in `GemmaClassifier.prompt()`. No live reel in Gemma mode uses it. It is only used by the adb developer tool `EvalReceiver` when run without a mode, and by the development-only `CLASSIFIER_MODE=computer` route. Setting `FOCUS_TWO_LABELS` to `false` brings back the keyword categories and tones, but the two-flag model prompts would need changing to bring back model-written categories.
+Setting `FOCUS_TWO_LABELS` to `false` brings back the keyword categories and tones. SmolVLM2 only answers the two flags, so categories and other tones would then come from the keyword rules alone.
 
 ### 3.3 The full path of one video
 
@@ -159,7 +176,6 @@ flowchart TD
   Instant["Stored with an instant label<br/>row marked queued"]
   Queue["Model queue<br/>longest-watched first, at most 20"]
   Smol["SmolVLM2<br/>llama.cpp"]
-  Gemma["Gemma 3n<br/>MediaPipe"]
   Flags["Brainrot and AI flags"]
   Relabel["Row and daily totals updated<br/>screenshots freed"]
   Log["Evals row"]
@@ -172,11 +188,10 @@ flowchart TD
   Ask -- no --> Decided
   Ask -- yes --> Instant --> Queue
   Queue -- SmolVLM2 selected --> Smol --> Flags
-  Queue -- Gemma selected --> Gemma --> Flags
   Flags --> Relabel --> Log
 ```
 
-### 3.4 Inputs, the same for both models
+### 3.4 Inputs
 
 `CaptureSession` builds one `FinishedReel` per video:
 
@@ -184,10 +199,10 @@ flowchart TD
 |---|---|---|
 | App text | Accessibility tree: caption, hashtags, song, creator | App buttons and duplicates removed by `VideoText.content` |
 | On-screen text | ML Kit OCR of the screenshots | Same clean-up |
-| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 1 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. Both models get the first `MODEL_FRAMES` (default 3) |
+| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 1 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. SmolVLM2 gets the first `MODEL_FRAMES` (default 3) |
 | Watch time, swipes, visual cuts | Capture session | Used by the triage gates, not sent to a model |
 
-The text the models get comes from `GemmaClassifier.flagsText`: cleaned text with lines joined by ` / `, cut to 240 characters, or `(no text)` when empty.
+The text the model gets comes from `SmolVlmClassifier.flagsText`: cleaned text with lines joined by ` / `, cut to 240 characters, or `(no text)` when empty.
 
 ### 3.5 Triage: most videos never reach a model
 
@@ -250,7 +265,6 @@ sequenceDiagram
   participant C as smol_core (C++)
   participant L as llama.cpp and mtmd
   T->>K: video, up to 3 screenshots, text
-  K->>K: unload Gemma if it is in memory
   opt Model not in memory
     K->>C: nativeLoad(both GGUF files)
     C->>L: load language and vision models
@@ -297,63 +311,15 @@ These numbers are from a real test on a computer, not a phone. `SmolScoring.cand
 
 The result stored as the model's answer looks like `brainrot=0.12 ai=0.31`.
 
-### 3.7 Gemma 3n: inputs, processing, outputs
+If no image was seen and the model says AI-made while the text never mentions AI, the answer is treated as `no`, because it could only have been a guess (`ModelAnswer.checkedAi`).
 
-**Input to the model**
-
-- Up to `MODEL_FRAMES` screenshots (default 3) at 512 px wide, as bitmaps, best first.
-- One prompt asking both questions at once. With more than one screenshot it says "from 3 screenshots of it" and "the pictures look", instead of "its screenshot" and "the picture looks".
-
-Gemma returns yes or no, not probabilities, so the 0.35 and 0.45 cut-offs do not apply to it.
-
-**Prompt (`GemmaClassifier.flagsPrompt`), when a screenshot is available**
-
-```text
-Label a short video from its screenshot and text. Usually: brainrot=no ai=no.
-brainrot=yes only for absurd meme videos (Italian brainrot characters, skibidi, talking objects or animals in nonsense skits, sped-up edits).
-ai=yes if the picture looks made by an AI image or video tool (glossy 3D renders, impossible scenes) or the text says AI made it.
-Answer in this form: brainrot=yes or no ai=yes or no
-
-Text: {text}
-Answer:
-```
-
-**Prompt with no screenshot** (a video recovered after a restart, or a text-only model such as Gemma 3 1B)
-
-```text
-Label a short video. Usually: brainrot=no ai=no.
-brainrot=yes only for absurd meme videos (Italian brainrot, skibidi, sped-up edits, gameplay under a story).
-ai=yes only if the text says AI made it.
-
-Text: Cricket highlights, last over
-Answer: brainrot=no ai=no
-Text: tralalero tralala bombardiro #brainrot
-Answer: brainrot=yes ai=no
-Text: Lion hugs a baby #aivideo
-Answer: brainrot=no ai=yes
-
-Text: {text}
-Answer:
-```
-
-**Processing (`GemmaClassifier.kt`)**
-
-1. Unload SmolVLM2 if it is in memory.
-2. If Gemma is not in memory, create the `LlmInference` engine from the `.task` file (at most 1024 tokens and 3 images).
-3. Open a new session for this video with temperature 0 and top-K 1, so the same input gives the same answer, and turn on vision if there is a screenshot.
-4. Add the prompt and the screenshot, then call `generateResponse()`. MediaPipe applies Gemma's chat template and handles the image itself.
-
-**Output.** Gemma writes text, normally `brainrot=no ai=no`. `ModelAnswer.parseFlags` also accepts forms like `Brainrot: 1` or `{"brainrot":0,"ai":1}`. Either flag can come back unknown. There are no probabilities in this mode, and an unreadable answer is stored as `model_failed`.
-
-For both models: if no image was seen and the model says `ai=yes` while the text never mentions AI, the answer is treated as `no`, because it could only have been a guess.
-
-### 3.8 Rules mode
+### 3.7 Rules mode
 
 No model and no download. The instant step is all that runs: the word lists and watch-time signals in `TriageSignals.kt` set brainrot or AI-made when a clear signal exists. A video with no clear signal stays not brainrot, with AI-made unknown.
 
-### 3.9 How the answer becomes the stored label
+### 3.8 How the answer becomes the stored label
 
-Both models return the same result to `Triage.pump`, which applies it to the row already stored:
+SmolVLM2 returns its result to `Triage.pump`, which applies it to the row already stored:
 
 | Model says | Stored `tone` |
 |---|---|
@@ -363,57 +329,82 @@ Both models return the same result to `Triage.pump`, which applies it to the row
 
 | Field | Value after a model answers |
 |---|---|
-| `ai_generated` | The AI flag, checked as described in 3.7 |
+| `ai_generated` | The AI flag, checked as described at the end of 3.6 |
 | `triage` | `model`, or `model_failed` when there was no usable answer |
-| `model` | `smolvlm2` or `gemma3n` |
+| `model` | `smolvlm2` |
 | `model_raw` | The raw answer, up to 300 characters |
 | `model_ms` | Total time for the call |
 
 Daily totals are corrected in the same database transaction, including the `rot` flag when a video becomes brainrot or AI-made, or stops being either. The session's brainrot level is updated the same way (`WellbeingWatch.onRelabel`). The screenshots are then freed. A failed call keeps the instant label.
 
-### 3.10 Runtime rules
+### 3.9 Runtime rules
 
 | Rule | Detail |
 |---|---|
-| One model in memory | Before a model runs, the other is fully unloaded. They are never loaded together |
-| Unload when the queue empties | A model leaves memory as soon as no video is waiting for it, which makes Android far less likely to kill the service. While the user scrolls, videos usually arrive faster than the model labels them, so this rarely causes extra reloads. A 60 s idle timer is the backup |
-| Switching modes | Videos waiting in the queue keep their instant label; a video being processed finishes, and the old model then unloads because its queue is empty |
+| Unload when the queue empties | SmolVLM2 leaves memory as soon as no video is waiting for it, which makes Android far less likely to kill the service. While the user scrolls, videos usually arrive faster than the model labels them, so this rarely causes extra reloads. A 60 s idle timer is the backup |
+| Switching to Rules | Videos waiting in the queue keep their instant label; a video being processed finishes, and the model then unloads because its queue is empty |
 | Phone support | SmolVLM2 is only offered when every CPU core reports the dot-product and half-precision features llama.cpp is built for (`CpuFeatures.kt`). Older cores would crash on the first calculation, so llama.cpp is never even loaded on them |
-| Battery | A model only runs at 20 % battery or more, or while charging. Otherwise videos keep their instant label |
-| Model not ready | While a selected model is downloading or missing, videos use the instant label |
+| Battery | The model only runs at 20 % battery or more, or while charging. Otherwise videos keep their instant label |
+| Model not ready | While SmolVLM2 is downloading or missing, videos use the instant label |
 | Restart | See "When Android restarts the service" in section 8. Recovered videos have text only, because screenshots are never saved |
 
-### 3.11 Getting the model files
+### 3.10 Getting the model files
 
-`ModelManager.kt` downloads a mode's files when it is selected, into the app's private `files/models` folder.
+`ModelManager.kt` downloads the two SmolVLM2 files when SmolVLM2 is selected, into the app's private `files/models` folder. The links come from the `model-url` Edge Function (`supabase/functions/model-url`). No private link is built into the APK.
 
-| | SmolVLM2 | Gemma 3n |
+```mermaid
+sequenceDiagram
+  participant A as App (ModelManager)
+  participant F as model-url
+  participant D as Drive or another file host
+  A->>F: model (smolvlm_lm or smolvlm_mmproj) with the sign-in token
+  F-->>A: link from a secret, with expiresAt when it is a signed link
+  A->>D: GET with Range requests, resume after a break
+  D-->>A: 403, 410 or 400 when a signed link expires
+  A->>F: ask for a fresh link, then resume with Range
+```
+
+| | SmolVLM2 |
+|---|---|
+| Link source | Private Google Drive links held as Supabase secrets `SMOLVLM_LM_URL` and `SMOLVLM_MMPROJ_URL` |
+| Expiry | A link with `expiresAt` is dropped 2 minutes before it and asked for again; one without is reused for up to 6 hours. If a link stops working mid-download (403, 410 or 400), one fresh link is requested and the file resumes |
+| Who can ask | Any signed-in user, guests included |
+| Checked on finish | Exact size, `GGUF` file header, SHA-256 when set (`SMOLVLM_*_SHA256` in `.env`) |
+
+If the sign-in has expired, the download waits until the app has a fresh token. The function never logs a link or a token. `MODEL_URL` in `.env` still works for the USB dev server only. Model files left by earlier builds (`.task`, `.litertlm`) are deleted when the app or the service starts.
+
+#### Who can download
+
+| Rule | Value | Applies to |
 |---|---|---|
-| `.env` settings | `SMOLVLM_LM_URL`, `SMOLVLM_MMPROJ_URL`, optional `SMOLVLM_*_SHA256` | `MODEL_URL`, and `GEMMA_DOWNLOAD_TOKEN` for Hugging Face |
-| Source | Google Drive direct-download links | Gated Hugging Face repository |
-| Checked on finish | Exact size, `GGUF` file header, SHA-256 when set | Minimum size |
+| RAM | At least 5.2 GB reported (a "6 GB" phone reports about 5.5) | SmolVLM2 |
+| CPU | arm64-v8a, and the flags `asimddp`, `fphp` and `asimdhp` on every core (`CpuFeatures.kt`) | SmolVLM2 |
+| Network | Wi-Fi only by default (`MODEL_WIFI_ONLY=true`). The download waits and resumes when Wi-Fi returns | Download |
+| Space | Free space is checked first ("Free up about X GB") | Download |
+| Battery | The model runs only at 20% battery or more, or while charging (`Battery.kt`) | Classifying |
+| Otherwise | "Rules mode on this phone": videos are sorted with rules and no model is used | A phone that fails a rule |
 
-Downloads resume after a break, wait for Wi-Fi if asked to, and reject web pages sent in place of the file. While a download runs, the app holds a partial wake lock and a Wi-Fi lock (`DownloadLocks.kt`, 2 hours at most), so it keeps going with the screen off or another app in front.
+Downloads resume after a break, and web pages sent in place of the file are rejected. While a download runs, the app holds a partial wake lock and a Wi-Fi lock (`DownloadLocks.kt`, 2 hours at most), so it keeps going with the screen off or another app in front.
 
-For USB development, `npm run model:serve` serves the Gemma file and any `SmolVLM2-*.gguf` files in `models/` at `http://localhost:8000/<file name>` over `adb reverse`. The token is only ever sent to `huggingface.co`, but it is built into the app, so anyone holding the APK can read it. It is for private test builds only.
+For USB development, `npm run model:serve` serves the `SmolVLM2-*.gguf` files in `models/` at `http://localhost:8000/<file name>` over `adb reverse`. Set `MODEL_URL=http://localhost:8000/` and rebuild.
 
-Deleting a model on the Capture screen, or **Delete account** in Settings, removes the files. Log out keeps them. Uninstalling the app removes them too.
+Deleting the model on the Capture screen, or **Delete account** in Settings, removes the files. Log out keeps them. Uninstalling the app removes them too.
 
-### 3.12 Comparing the modes: Evals screen (temporary)
+### 3.11 Model results: Evals screen (temporary)
 
-**Compare classifiers** on the Capture screen opens the Evals screen. The user selects one mode, scrolls, waits for processing to finish, then switches. Each processed video adds one row to `classifier_evals` (`EvalLog.kt`), holding numbers and the short model answer, never captions or images.
+**Model results** on the Capture screen opens the Evals screen. It shows how SmolVLM2 labelled each video and how long it took, with videos sorted in Rules mode next to them. Each processed video adds one row to `classifier_evals` (`EvalLog.kt`), holding numbers and the short model answer, never captions or images.
 
 | Time | Meaning |
 |---|---|
 | Waited | Video finished until the model started |
 | Model load | Loading the model. 0 when it was already in memory |
-| Screenshot encode | SmolVLM2 only; MediaPipe does not report it separately |
+| Screenshot encode | Encoding the screenshots |
 | Classification | Inference time |
 | Total | Load, encode and classification together |
 
-Summaries count only real model calls, so instant decisions cannot make a model look faster. The rows can be exported as JSONL. To remove the feature later, delete `EvalLog.kt`, `EvalsScreen.tsx` and `evalStats.ts`, and the code that refers to them.
+Summaries count only real model calls, so instant decisions cannot make the model look faster. The rows can be exported as JSONL. To remove the feature later, delete `EvalLog.kt`, `EvalsScreen.tsx` and `evalStats.ts`, and the code that refers to them.
 
-### 3.13 Developer tools (adb only)
+### 3.12 Developer tools (adb only)
 
 `EvalReceiver` only accepts broadcasts from adb (it needs the `DUMP` permission):
 
@@ -423,10 +414,10 @@ adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.Eva
 
 | `--es mode` | What it does |
 |---|---|
-| `cases` | Scores `files/eval_cases.jsonl` with one model (`--es model gemma` or `smolvlm`, default `gemma`), through the same call live capture uses, and writes `files/eval.jsonl` |
+| `cases` | Scores `files/eval_cases.jsonl` with SmolVLM2 (`--es model smolvlm`, the default), through the same call live capture uses, and writes `files/eval.jsonl` |
 | `box` | Opens the brainrot box now, over whatever is on screen |
 | `brainrot_limit` | Sets the session brainrot limit (`--ef min 1`) and resets the session. The app sets it back from `.env` the next time it opens |
-| `flags`, or no mode | Re-runs Gemma on stored captures, text only |
+| `seed` | Adds made-up videos to the past days (`--ei days 6`), to try Insights and plans on an emulator |
 
 ## 4. The cloud model (Gemini)
 
@@ -448,8 +439,8 @@ Never sent: captions, OCR text, screenshots, app content, account names, or anyt
 **How the plan is made** (`supabase/functions/generate-plan`):
 1. The function averages the user's last 14 days into a small set of features (averages, recent trend, days since the last action, bedtime consistency, feed tone).
 2. It calls Gemini with the system prompt below, the user's goals, their setup answers if given, how the last plan went (see below), the local time, recent plan titles (to avoid repeats) and those features as JSON.
-3. Gemini must answer in a fixed JSON schema: 3 to 5 actions, each with title, goal, minutes, a "why" tied to a real number, a concrete "how", a behaviour-change method and an optional measurable target. It also returns `brainrot_limit_minutes`.
-4. The answer is checked (no shaming words, minutes 2 to 30, titles 60 characters, targets on the right goal and in range, brainrot limit 5 to 20, default 10). Models are tried in order `gemini-3.5-flash`, `gemini-3.8-flash`, `gemini-2.5-flash-lite`. If all fail, a fixed fallback plan is used, and the app keeps its offline starter plan.
+3. Gemini must answer in a fixed JSON schema: 3 to 5 actions, each with title, goal, minutes, a "why" tied to a real number, a concrete "how", a behaviour-change method and an optional measurable target. It also returns the six check-in limits (below).
+4. The answer is checked (no shaming words, minutes 2 to 30, titles 60 characters, targets on the right goal and in range, every limit inside its range). Models are tried in order `gemini-3.5-flash`, `gemini-3.8-flash`, `gemini-2.5-flash-lite`. If all fail, a fixed fallback plan is used, and the app keeps its offline starter plan.
 
 ### The day-to-day planning loop
 
@@ -496,6 +487,23 @@ From these the function works out in code:
 
 **The brainrot limit** comes from the plan. Gemini starts from 10 minutes, goes down to 5 when brainrot or AI-made minutes are high or the box opened often, and up to 20 only when they are already low. The app stores it and pushes it to the native service. Without a cloud plan, `NUDGE_BRAINROT_MIN` from `.env` is used.
 
+**The six plan-set limits.** The plan sets all six check-in limits each day (`src/plan/limits.ts` in the app and `supabase/functions/generate-plan/limits.ts` on the server hold the same ranges). Gemini returns them as `daily_video_limit`, `daily_screen_minutes_limit`, `brainrot_limit_minutes`, `long_session_minutes`, `late_night_minutes` and `in_bed_minutes`. The function clamps every one to its range.
+
+| Limit | Range | Default | What happens at the limit | Plan rule |
+|---|---|---|---|---|
+| Videos per day | 20 to 300 | 50 | Notification at 80%, at 100%, then each time another 50% of the limit passes (limit 70: at 56, 70, 105, 140) | About 10% under the user's average videos per day |
+| Minutes per day in the 3 apps | 30 to 480 | 90 | Notification at 80%, at 100%, then every 30 min over. Checked every 2 min | Same rule from average minutes; days with no reading are skipped |
+| Brainrot per session | 5 to 20 | 10 | The brainrot box opens over the feed, once per session, outside the daily cap | Recommended level: 6 at 30+ min a day, 8 at 15+, 12 at 10 or less (and 1 or fewer box openings), minus 1 to 2 for many openings or a rising trend |
+| Long session | 10 to 60 | 15 | Notification | Kept unless the data asks; lowered with a screen-time goal |
+| Late night (after 23:00) | 5 to 30 | 5 | Notification | Towards 5 with a sleep goal or an irregular bedtime |
+| In bed (21:00 to 06:00, lying down) | 5 to 20 | 10 | Notification, once a night | Towards 5 with a sleep goal or when in-bed minutes exceed it |
+
+- **The user's override.** A limit the user changes in Feed is theirs. The app sends the list of those limits (`set_by_user`), the planner returns them unchanged, and a new plan never replaces them. "Use your plan's number" gives a limit back to the plan. Each control shows whether the number came from the user, the plan or the default.
+- **Saved to the account.** All six limits, and which ones the user set, are part of the profile (section 6), so they follow the user to a new phone.
+- **Older plans.** A plan made before the in-bed limit existed leaves that limit as it is. Any other missing limit means an incomplete answer, and nothing changes.
+- **Sleep-in-bed default.** The 10 minute in-bed default comes from Kheirinejad and others 2022 (`src/research/references.ts`), who found every 10 minutes of phone use in bed went with about 9 more minutes awake that night.
+- **Without a plan,** the `.env` defaults apply (`NUDGE_BRAINROT_MIN`, `NUDGE_LONG_SESSION_MIN`, `NUDGE_LATE_NIGHT_MIN`).
+
 **System prompt (summary of the rules it gets)**
 - Find the biggest measured gap that matches the user's goals; build the day around one focus.
 - Start with one anchor action of 5 minutes or less, so the streak is always reachable.
@@ -507,41 +515,174 @@ From these the function works out in code:
 - Follow the progression: a little harder after a fully done plan, a little lighter after a partly done one.
 - At most two measurable tasks, using the suggested targets, with the number in the title.
 - Bring back at most one unfinished task, smaller, never framed as catching up.
-- Set `brainrot_limit_minutes` as described above.
+- Set the six limits as described above, and return a limit the user set unchanged.
 - Only numbers from the data, no medical claims, no shame, no emoji, never mention specific videos, moods or diagnoses.
 
 ## 5. Notifications and check-ins
 
-| Kind | When | Limits |
-|---|---|---|
-| Streak reminder | Usual time (default 19:00) if today has no action done | 2 per day, quiet hours 22:00 to 08:00 |
-| Streak at risk | 21:30 if today has no action done and the streak is above 0 | Same |
-| Keep going | 2 hours after the first action of the day (never before the usual reminder time), when the plan has more actions left | Once, and only if it falls before 21:30 |
-| Plan still open | 21:30 when the day already counts but some of today's actions are not done | Once |
-| Brainrot box | Minutes of brainrot or AI-made videos in one scrolling session reach the limit: the plan's `brainrot_limit_minutes`, else `NUDGE_BRAINROT_MIN` (default 10) | Once per session, outside the daily cap |
-| Other check-ins | Long session (15 min) and late night (5 min after 23:00). The tone check-ins are off in focus mode | 3 per day together, 20 min apart, once per type per session |
-| Heavy topics | 2 very heavy videos | Off in focus mode |
-| Daily video limit | A heads-up at 80 %, a note at the limit (default 50 videos), then one each time another half of the limit goes by (75, 100 and so on) | The user sets the limit in Feed. Works even with check-ins off |
-| Daily screen time limit | Today's minutes in the three apps from usage stats, checked at most every 2 minutes: a heads-up at 80 %, a note at the limit (default 90 min), then one every 30 min over | The user sets it in Feed. Works even with check-ins off |
+### Check-ins from the accessibility service
 
-**Streak notifications** (`src/streak/notificationPlan.ts`) work like Duolingo's: one action keeps the streak, and the "keep going" and "plan still open" notes cover the rest of the plan once the day already counts. They are scheduled with Android alarms, so they fire even if the app is closed and are re-armed after a reboot.
+These come straight from `WellbeingWatch.kt`, so they work with the app swiped away. The limits are the six from section 4.
+
+| What fires | When | Guards |
+|---|---|---|
+| Brainrot box | Brainrot or AI-made minutes in one scrolling session reach the brainrot limit (the plan's, else `NUDGE_BRAINROT_MIN`, default 10) | Once per session. Outside the daily cap |
+| Long session | Minutes in one session reach the long-session limit (default 15) | Once per session. Counts toward the daily cap |
+| Late night | Minutes after 23:00 (until 05:00) reach the late-night limit (default 5) | Once per session. Counts toward the daily cap |
+| In bed | Minutes of videos while lying down, between 21:00 and 06:00, reach the in-bed limit (default 10). Uses the phone's gravity sensor (`PostureSensor.kt`) | Once a night. Skips the daily cap |
+| Heavy topics | 2 very heavy videos (`NUDGE_DISTRESS_VIDEOS`) | Off in focus mode. Stays on the phone |
+| Daily video limit | A heads-up at 80%, a note at the limit (default 50 videos), then one each time another 50% of the limit goes by | Works even with check-ins off. Skips the cap |
+| Daily screen time limit | Minutes in the three apps from usage stats, checked every 2 minutes: a heads-up at 80%, a note at the limit (default 90 min), then one every 30 min over | Works even with check-ins off. Skips the cap |
+
+Guards that apply to the long-session, late-night and tone check-ins together:
+
+| Guard | Value |
+|---|---|
+| Per session | Each type at most once |
+| Per day | At most 3 (`NUDGE_MAX_PER_DAY`) |
+| Between them | At least 20 min (`NUDGE_COOLDOWN_MIN`) |
+| Master switch, per-type switch, pause | Any of them stops the check-in |
+| New session | After 10 min away from the three video apps |
+
+The brainrot box, the daily-limit notes and the in-bed note skip the daily cap. Each check-in is sent as Suki, with the buttons Take a break (opens `sukoon://breaks`) and Keep going.
+
+### One scrolling session
+
+```mermaid
+flowchart TD
+  A[User opens Instagram, YouTube or TikTok] --> B[Capture session starts, badge shows]
+  B --> C[Each video: text, screenshot, labels]
+  C --> D{Brainrot minutes this session >= brainrot limit?}
+  D -- yes, first time this session --> E[Brainrot box over the feed]
+  E -- Take a break --> F[Breaks hub, Suki's pick]
+  E -- Keep watching --> C
+  D -- no --> G{Videos or minutes today >= 80% / 100% / over?}
+  G -- yes --> H[Limit notification]
+  G -- no --> I{Session >= long-session limit, or after 23:00 >= late-night limit, or in bed >= in-bed limit?}
+  I -- yes, within the cap of 3 a day and 20 min apart --> J[Suki notification: Take a break or Keep going]
+  I -- no --> C
+  B --> K[User leaves the app: session ends after 10 min away]
+```
+
+### Streak notifications
+
+`src/streak/notificationPlan.ts` builds these like Duolingo does: one action keeps the streak, and the "keep going" and "plan still open" notes cover the rest of the plan once the day already counts. They are scheduled with Android alarms, so they fire even if the app is closed and are re-armed after a reboot. They look 6 days ahead and are projected with the streak engine as if nothing more gets done, so "at risk" and "repair" only appear when true.
+
+| When | Condition | Message |
+|---|---|---|
+| Usual time (median of the last 7 finishes, else 19:00) | Nothing done today | Reminder with today's first action |
+| 21:30 | Nothing done and the streak is above 0 | Streak at risk |
+| 2 hours after the first action (not before the usual time, and only if before 21:30) | 1 of N done | Momentum, such as "1 down, 2 to go" |
+| 21:30 | Some but not all done | "x of N done today" |
+| 09:00 | Freeze used, or streak paused | Freeze or repair note |
+| 11:00 | Away for 2 or 5 days | Gentle come-back note |
+| Usual time | New user, days 1 and 2 only | Invite |
+
+| Limit on these | Value |
+|---|---|
+| Per day | At most 2 (`MAX_REMINDERS_PER_DAY`) |
+| Quiet hours | 22:00 to 08:00 |
+| Each type | Has its own switch in Settings |
+
+Every notification speaks as Suki, with action buttons.
 
 **The brainrot box** (`BrainrotBox.kt`) is the app's main check-in. When the session's brainrot minutes reach the limit, a card with the camel opens over Instagram, YouTube or TikTok and blocks the feed until the user picks one of two buttons:
 
 | Button | Result |
 |---|---|
-| Take a break | Closes the box and goes to the home screen |
+| Take a break | Closes the box and opens the Breaks hub (`sukoon://breaks`), where Suki suggests a game (section 5a) |
 | Keep watching | Closes the box |
 
 The card shows the session's brainrot or AI-made minutes, the limit, and why 10 minutes is the starting point: in Chiossi et al. (CHI 2023, 60 adults), 10 minutes of TikTok lowered how often people remembered a planned task from 80 % to 49 %, and a review of 71 studies (Nguyen et al., Psychological Bulletin 2025) links heavy short-video use with weaker attention and self-control. It is an accessibility overlay, so it needs no extra permission. It closes when the user goes to another app or the service stops. If it cannot open, for example because no target app is in front, a notification is sent instead.
 
-A video counts toward the level when it is brainrot or AI-made (`Labels.isRot`). Minutes count when a video is stored and again when a model relabels it later (`WellbeingWatch.onRelabel`), so brainrot or AI found by SmolVLM2 or Gemma also counts toward the session level and can open the box. A session ends after a 10 minute gap.
+A video counts toward the level when it is brainrot or AI-made (`Labels.isRot`). Minutes count when a video is stored and again when a model relabels it later (`WellbeingWatch.onRelabel`), so brainrot or AI found by SmolVLM2 also counts toward the session level and can open the box. A session ends after a 10 minute gap.
 
-Check-ins come straight from the accessibility service, so they work with the app swiped away. All thresholds live in `.env`.
+All thresholds have a default in `.env`.
+
+## 5a. Breaks with Suki
+
+A break is a short game that gives the user something else to do with their hands and eyes after scrolling. The app calls them breaks, never brain training. Each game links to the verified studies behind it (`src/breaks/catalog.ts`, `docs/RESEARCH.md`). The code is in `src/breaks`: `engine.ts` holds the pure functions (suggestion, level, round), so it has unit tests and no I/O.
+
+### The four games
+
+| Game | What the user does | About |
+|---|---|---|
+| Oasis Blocks | Fit falling pieces into a grid and clear rows toward a target | 3 min |
+| Breathe with Suki | Follow a slow breathing guide (4 s in, 6 s out) | 2 min |
+| Stretch break | Three guided stretches, each held with a countdown | 2 min |
+| Find Suki | Find Suki and hidden items in a desert scene | 1 min |
+
+### Which game Suki suggests
+
+`suggestBreaks` adds points per game from the user's own numbers. The highest score wins, and the two strongest reasons are shown with the measured number behind each.
+
+| Situation | Game | Points |
+|---|---|---|
+| Session brainrot at or above the limit (at half the limit: half the points) | Oasis Blocks | +3 (+1.5) |
+| Videos today at 80% or more of the limit | Oasis Blocks | +1.5 |
+| Session 15 min or longer (8 min: half) | Stretch | +3 (+1.5) |
+| Screen time at 80% or more of the limit | Stretch | +1.5 |
+| Movement goal | Stretch | +0.5 |
+| Late night, 23:00 to 05:00 | Breathe | +4 (Oasis Blocks -3, Stretch and Find Suki -1) |
+| Sleep goal and after 21:00 | Breathe | +2.5 |
+| Always | Breathe +0.5, Find Suki +0.3 | |
+| Session 10 min or longer with 5 or more brainrot minutes | Find Suki | +2 |
+| Never played | That game | +0.4 |
+| Usually finished (70% or more of the last 8 rounds) | That game | +1.2 x rate |
+| Finished under 70% | That game | +2 x (rate - 0.5) |
+| Played last time | That game | -1.5 |
+
+### Levels and rounds
+
+Each game has a level from 1 to 10, starting at 2. The level is a staircase over the game's last 20 rounds: a round scored 0.7 or more raises it by one, a quit or a round with nothing done lowers it by one. Late at night every game except Breathe is eased by 2. Every round is built fresh from a random seed.
+
+| Game | Round at a given level |
+|---|---|
+| Breathe | 5 + level breaths, at most 12. 4 s in, 6 s out |
+| Stretch | 3 stretches, held 20 s + 5 s for every 3 levels, at most 40 s. At night only gentle seated stretches |
+| Find Suki | 2 + level/2 hidden items, at most 7, in 60 s. The items shrink as the level rises |
+| Oasis Blocks | A 6 x 6 grid (7 from level 4, 8 from level 8). Target of 2 + level/2 rows, at most 8. Some cells start filled. Harder pieces from level 3 and from level 7. 180 s |
+
+### History
+
+Every round is saved on the phone in the `break_sessions` table (cleared with "delete all data"). It never leaves the phone.
+
+| Column | Meaning |
+|---|---|
+| `game` | `oasis_blocks`, `breathe`, `stretch` or `find_suki` |
+| `started_at`, `duration_s` | When it started and how long it lasted |
+| `completed` | 1 if finished, 0 if the user quit |
+| `level` | The level of that round |
+| `score` | 0 to 1 (rows cleared of the target, items found, breaths done) |
+| `trigger` | Where the user came from: box, notification, today or tab |
+
+### Where breaks start
+
+| Entry point | What happens |
+|---|---|
+| Brainrot box, Take a break | Opens `sukoon://breaks` on the Breaks hub (the app registers the `sukoon://` link, see `linking` in `App.tsx`) |
+| Suki's notifications, Take a break | Same link, with the trigger `notification` |
+| Today, "Breaks with Suki" | Suki's pick plus 3 shortcuts to the other games |
+| Breaks tab | The hub inside the tab bar. A game opens with the trigger `tab` |
+
+## 5b. Daily Quran verse
+
+An optional verse for Muslim users. It is off by default.
+
+| Item | Value |
+|---|---|
+| Opt-in | A user chooses "Yes, show me a verse" in the setup step after Readiness, or turns it on in Settings under "For Muslim users". The setting is `faithVerse`, default `false` |
+| Privacy | Phone only. The setting and the verse history are never synced, never sent to Gemini and never in notifications. The profile does not hold it |
+| Text | A curated list of up to 35 verses in 8 themes (calm, moderation, speech, gratitude, hope, patience, time, rest) in `src/faith/verses.ts`, generated by `scripts/make-verses.mjs` and checked word for word |
+| Sources and license | Arabic from the Tanzil Quran Text (Uthmani, version 1.1), CC BY 3.0, copied verbatim, with Tanzil's notice kept. English translation by Pickthall (1930), public domain. The Arabic is shown in the Amiri font (OFL) |
+| How a verse is picked | `pickVerse` in `src/faith/pick.ts`, from today's data, first match wins: high brainrot (theme time), after 21:00 (rest), streak paused (patience, then hope), all actions done (gratitude), sleep goal (rest). Otherwise the theme rotates by day. The code only picks a verse; it never writes or changes verse text |
+| Fixed for the day | The first pick of the day is stored and kept, using a seed from the day |
+| No repeat | A verse shown is not shown again for 14 days (30 days of history kept) |
+| Where it shows | The Today card, the Breathe and Stretch result screens, and one English line in the brainrot box |
 
 ## 6. Accounts and sign-in
 
-Sukoon needs an account before setup. Accounts use **email and password** through Supabase Auth: no email confirmation, no social sign-in, and no password reset in the app yet. A user who forgets their password can be helped from the dashboard (Authentication → Users). Builds without cloud keys (development) have no accounts and go straight to setup.
+Sukoon needs a way in before setup. There are two: an account with **email and password** through Supabase Auth, or **guest mode**, an anonymous Supabase user. **Confirm email** is on, so a new email address has to be confirmed by a link. There is no social sign-in and no password reset in the app yet. A user who forgets their password can be helped from the dashboard (Authentication, then Users). Builds without cloud keys (development) have no accounts and go straight to setup.
 
 ### Pieces and where they run
 
@@ -550,20 +691,30 @@ Sukoon needs an account before setup. Accounts use **email and password** throug
 | Supabase Auth (GoTrue) | Supabase cloud | Stores accounts and password hashes, issues access tokens (1 hour) and refresh tokens |
 | `supabase-js` client | Phone (`src/sync/client.ts`) | Signs in, keeps the session and refreshes it before it expires |
 | Encrypted session store | Phone (`src/auth/secureStorage.ts`) | The session is encrypted with a random AES key; the key is in the Android Keystore (`expo-secure-store`), the encrypted session in AsyncStorage |
-| `AuthProvider` | Phone (`src/auth/AuthProvider.tsx`) | One source of truth for signed in or out: sign up, log in, log out, change password, delete account |
+| `AuthProvider` | Phone (`src/auth/AuthProvider.tsx`) | One source of truth for signed in or out: continue as guest, sign up, log in, log out, change password, finish a sign-up from a link, resend the email, delete account |
+| `AuthLinkHandler` and `src/auth/callback.ts` | Phone (`App.tsx`) | Catches the confirmation link `sukoon://auth/callback` and finishes the sign-in (below) |
 | Row-level security | Supabase Postgres | Every table only returns or accepts rows where `user_id = auth.uid()` |
-| Edge functions | Supabase | `generate-plan` and `delete-account` check the access token (`verify_jwt`) and act only for that user |
+| Edge functions | Supabase | `generate-plan`, `model-url` and `delete-account` check the access token and act only for that user. Guests have a token too |
 
 ### Where the app starts
 
 | State | First screen |
 |---|---|
 | No cloud keys in this build | Welcome, then setup without accounts (Today once set up) |
-| Signed out | Welcome: Create account, or I already have an account |
-| Signed in, setup done on this phone | Today |
-| Signed in, setup not done | Setup from the goals |
+| Signed out | Welcome: Create account, I have an account, or Continue as a guest |
+| Signed in (or guest), setup done on this phone | Today |
+| Signed in (or guest), setup not done | Setup from the goals |
 
-An anonymous session left by an older build counts as signed out.
+### Guest mode
+
+**Continue as a guest** calls `signInAnonymously`. The guest is a real Supabase user with its own user id, so plans, daily totals and sync all work. The guest's session is encrypted on the phone like any other.
+
+| Step | What happens |
+|---|---|
+| Save your progress | In Settings, Account. The guest adds an email and password. The app calls `updateUser` with the redirect `sukoon://auth/callback`, so the account **keeps the same user id** and every plan and total stays |
+| Confirm | Supabase sends a link. Until it is opened, the guest stays a guest, signed in. Opening the link makes the account real |
+| Create account on Welcome | Same upgrade if a guest session already exists |
+| A failed upgrade | A typo, a dropped connection or a refused address never signs the guest out. The guest stays signed in and sees the reason |
 
 ### Sign up and log in
 
@@ -572,27 +723,59 @@ sequenceDiagram
   participant U as User
   participant A as App (AuthProvider)
   participant S as Supabase Auth
+  participant M as Email
   participant DB as Postgres (row-level security)
   U->>A: email and password
-  A->>S: signUp, or signInWithPassword
+  A->>S: signUp (or updateUser for a guest), redirect sukoon://auth/callback
+  S->>M: confirmation email
+  S-->>A: no session yet (confirm_email)
+  U->>M: opens the link on this phone
+  M->>A: sukoon://auth/callback?code=...
+  A->>S: exchangeCodeForSession (PKCE)
   S-->>A: session (access and refresh token, user id)
   A->>A: store the session encrypted
-  alt Log in
-    A->>DB: read my profile
-    DB-->>A: goals, setup answers, settings
-    A->>A: write them locally, then the phone steps
-  else Sign up
-    A->>A: setup (goals, questions, permissions)
-    A->>DB: save my profile
-  end
+  A->>DB: save my profile
 ```
 
-After either one, `routeAfterAuth` (`src/auth/afterAuth.ts`) decides where to go:
-- **Setup already finished on this phone:** straight to Today. This happens when an older anonymous install signs up; that same anonymous user becomes the real account, keeping its plans and totals.
-- **Log in with a finished profile** (a new phone or a reinstall): goals, answers and settings are restored, then only the phone steps are left: Permissions, Model and Apps. Those belong to the phone, not the account.
+Log in uses `signInWithPassword`, needs no email, and reads the profile back instead.
+
+**The confirmation link.** The Supabase client uses the PKCE flow (`flowType: 'pkce'`). The email link opens `sukoon://auth/callback`, which is on Supabase's allowed redirect list. React Navigation ignores it (`linking.filter` in `App.tsx`) and `AuthLinkHandler` takes it instead. `parseAuthCallback` (`src/auth/callback.ts`) reads it as one of: a `code` (PKCE, exchanged with `exchangeCodeForSession`), a pair of tokens (an older implicit link, set with `setSession`), or an error. Each link is handled once. On success `routeAfterAuth` runs. On a bad or expired link, someone signed out goes back to Welcome, and a guest stays where they are and can send a new link from Settings.
+
+```mermaid
+flowchart TD
+  A[Welcome] --> B[Continue as a guest]
+  A --> C[Create account]
+  A --> D[Log in]
+  B --> E[Anonymous user, setup, Today]
+  E --> F[Settings: Save your progress]
+  F --> G[Email sent, Check your inbox]
+  C --> G
+  G --> H[Link opens sukoon://auth/callback]
+  H --> I[Same user id, plans kept, Today]
+  D --> J[Profile restored, phone steps: verse, permissions, model, apps]
+```
+
+After sign-in, `routeAfterAuth` (`src/auth/afterAuth.ts`) decides where to go:
+- **Setup already finished on this phone:** straight to Today. A guest who saves their progress keeps their plans and totals, because the user id does not change.
+- **Log in with a finished profile** (a new phone or a reinstall): goals, answers and settings are restored, then only the phone steps are left: the verse step, Permissions, Model and Apps. Those belong to the phone, not the account.
 - **Otherwise:** setup from the goals.
 
-Checks before sending (`src/auth/validate.ts`): an email that looks like an address, and a password of at least 8 characters on sign up. Supabase errors become plain messages: wrong email or password, already registered, too weak, too many tries, or no connection.
+Checks before sending (`src/auth/validate.ts`): an email that looks like an address, and a password of at least 8 characters on sign up. Supabase errors become plain messages:
+
+| Case | When |
+|---|---|
+| Wrong email or password | Log in fails |
+| Already registered | Sign up with an address that has an account |
+| Invalid email | Supabase refuses the address |
+| Weak password, same password | Too weak, or unchanged on a password change |
+| Link expired | The link was used already or is old. Send a new one and open it on this phone |
+| Email limit | Supabase's built-in mailer sends only a few emails an hour (`over_email_send_rate_limit`). The message says to try again in an hour or keep going as a guest |
+| Too many tries | Any other rate limit or HTTP 429 |
+| Sign-ups off, guests off | The switch is off in Supabase |
+| Confirm email | The account is waiting for its link. The user sees "Check your inbox" |
+| No connection | Network error |
+
+A guest never loses their session to one of these errors.
 
 ### The profile
 
@@ -602,8 +785,8 @@ The `profiles` row (owner-only) holds what follows the user to a new phone. The 
 |---|---|
 | Goals, setup answers, language | Data sources (capture, usage, health) |
 | Reminder time, quiet hours, notification types | Health Connect choices |
-| Daily video and screen time limits, check-in switches | The selected model, downloads, Wi-Fi only |
-| Whether setup was finished | The plan's brainrot limit (it comes back with the next plan) |
+| All six limits, the plan's numbers and which limits the user set (section 4), check-in switches | The selected model, downloads, Wi-Fi only |
+| Whether setup was finished | The Quran verse switch (phone only, section 5b) |
 
 The app saves the profile 1.5 seconds after any of these settings changes (`AppState.update`), which includes finishing setup. It reads the profile back after log in. Values read back are checked one by one, and anything malformed is skipped. Plans and daily totals were already stored per user, so they need nothing extra.
 
@@ -628,11 +811,13 @@ The app saves the profile 1.5 seconds after any of these settings changes (`AppS
 
 | Setting | Value |
 |---|---|
-| Email provider | On; **Confirm email** off |
+| Email provider | On; **Confirm email** on |
+| Redirect URL | `sukoon://auth/callback` is on the allowed list |
 | Minimum password length | 8 (matches `MIN_PASSWORD`) |
-| Anonymous sign-ins | Off once every install has the account build |
+| Anonymous sign-ins | On (guest mode) |
+| Mailer | Supabase's built-in mailer, which allows only a few emails an hour |
 
-The same settings are in `supabase/config.toml` for a local stack. The app sends no emails, so no email service (SMTP) is needed.
+The values above are for the hosted project. `supabase/config.toml` is for a local stack only and still has email confirmation and anonymous sign-ins switched off, so a local stack behaves differently until it is changed.
 
 ## 7. Privacy in one table
 
@@ -649,12 +834,29 @@ The same settings are in `supabase/config.toml` for a local stack. The app sends
 | Last plan's results (task titles the planner wrote, done or not, measured steps and screen minutes) | phone (sent with each plan request, not stored in the cloud) | kept with the actions |
 | Daily totals (no distress) | Supabase, behind row-level security | until the account is deleted |
 | Plan text | Supabase and phone | kept |
+| Daily verse setting and the verses shown | phone only (`kv` in `sukoon.db`). Never synced, never sent to Gemini, never in a notification | until log out or delete all data |
+| Break history (`break_sessions`) | phone only | until log out or delete all data |
+| Guest data (an anonymous Supabase user) | The same as a signed-in user: totals and plans in Supabase behind row-level security, the session encrypted on the phone. No email is stored | until the account is deleted. Saving progress adds an email to the same user |
+| Model download links | Not stored. `model-url` returns a SmolVLM2 link held as a Supabase secret. The app keeps the link in memory only. Nothing is in the APK | the link expires; the secrets stay on the server |
 
-**Delete account** in Settings deletes the account and everything stored in it, then this phone's data and both models. **Log out** clears this phone's personal data but keeps the account and the models. Both on-device models run entirely on the phone, so screenshots and captions never leave it for classification.
+**Delete account** in Settings deletes the account and everything stored in it, then this phone's data and the model. **Log out** clears this phone's personal data but keeps the account and the model. SmolVLM2 runs entirely on the phone, so screenshots and captions never leave it for classification.
+
+## 7a. Release signing
+
+The release keystore lives outside the repo, in the developer's own `~/.gradle/gradle.properties`, under the property names `SUKOON_UPLOAD_STORE_FILE`, `SUKOON_UPLOAD_STORE_PASSWORD`, `SUKOON_UPLOAD_KEY_ALIAS` and `SUKOON_UPLOAD_KEY_PASSWORD`. The passwords are never written in the repo, the docs or the logs.
+
+`plugins/withReleaseSigning.js` is an Expo config plugin. At prebuild it adds a `release` signing config to `android/app/build.gradle` (the `android/` folder is generated and git-ignored) and points the release build type at it. Running prebuild twice adds nothing twice.
+
+| Situation | Result |
+|---|---|
+| `SUKOON_UPLOAD_STORE_FILE` is set and the file exists | The release build is signed with the release key |
+| It is missing (teammates, CI) | The release build falls back to the debug key, so it still builds, and Gradle prints a warning |
+
+A build signed with the debug key is for testing only.
 
 ## 8. Test results on a real phone
 
-These are earlier measurements, kept for history. They predate the current two-label SmolVLM2 and Gemma setup and were not measured on every phone. Use the Evals screen (section 3.12) for current numbers on a given phone. The most recent command-line comparison is in [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
+These are earlier measurements, kept for history. They predate the current SmolVLM2-only setup and were not measured on every phone. Gemma, which some of them used, has since been removed from the app. Use the Evals screen (section 3.11) for current numbers on a given phone. The most recent command-line comparison is in [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
 
 Phone: Realme RMX5303, Android 15, 8 GB RAM. 48 captures from Instagram, YouTube and TikTok, labelled by hand and scored with `EvalReceiver` (run with `adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.EvalReceiver`).
 
@@ -676,7 +878,7 @@ The run was stopped after 32 of the 48 captures to save time. 21 of the 32 were 
 
 ### Focus mode with Gemma 3 1B (two flags only)
 
-Focus mode asks the model only two things: is it brainrot, and is it AI-made. This experiment tried Gemma 3 1B int4 (0.55 GB, text only, `MODEL_FILE=gemma3-1b-it-int4.task`) for this. The app has since gone back to Gemma 3n with screenshots, because the text-only model missed most brainrot and AI videos when the giveaways were removed from their text. It was scored on 14 labelled cases on the test phone's CPU (`--es mode cases`, cases in `files/eval_cases.jsonl`, an optional prompt override in `files/flags_prompt.txt`).
+Focus mode asks the model only two things: is it brainrot, and is it AI-made. This experiment tried Gemma 3 1B int4 (0.55 GB, text only, `MODEL_FILE=gemma3-1b-it-int4.task`) for this. The app later moved to Gemma 3n with screenshots, because the text-only model missed most brainrot and AI videos when the giveaways were removed from their text. The app now uses SmolVLM2 only. It was scored on 14 labelled cases on the test phone's CPU (`--es mode cases`, cases in `files/eval_cases.jsonl`, an optional prompt override in `files/flags_prompt.txt`).
 
 | Prompt tried | Brainrot right | AI right | False positives | Time per video |
 |---|---|---|---|---|

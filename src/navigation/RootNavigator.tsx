@@ -2,7 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarCheck, ChartColumn, Gauge, Settings as SettingsIcon } from 'lucide-react-native';
+import { CalendarCheck, ChartColumn, Gauge, Leaf, Settings as SettingsIcon } from 'lucide-react-native';
 
 import { t } from '../i18n';
 import AppsScreen from '../screens/setup/AppsScreen';
@@ -14,6 +14,7 @@ import BreakHubScreen from '../screens/breaks/BreakHubScreen';
 import BreakScreen from '../screens/breaks/BreakScreen';
 import EditGoalsScreen from '../screens/EditGoalsScreen';
 import EvalsScreen from '../screens/EvalsScreen';
+import FaithScreen from '../screens/setup/FaithScreen';
 import FeedScreen from '../screens/FeedScreen';
 import GoalsScreen from '../screens/setup/GoalsScreen';
 import InsightsScreen from '../screens/InsightsScreen';
@@ -48,6 +49,7 @@ function SetupNavigator() {
       <SetupStack.Screen name="Goals" component={GoalsScreen} />
       <SetupStack.Screen name="Baseline" component={BaselineScreen} />
       <SetupStack.Screen name="Readiness" component={ReadinessScreen} />
+      <SetupStack.Screen name="Faith" component={FaithScreen} />
       <SetupStack.Screen name="Permissions" component={PermissionsScreen} />
       <SetupStack.Screen name="Model" component={ModelScreen} />
       <SetupStack.Screen name="Apps" component={AppsScreen} />
@@ -59,8 +61,14 @@ const ICONS = {
   Today: CalendarCheck,
   Insights: ChartColumn,
   Feed: Gauge,
+  BreaksTab: Leaf,
   Settings: SettingsIcon,
 } as const;
+
+/** The games hub as a tab: always one tap away, not only after a check-in. */
+function BreaksTab() {
+  return <BreakHubScreen embedded />;
+}
 
 function TabNavigator() {
   // Room for the system navigation bar (3-button or gesture), which differs per phone.
@@ -107,6 +115,11 @@ function TabNavigator() {
         name="Feed"
         component={FeedScreen}
         options={{ title: t.tabs.feed, tabBarAccessibilityLabel: t.tabs.feed }}
+      />
+      <Tabs.Screen
+        name="BreaksTab"
+        component={BreaksTab}
+        options={{ title: t.tabs.breaks, tabBarAccessibilityLabel: t.tabs.breaks }}
       />
       <Tabs.Screen
         name="Settings"

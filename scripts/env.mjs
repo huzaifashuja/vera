@@ -23,5 +23,5 @@ export function loadEnv() {
       out[key] = value;
     }
   }
-  return { ...out, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k in out || k === 'HF_TOKEN')) };
+  return { ...out, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k in out)) };
 }

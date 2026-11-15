@@ -1,4 +1,6 @@
+import { config } from '../config';
 import { loadSettings, saveSetting, type Settings } from '../db/settings';
+import { withTimeout } from '../utils/devLog';
 import { ensureSession, getSupabase } from './client';
 import { profileFromSettings, settingsFromProfile } from './profileMap';
 
@@ -14,13 +16,16 @@ export async function pushProfile(): Promise<boolean> {
   if (!supabase || !userId) return false;
   try {
     const settings = await loadSettings();
-    const { error } = await supabase
-      .from('profiles')
-      .upsert({ user_id: userId, ...profileFromSettings(settings), updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-    if (error) console.log(`[profile] save failed: ${error.message}`);
+    const { error } = await withTimeout(
+      supabase
+        .from('profiles')
+        .upsert({ user_id: userId, ...profileFromSettings(settings), updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
+      config.requestTimeoutMs,
+    );
+    if (error) console.warn(`[profile] save failed: ${error.message}`);
     return !error;
   } catch (e) {
-    console.log(`[profile] save failed: ${String(e)}`);
+    console.warn(`[profile] save failed: ${String(e)}`);
     return false;
   }
 }
@@ -34,11 +39,14 @@ export async function pullProfile(): Promise<{ onboardingDone: boolean } | null>
   const userId = await ensureSession();
   if (!supabase || !userId) return null;
   try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('goals, language, baseline, settings, onboarding_done')
-      .eq('user_id', userId)
-      .maybeSingle();
+    const { data, error } = await withTimeout(
+      supabase
+        .from('profiles')
+        .select('goals, language, baseline, settings, onboarding_done')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      config.requestTimeoutMs,
+    );
     if (error || !data) return null;
     const { settings, onboardingDone } = settingsFromProfile(data);
     for (const key of Object.keys(settings) as (keyof Settings)[]) {
@@ -46,7 +54,7 @@ export async function pullProfile(): Promise<{ onboardingDone: boolean } | null>
     }
     return { onboardingDone };
   } catch (e) {
-    console.log(`[profile] restore failed: ${String(e)}`);
+    console.warn(`[profile] restore failed: ${String(e)}`);
     return null;
   }
 }

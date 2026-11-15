@@ -13,12 +13,11 @@ import {
   Moon,
   Smartphone,
   Sparkles,
-  Leaf,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import AccessibilityReader from '../../modules/accessibility-reader';
-import { getActionsForDay, setActionDone, type ActionRow } from '../db/actions';
+import { getActionsForDay, getPlanDays, setActionDone, type ActionRow } from '../db/actions';
 import { getDailyHealth } from '../db/health';
 import { getPlanForDay } from '../db/plans';
 import type { DayMeasures } from '../plan/dayMetrics';
@@ -39,9 +38,10 @@ import { limitValue } from '../plan/limits';
 import { Reveal } from '../ui/Atmosphere';
 import { Card } from '../ui/Card';
 import { IconBadge } from '../ui/IconBadge';
-import { StreakHero } from '../ui/StreakHero';
+import { StreakHero, type DayProgress } from '../ui/StreakHero';
 import { Chip, ListGroup, ListItem, SectionHeader, StatTile, TileGrid } from '../ui/Widgets';
-import { navigationRef } from '../navigation/types';
+import { BreaksToday } from './today/BreaksToday';
+import { VerseToday } from './today/VerseToday';
 
 const GOAL_ICON: Record<GoalKey, LucideIcon> = {
   movement: Activity,
@@ -55,6 +55,8 @@ type Loaded = {
   actions: ActionRow[];
   state: StreakState;
   strip: StripDay[];
+  /** Planned and done actions per day for the week strip. */
+  progress: Record<string, DayProgress>;
   note: string;
   screenMin: number | null;
   steps: number | null;
@@ -105,14 +107,18 @@ export default function TodayScreen() {
     try {
       const today = dayKey(new Date());
       if (settings.goals.length > 0) await ensureTodayActions();
-      const [actions, result, plan, nums, deviceMin, rot] = await Promise.all([
+      const [actions, result, plan, nums, deviceMin, rot, pastDays] = await Promise.all([
         getActionsForDay(today),
         recomputeStreak(),
         getPlanForDay(today),
         todayNumbers(today),
         AccessibilityReader.getDeviceScreenTime(today).catch(() => null),
         loadBrainrotToday(today),
+        getPlanDays(today, 7).catch(() => []),
       ]);
+      const progress: Record<string, DayProgress> = {};
+      for (const p of pastDays) progress[p.day] = { done: p.done ?? 0, planned: p.planned };
+      progress[today] = { done: actions.filter((a) => a.done_at != null).length, planned: actions.length };
       const source = actions[0]?.source;
       const note = plan?.plan.note || (source === 'starter' ? t.starter.note : '');
       setView({
@@ -121,6 +127,7 @@ export default function TodayScreen() {
           actions,
           state: result.state,
           strip: buildStrip(result.outcomes, today),
+          progress,
           note,
           ...nums,
           rot,
@@ -206,7 +213,6 @@ export default function TodayScreen() {
           reelLimit={settings.reelDailyLimit}
           brainrotLimit={limitValue(settings, 'brainrot_minutes')}
           onFeed={() => navigation.navigate('Feed' as never)}
-          onBreak={() => navigationRef.navigate('Breaks', { trigger: 'today' })}
         />
       )}
     </Screen>
@@ -232,7 +238,6 @@ function Ready({
   onToggle,
   onChooseGoals,
   onInsights,
-  onBreak,
   reelLimit,
   brainrotLimit,
   onFeed,
@@ -245,13 +250,12 @@ function Ready({
   onToggle: (a: ActionRow) => void;
   onChooseGoals: () => void;
   onInsights: () => void;
-  onBreak: () => void;
   reelLimit: number;
   brainrotLimit: number;
   onFeed: () => void;
   goals: GoalKey[];
 }) {
-  const { state, strip, actions, note, screenMin, steps, reels, measures, rot } = data;
+  const { state, strip, progress, actions, note, screenMin, steps, reels, measures, rot } = data;
   const paused = state.status === 'paused';
   const doneCount = actions.filter((a) => a.done_at != null).length;
   const untilDay = state.repairUntilDay ? weekdayName(state.repairUntilDay) : null;
@@ -287,7 +291,7 @@ function Ready({
   return (
     <View style={styles.gap}>
       <Reveal index={0}>
-        <StreakHero state={state} strip={strip} done={doneCount} total={actions.length} />
+        <StreakHero state={state} strip={strip} done={doneCount} total={actions.length} progress={progress} />
       </Reveal>
 
       {tip ? (
@@ -300,6 +304,14 @@ function Ready({
           />
         </Reveal>
       ) : null}
+
+      {/* The opt-in daily verse (src/faith); nothing renders unless the user chose it. */}
+      <VerseToday
+        revealIndex={1}
+        streakPaused={paused}
+        brainrotHigh={hasCapture && rot.minutes >= brainrotLimit}
+        dayComplete={actions.length > 0 && doneCount === actions.length}
+      />
 
       {actions.length === 0 ? (
         <Reveal index={2} style={[styles.sectionHead, styles.gap]}>
@@ -382,18 +394,10 @@ function Ready({
             />
           ) : null}
         </TileGrid>
-        {/* Suki's breaks: she picks a short reset for this moment (src/screens/breaks). */}
-        <ListGroup>
-          <ListItem
-            icon={Leaf}
-            fg={color.brassInk}
-            bg={color.brassSoft}
-            title={t.today.breakRow}
-            subtitle={t.today.breakRowHint}
-            onPress={onBreak}
-            chevron
-          />
-        </ListGroup>
+      </Reveal>
+      {/* Suki's breaks: her pick for this moment plus the other games (src/screens/today). */}
+      <Reveal index={actions.length + 4} style={styles.gap}>
+        <BreaksToday />
       </Reveal>
     </View>
   );

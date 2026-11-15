@@ -15,6 +15,8 @@ export type SetupParamList = {
   Goals: undefined;
   Baseline: undefined;
   Readiness: { habits: HabitAnswers };
+  /** Optional: the daily Quran verse preference (src/faith). */
+  Faith: undefined;
   Model: undefined;
   Permissions: undefined;
   Apps: undefined;
@@ -24,6 +26,8 @@ export type TabParamList = {
   Today: undefined;
   Insights: undefined;
   Feed: undefined;
+  /** The games hub as a tab (the same screen as the Breaks route, without the close button). */
+  BreaksTab: undefined;
   Settings: undefined;
 };
 

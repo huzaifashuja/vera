@@ -1,5 +1,5 @@
 // Builds the Sukoon mark as clean tapered strokes and writes assets/brand/sukoon-mark.json.
-// Each shape is a centre line plus a width that swells and tapers to a point, so the outlines are
+// The left half is drawn and mirrored, so the mark is exactly symmetric. Each shape is a centre line plus a width that swells and tapers to a point, so the outlines are
 // smooth and every shape keeps a clear gap from its neighbours. Frame: 100 x 100, centre 50,50.
 // Run: node scripts/make-mark.mjs (then node scripts/make-brand.mjs for the icons).
 import { writeFileSync } from 'node:fs';
@@ -56,32 +56,41 @@ function stroke(curve, width) {
   return 'M' + pts.map(([x, y]) => `${f(x)} ${f(y)}`).join(' L') + ' Z';
 }
 
+/** Mirror a curve across the vertical centre line, so both halves are exactly alike. */
+const mirror = (curve) => (t) => {
+  const [x, y] = curve(t);
+  return [100 - x, y];
+};
+
+// Left half; the right half is its mirror image. Rings leave a small gap at the top and a wider
+// one at the bottom, where the two swooshes meet.
+const leftRing = arc(41, 260, 108);
+const leftSwoosh = chain(
+  cubic([31, 21], [22, 30], [18, 42], [25, 52]),
+  cubic([25, 52], [32, 61], [44, 64], [47.2, 82]),
+);
+const upperFlame = cubic([44, 22], [43.5, 31], [37, 39], [28, 46]);
+const lowerFlame = cubic([18.5, 59], [19, 67.5], [25.5, 74], [33.5, 79.5]);
+
+const ring = swell(8.6, 0.4, 0.4);
+const swoosh = swell(7.6, 0.2, 0.32);
+const flameUp = swell(5.8, 0.5, 0.32);
+const flameLow = swell(4.6, 0.5, 0.45);
+
 const dark = [
-  // Left ring: from the top round the left side to the bottom, thickest on the left.
-  stroke(arc(41, -95, -250), swell(8, 0.45, 0.35)),
-  // Right ring: from the upper right round the right side to the bottom.
-  stroke(arc(41, -55, 96), swell(8, 0.35, 0.4)),
-  // Left swoosh: down the inside of the left ring, then across to the centre.
-  stroke(
-    chain(cubic([30, 21], [21, 30], [17, 42], [24, 51]), cubic([24, 51], [31, 60], [44, 62], [47, 79])),
-    swell(7, 0.18, 0.3),
-  ),
-  // Right swoosh: from inside the right ring, down and across to the centre.
-  stroke(
-    chain(cubic([83, 41], [80, 52], [68, 55], [60, 62]), cubic([60, 62], [52, 69], [52, 76], [54, 86])),
-    swell(7, 0.2, 0.3),
-  ),
+  stroke(leftRing, ring),
+  stroke(mirror(leftRing), ring),
+  stroke(leftSwoosh, swoosh),
+  stroke(mirror(leftSwoosh), swoosh),
 ];
 
 const rose = [
   // Upper flames, pointed at the top and rounder at the foot.
-  stroke(cubic([45, 23], [44, 32], [37, 39], [28, 46]), swell(5.4, 0.5, 0.3)),
-  stroke(cubic([57, 23], [58, 32], [65, 39], [74, 46]), swell(5.4, 0.5, 0.3)),
-  // A thin arc at the top right, inside the right ring.
-  stroke(arc(34.5, -84, -34), swell(4.4, 0.5, 0.5)),
+  stroke(upperFlame, flameUp),
+  stroke(mirror(upperFlame), flameUp),
   // Lower flames along the inside of the rings.
-  stroke(cubic([19, 60], [19, 68], [26, 74], [34, 80]), swell(3.8, 0.5, 0.5)),
-  stroke(cubic([81, 60], [81, 68], [74, 74], [66, 80]), swell(3.8, 0.5, 0.5)),
+  stroke(lowerFlame, flameLow),
+  stroke(mirror(lowerFlame), flameLow),
 ];
 
 const mark = {
@@ -92,7 +101,7 @@ const mark = {
   colors: { dark: '#2E2420', rose: '#C4968C', sphereLight: '#E9D3AE', sphereDark: '#A97F52', background: '#F4EFEA' },
   dark,
   rose,
-  sphere: { cx: 51, cy: 47, r: 7.2 },
+  sphere: { cx: 50, cy: 47, r: 7.4 },
 };
 writeFileSync(join(root, 'assets/brand/sukoon-mark.json'), JSON.stringify(mark, null, 2));
 console.log('wrote assets/brand/sukoon-mark.json');

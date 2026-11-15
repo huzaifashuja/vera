@@ -44,6 +44,9 @@ export const breaks = {
   hub: {
     subtitle: 'A short break to reset after scrolling.',
     close: 'Close breaks',
+    recentTitle: 'Your recent breaks',
+    recentRow: (level: number, finished: boolean, when: string) =>
+      `${finished ? 'Finished' : 'Stopped early'} at level ${level}, ${when}.`,
     /** What Suki says, by the break she picked. */
     suki: {
       oasis_blocks: 'How about a small puzzle for a few minutes? Then see how the pull to scroll feels.',

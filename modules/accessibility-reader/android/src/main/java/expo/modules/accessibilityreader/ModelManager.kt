@@ -5,7 +5,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -20,27 +19,29 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONObject
 
 /**
- * Downloads model packs to filesDir/models: Gemma 3n (one .task file) and SmolVLM2 (two GGUF files).
+ * Downloads the SmolVLM2 model pack (two GGUF files) to filesDir/models.
  * - Resumes with HTTP Range after any break (Wi-Fi drop, app killed, phone restarted).
  * - On a network error it waits and retries with backoff, and retries at once when a network returns.
  * - Checks free space first, and honours Wi-Fi only (except for the dev computer over adb reverse).
  * - Files are checked when they finish (size, file type, and SHA-256 when one is configured).
- * URLs and the Gemma token come from .env through setConfig.
+ * Links come from the model-url edge function with the signed-in user's access token (pushed from JS
+ * through setConfig), so the APK holds no download token and no private link. A signed link that
+ * expires mid-download (403, 410 or 400) is asked for again and the file resumes with Range.
+ * Development: a MODEL_URL in .env that points at the dev computer (npm run model:serve) is used directly.
  */
 object ModelManager {
-  const val GEMMA = "gemma"
   const val SMOLVLM = "smolvlm"
-  val PACKS = listOf(SMOLVLM, GEMMA)
+  val PACKS = listOf(SMOLVLM)
 
-  private const val GEMMA_FILE = "gemma-3n-e2b.task"
-  private const val MIN_GEMMA_BYTES = 500L * 1024 * 1024
   private const val MIN_RAM_GB = 5.2 // "6 GB" phones report about 5.5 GB
   private const val SPACE_MARGIN = 300L * 1024 * 1024
   private val BACKOFF_MS = longArrayOf(5_000, 15_000, 30_000, 60_000, 120_000, 300_000)
 
-  private const val PREF_GEMMA_URL = "model_url"
+  /** Development only: the dev computer's model server (MODEL_URL). */
+  private const val PREF_DEV_URL = "model_url"
 
   const val SMOL_LM_FILE = "SmolVLM2-2.2B-Instruct-Q8_0.gguf"
   const val SMOL_MMPROJ_FILE = "SmolVLM2-2.2B-Instruct-mmproj-F16.gguf"
@@ -49,14 +50,23 @@ object ModelManager {
 
   private data class Artifact(
     val fileName: String,
-    val url: String,
+    /** The model-url id (ModelDownloads.ID_*). */
+    val linkId: String,
+    /** Development link from MODEL_URL, or empty to ask model-url. */
+    val devUrl: String,
     /** 0 when unknown until the server answers. */
     val expectedBytes: Long,
     val minBytes: Long,
     val sha256: String? = null,
-    val magic: String? = null,
-    val token: String? = null
+    val magic: String? = null
   )
+
+  /** A link from model-url, kept in memory only until shortly before it expires. */
+  private data class Link(val url: String, val expiresAtMs: Long, val fetchedAtMs: Long)
+  private val links = ConcurrentHashMap<String, Link>()
+
+  /** model-url said the sign-in has expired: the download waits until JS pushes a fresh token. */
+  private class NeedsApp(message: String) : Exception(message)
 
   /** Download state of one pack. */
   private class PackState {
@@ -88,49 +98,25 @@ object ModelManager {
   private fun artifacts(ctx: Context, pack: String): List<Artifact> {
     val p = ServicePrefs.prefs(ctx)
     fun str(key: String) = p.getString(key, "")?.trim().orEmpty()
+    val modelUrl = str(PREF_DEV_URL)
+    fun dev(id: String, file: String) = ModelDownloads.devUrl(modelUrl, id, file).orEmpty()
     return when (pack) {
-      GEMMA -> listOf(
-        Artifact(
-          fileName = fileName(ctx),
-          url = str(PREF_GEMMA_URL),
-          expectedBytes = 0,
-          minBytes = MIN_GEMMA_BYTES,
-          token = str("gemma_download_token").ifBlank { null }
-        )
-      )
       SMOLVLM -> listOf(
-        Artifact(SMOL_LM_FILE, str("smolvlm_lm_url"), SMOL_LM_BYTES, SMOL_LM_BYTES, str("smolvlm_lm_sha256").ifBlank { null }, "GGUF"),
-        Artifact(SMOL_MMPROJ_FILE, str("smolvlm_mmproj_url"), SMOL_MMPROJ_BYTES, SMOL_MMPROJ_BYTES, str("smolvlm_mmproj_sha256").ifBlank { null }, "GGUF")
+        Artifact(
+          SMOL_LM_FILE, ModelDownloads.ID_SMOL_LM, dev(ModelDownloads.ID_SMOL_LM, SMOL_LM_FILE),
+          SMOL_LM_BYTES, SMOL_LM_BYTES, str("smolvlm_lm_sha256").ifBlank { null }, "GGUF"
+        ),
+        Artifact(
+          SMOL_MMPROJ_FILE, ModelDownloads.ID_SMOL_MMPROJ, dev(ModelDownloads.ID_SMOL_MMPROJ, SMOL_MMPROJ_FILE),
+          SMOL_MMPROJ_BYTES, SMOL_MMPROJ_BYTES, str("smolvlm_mmproj_sha256").ifBlank { null }, "GGUF"
+        )
       )
       else -> throw IllegalArgumentException("Unknown model pack $pack")
     }
   }
 
-  /**
-   * The Gemma file name and its needs come from .env (MODEL_FILE, MODEL_VISION, MODEL_MIN_RAM_GB)
-   * through setConfig, so switching between Gemma 3n (vision, 3 GB) and a small text model such as
-   * Gemma 3 1B (0.5 GB) needs no code change.
-   */
-  fun modelFile(ctx: Context) = File(modelsDir(ctx), fileName(ctx))
-
   fun smolModelFile(ctx: Context) = File(modelsDir(ctx), SMOL_LM_FILE)
   fun smolMmprojFile(ctx: Context) = File(modelsDir(ctx), SMOL_MMPROJ_FILE)
-
-  fun fileName(ctx: Context): String =
-    ServicePrefs.prefs(ctx).getString("model_file", GEMMA_FILE)?.takeIf { it.endsWith(".task") || it.endsWith(".litertlm") } ?: GEMMA_FILE
-
-  /** Short name stored with each label, e.g. "gemma3n" or "gemma3-1b". */
-  fun modelName(ctx: Context): String {
-    val f = fileName(ctx).lowercase()
-    return when {
-      "3n" in f -> "gemma3n"
-      "1b" in f -> "gemma3-1b"
-      else -> f.substringBefore('.')
-    }
-  }
-
-  /** The Gemma model can read images (Gemma 3n). Small text models cannot. */
-  fun vision(ctx: Context): Boolean = ServicePrefs.prefs(ctx).getBoolean("model_vision", true)
 
   fun ramGb(ctx: Context): Double {
     val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -139,11 +125,11 @@ object ModelManager {
     return Math.round(info.totalMem / 1e8) / 10.0
   }
 
-  fun isSupported(ctx: Context, pack: String = GEMMA): Boolean = when (pack) {
+  fun isSupported(ctx: Context, pack: String = SMOLVLM): Boolean = when (pack) {
     // CPU features before loading the library: an unsupported phone never touches llama.cpp code.
     SMOLVLM -> ramGb(ctx) >= MIN_RAM_GB && "arm64-v8a" in Build.SUPPORTED_ABIS &&
       CpuFeatures.llamaBuildSupported && SmolVlmNative.libraryLoaded
-    else -> ramGb(ctx) >= ServicePrefs.prefs(ctx).getFloat("model_min_ram_gb", MIN_RAM_GB.toFloat()).toDouble()
+    else -> false
   }
 
   private fun isComplete(ctx: Context, a: Artifact): Boolean {
@@ -151,7 +137,7 @@ object ModelManager {
     return f.exists() && f.length() >= a.minBytes
   }
 
-  fun isReady(ctx: Context, pack: String = GEMMA): Boolean = artifacts(ctx, pack).all { isComplete(ctx, it) }
+  fun isReady(ctx: Context, pack: String = SMOLVLM): Boolean = artifacts(ctx, pack).all { isComplete(ctx, it) }
 
   private fun packTotal(ctx: Context, list: List<Artifact>): Long {
     val prefs = ServicePrefs.prefs(ctx)
@@ -167,7 +153,7 @@ object ModelManager {
   private fun packBytes(ctx: Context, list: List<Artifact>): Long =
     list.sumOf { a -> if (isComplete(ctx, a)) target(ctx, a).length() else part(ctx, a).length() }
 
-  fun status(ctx: Context, pack: String = GEMMA): Map<String, Any?> {
+  fun status(ctx: Context, pack: String = SMOLVLM): Map<String, Any?> {
     val prefs = ServicePrefs.prefs(ctx)
     val list = artifacts(ctx, pack)
     val st = state(pack)
@@ -208,8 +194,24 @@ object ModelManager {
   /** Called when the app or the service starts: picks up interrupted downloads. */
   fun resumeIfWanted(ctx: Context) {
     val app = ctx.applicationContext
+    removeOldModels(app)
     for (pack in PACKS) {
       if (ServicePrefs.prefs(app).getBoolean(prefWanted(pack), false) && !isReady(app, pack)) start(app, pack)
+    }
+  }
+
+  /** Earlier builds could download other model files (.task, .litertlm). They are no longer used. */
+  private val oldModelsRemoved = AtomicBoolean(false)
+
+  private fun removeOldModels(ctx: Context) {
+    if (!oldModelsRemoved.compareAndSet(false, true)) return
+    executor.execute {
+      val known = PACKS.flatMap { artifacts(ctx, it) }.flatMap { listOf(it.fileName, "${it.fileName}.part") }.toSet()
+      modelsDir(ctx).listFiles()?.filter { f ->
+        f.isFile && f.name !in known && (f.name.contains(".task") || f.name.contains(".litertlm"))
+      }?.forEach { f ->
+        if (f.delete()) Diagnostics.log("removed old model file ${f.name}")
+      }
     }
   }
 
@@ -243,10 +245,10 @@ object ModelManager {
     cancelRetry(app, pack)
     setError(app, pack, null)
     val list = artifacts(app, pack)
-    val missingUrl = list.any { it.url.isEmpty() && !isComplete(app, it) }
+    val missingUrl = list.any { it.devUrl.isEmpty() && !isComplete(app, it) } && !cloudConfigured(app)
     if (missingUrl) {
       st.running.set(false)
-      setError(app, pack, "No download link is set for this model. Check the model URLs in .env and rebuild.")
+      setError(app, pack, "This build has no download service. Set SUPABASE_URL and SUPABASE_ANON_KEY in .env and rebuild.")
       ServicePrefs.prefs(app).edit().putBoolean(prefWanted(pack), false).apply()
       emit(app, pack)
       return
@@ -266,6 +268,9 @@ object ModelManager {
       } catch (e: NetworkWait) {
         setError(app, pack, e.message)
         scheduleRetry(app, pack, immediateOnNetwork = true, backoff = false)
+      } catch (e: NeedsApp) {
+        // Still wanted: onAuthChanged resumes it as soon as the app pushes a fresh sign-in.
+        setError(app, pack, e.message)
       } catch (e: IOException) {
         // Wi-Fi drop, timeout, server stopped: keep the partial file and retry.
         Diagnostics.log("model download interrupted ($pack): ${e.message}")
@@ -286,25 +291,106 @@ object ModelManager {
 
   private class NetworkWait(message: String) : Exception(message)
 
+  // ---- links from the model-url edge function ------------------------------------------------
+
+  private fun cloudConfigured(ctx: Context): Boolean {
+    val p = ServicePrefs.prefs(ctx)
+    return !p.getString("cloud_url", "").isNullOrBlank() && !p.getString("cloud_anon_key", "").isNullOrBlank()
+  }
+
+  /** The JS side pushed a new access token (sign-in, refresh): resume downloads that waited for it. */
+  fun onAuthChanged(ctx: Context) {
+    val app = ctx.applicationContext
+    if (ServicePrefs.prefs(app).getString("cloud_access_token", "").isNullOrBlank()) return
+    resumeIfWanted(app)
+  }
+
+  /** A download link for [a]: the dev link, a cached signed link, or a fresh one from model-url. */
+  private fun linkFor(ctx: Context, a: Artifact, fresh: Boolean): String {
+    if (a.devUrl.isNotEmpty()) return a.devUrl
+    val now = System.currentTimeMillis()
+    if (!fresh) links[a.linkId]?.let { if (ModelDownloads.linkStillGood(it.expiresAtMs, it.fetchedAtMs, now)) return it.url }
+    links.remove(a.linkId)
+    val p = ServicePrefs.prefs(ctx)
+    val base = p.getString("cloud_url", "")?.trim()?.trimEnd('/').orEmpty()
+    val anon = p.getString("cloud_anon_key", "").orEmpty()
+    val token = p.getString("cloud_access_token", "").orEmpty()
+    if (base.isEmpty() || anon.isEmpty()) {
+      throw IllegalStateException("This build has no download service. Set SUPABASE_URL and SUPABASE_ANON_KEY in .env and rebuild.")
+    }
+    if (token.isEmpty()) throw NeedsApp(ModelDownloads.linkErrorMessage(401, null))
+
+    val conn = (URL("$base/functions/v1/model-url").openConnection() as HttpURLConnection).apply {
+      requestMethod = "POST"
+      connectTimeout = 15_000
+      readTimeout = 20_000
+      doOutput = true
+      setRequestProperty("Content-Type", "application/json")
+      setRequestProperty("apikey", anon)
+      setRequestProperty("Authorization", "Bearer $token")
+    }
+    try {
+      conn.outputStream.use { it.write(JSONObject().put("model", a.linkId).toString().toByteArray()) }
+      val code = conn.responseCode
+      val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+      val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+      if (code == 401) throw NeedsApp(ModelDownloads.linkErrorMessage(401, null))
+      // 5xx from the gateway or the file host: worth retrying with backoff.
+      if (code >= 500 && json.optString("error") != "not_configured") throw IOException("model-url answered $code")
+      if (code !in 200..299) throw IllegalStateException(ModelDownloads.linkErrorMessage(code, json.optString("error")))
+      val url = json.optString("url")
+      if (!url.startsWith("https://")) throw IOException("model-url sent no link")
+      links[a.linkId] = Link(url, json.optLong("expiresAt", 0L), now)
+      if (a.expectedBytes == 0L) {
+        val size = json.optLong("size", 0L)
+        if (size > 0) p.edit().putLong(prefTotal(a.fileName), size).apply()
+      }
+      return url
+    } finally {
+      conn.disconnect()
+    }
+  }
+
   private fun run(ctx: Context, pack: String, list: List<Artifact>, a: Artifact, wifiOnly: Boolean) {
-    val st = state(pack)
-    val host = Uri.parse(a.url).host.orEmpty()
-    val local = host == "localhost" || host == "127.0.0.1" || host.startsWith("10.0.2.")
+    val local = a.devUrl.isNotEmpty() && ModelDownloads.isLocal(a.devUrl)
     if (!local && !hasNetwork(ctx)) throw NetworkWait("No connection. It continues by itself when you are back online.")
     if (wifiOnly && !local && !onUnmeteredNetwork(ctx)) {
       throw NetworkWait("Waiting for Wi-Fi. Connect to Wi-Fi or allow mobile data.")
     }
+    // A signed link can expire between asking and resuming: one fresh link is asked for, then Range resumes.
+    var url = linkFor(ctx, a, fresh = false)
+    var conn = open(ctx, a, url)
+    val firstCode = try {
+      conn.responseCode
+    } catch (e: IOException) {
+      conn.disconnect()
+      throw e
+    }
+    if (a.devUrl.isEmpty() && ModelDownloads.isExpiredLink(firstCode)) {
+      Diagnostics.log("model link expired (${a.linkId}), asking again")
+      conn.disconnect()
+      url = linkFor(ctx, a, fresh = true)
+      conn = open(ctx, a, url)
+    }
+    transfer(ctx, pack, list, a, url, conn)
+  }
 
+  private fun open(ctx: Context, a: Artifact, url: String): HttpURLConnection {
     val partFile = part(ctx, a)
     partFile.parentFile?.mkdirs()
     val existing = if (partFile.exists()) partFile.length() else 0L
-
-    val conn = (URL(a.url).openConnection() as HttpURLConnection).apply {
+    return (URL(url).openConnection() as HttpURLConnection).apply {
       connectTimeout = 15_000
       readTimeout = 30_000
       if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
-      ModelDownloads.authorizationFor(a.url, a.token)?.let { setRequestProperty("Authorization", it) }
     }
+  }
+
+  private fun transfer(ctx: Context, pack: String, list: List<Artifact>, a: Artifact, url: String, conn: HttpURLConnection) {
+    val st = state(pack)
+    val partFile = part(ctx, a)
+    val existing = if (partFile.exists()) partFile.length() else 0L
     try {
       val code = conn.responseCode
       val knownTotal = if (a.expectedBytes > 0) a.expectedBytes else ServicePrefs.prefs(ctx).getLong(prefTotal(a.fileName), 0L)
@@ -313,14 +399,14 @@ object ModelManager {
         return
       }
       val resumed = code == HttpURLConnection.HTTP_PARTIAL
-      if (code != HttpURLConnection.HTTP_OK && !resumed) throw IllegalStateException(ModelDownloads.refusalMessage(a.url, code))
+      if (code != HttpURLConnection.HTTP_OK && !resumed) throw IllegalStateException(ModelDownloads.refusalMessage(url, code))
       // A web page instead of the file (Drive's quota or warning page). The partial file is kept.
-      if (ModelDownloads.isWebPage(conn.contentType)) throw IllegalStateException(ModelDownloads.webPageMessage(a.url))
+      if (ModelDownloads.isWebPage(conn.contentType)) throw IllegalStateException(ModelDownloads.webPageMessage(url))
 
       val startAt = if (resumed) existing else 0L
       val length = conn.contentLengthLong
       val total = if (length > 0) startAt + length else 0L
-      ServicePrefs.prefs(ctx).edit().putLong(prefTotal(a.fileName), total).apply()
+      if (total > 0) ServicePrefs.prefs(ctx).edit().putLong(prefTotal(a.fileName), total).apply()
 
       // Room for what is left of this file and the files after it.
       if (length > 0) {

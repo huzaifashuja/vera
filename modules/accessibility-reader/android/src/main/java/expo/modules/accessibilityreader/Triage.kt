@@ -9,7 +9,7 @@ import java.util.Collections
  *   glance   watched less than WATCH_MIN: swiped past, not watched. Counted, never sent.
  *   cache    the same caption was labelled before: reuse it.
  *   signals  the app's AI label, an AI tool watermark, explicit brainrot tags or very fast cuts.
- *   model    still unknown and watched at least MODEL_MIN: queued for Gemma (fast two-flag prompt).
+ *   model    still unknown and watched at least MODEL_MIN: queued for SmolVLM2 (brainrot and AI-made).
  *
  * The model queue is tiny (MODEL_QUEUE_MAX) and keeps the longest-watched videos: when it is full
  * the shortest one is dropped and simply keeps its instant label. Nothing ever waits on the model.

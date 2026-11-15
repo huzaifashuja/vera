@@ -405,24 +405,17 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       storeReel(reel, RuleClassifier.Result(Labels.OTHER, 0.0, "rules", Tones.NEUTRAL, triage = "rewatch"), countable = false)
       return
     }
-    val cfg = ServicePrefs.classifierConfig(this)
     val selected = Classifiers.selected(this)
     val model = Classifiers.active(this)
+    // The picker on the Capture screen decides: SmolVLM2 when it can run now, otherwise the rules.
     val deviceOk = model?.available(this) == true
-    val computerOk = cfg.mode == "computer" && cfg.computerUrl.isNotBlank() && ComputerClassifier.canAccept()
-    // The picker on the Capture screen decides. CLASSIFIER_MODE=computer is a development override.
-    val route = when {
-      computerOk -> "computer"
-      deviceOk -> "device"
-      else -> "rules"
-    }
     // Store and count right away, so counts, limits and check-ins are live. Triage decides from
     // cheap signals whether the slow model is worth asking at all; if so it refines the row later.
     val instantStarted = System.nanoTime()
     val rules = RuleClassifier.classify((reel.texts + reel.ocrTexts).joinToString(" "), reel.startTs)
     val decision = Triage.decide(this, reel, rules)
     val instantMs = (System.nanoTime() - instantStarted) / 1e6
-    val askModel = decision.askModel && route != "rules"
+    val askModel = decision.askModel && deviceOk
     if (!askModel) {
       val result = if (decision.result.triage == "queued") decision.result.copy(triage = "rules") else decision.result
       storeReel(reel, result) { id, stored ->
@@ -445,10 +438,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     }
     storeReel(reel, decision.result, keepFrames = true) { id, stored ->
       val refine = modelRefiner(reel, id, stored)
-      when (route) {
-        "device" -> Triage.enqueue(this, reel, id, stored, decision.cacheKey, markPending(id, "model_running"), refine)
-        else -> ComputerClassifier.submit(cfg, reel) { refine(it.copy(ai = stored.ai, triage = "model")) }
-      }
+      Triage.enqueue(this, reel, id, stored, decision.cacheKey, markPending(id, "model_running"), refine)
     }
   }
 

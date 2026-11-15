@@ -41,7 +41,7 @@ export function SetupFrame({
   skipLabel,
   onSkip,
   step,
-  totalSteps = 6,
+  totalSteps = 7,
 }: Props) {
   const insets = useSafeAreaInsets();
   return (

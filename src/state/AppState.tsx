@@ -6,6 +6,7 @@ import AccessibilityReader from '../../modules/accessibility-reader';
 import { syncHealth } from '../health';
 import { DEFAULT_SETTINGS, loadSettings, saveSetting, type Settings } from '../db/settings';
 import { recomputeStreak } from '../db/streak';
+import { boxLine } from '../faith/pick';
 import { autoCompleteActions } from '../plan/autoComplete';
 import { clampBrainrotLimit } from '../plan/brainrot';
 import { applyPlanLimits, limitValue } from '../plan/limits';
@@ -43,6 +44,9 @@ function pushNudgeConfig(s: Settings) {
           late_night: limitValue(s, 'late_night_minutes'),
           in_bed: limitValue(s, 'in_bed_minutes'),
         },
+        // Opt-in verse line for the brainrot box (src/faith). Empty when off, so the box is unchanged.
+        faithVerse: s.faithVerse,
+        faithVerseLine: s.faithVerse ? boxLine() : '',
       }),
     ).catch(() => {});
   } catch {
@@ -108,7 +112,8 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
         key === 'brainrotLimitMin' ||
         key === 'longSessionMin' ||
         key === 'lateNightMin' ||
-        key === 'inBedMin'
+        key === 'inBedMin' ||
+        key === 'faithVerse'
       )
         pushNudgeConfig(next);
       return next;
@@ -172,7 +177,7 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
       setDataVersion((v) => v + 1);
       return result;
     } catch (e) {
-      console.log(`[sync] cycle stopped: ${String(e)}`);
+      console.warn(`[sync] cycle stopped: ${String(e)}`);
       return null;
     } finally {
       running.current = false;

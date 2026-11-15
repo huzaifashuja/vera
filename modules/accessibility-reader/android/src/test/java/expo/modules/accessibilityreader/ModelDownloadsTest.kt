@@ -7,23 +7,50 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelDownloadsTest {
-  private val hf = "https://huggingface.co/google/gemma/resolve/main/model.task"
   private val drive = "https://drive.usercontent.google.com/download?id=abc&export=download&confirm=t"
+  private val local = "http://localhost:8000/SmolVLM2-2.2B-Instruct-Q8_0.gguf"
 
-  @Test fun tokenGoesToHuggingFace() {
-    assertEquals("Bearer hf_x", ModelDownloads.authorizationFor(hf, "hf_x"))
+  @Test fun noDevLinkAsksTheEdgeFunction() {
+    assertNull(ModelDownloads.devUrl("", ModelDownloads.ID_SMOL_LM, "a.gguf"))
+    assertNull(ModelDownloads.devUrl(null, ModelDownloads.ID_SMOL_LM, "a.gguf"))
+    assertNull(ModelDownloads.devUrl("not a link", ModelDownloads.ID_SMOL_LM, "a.gguf"))
   }
 
-  @Test fun tokenNeverGoesAnywhereElse() {
-    assertNull(ModelDownloads.authorizationFor(drive, "hf_x"))
-    assertNull(ModelDownloads.authorizationFor("http://huggingface.co/x", "hf_x"))
-    assertNull(ModelDownloads.authorizationFor("https://huggingface.co.evil.com/x", "hf_x"))
-    assertNull(ModelDownloads.authorizationFor("http://localhost:8000/model.task", "hf_x"))
+  @Test fun localServerServesBothFiles() {
+    assertEquals(
+      "http://localhost:8000/SmolVLM2.gguf",
+      ModelDownloads.devUrl(local, ModelDownloads.ID_SMOL_LM, "SmolVLM2.gguf")
+    )
+    assertEquals(
+      "http://localhost:8000/mmproj.gguf",
+      ModelDownloads.devUrl(local, ModelDownloads.ID_SMOL_MMPROJ, "mmproj.gguf")
+    )
   }
 
-  @Test fun noTokenNoHeader() {
-    assertNull(ModelDownloads.authorizationFor(hf, ""))
-    assertNull(ModelDownloads.authorizationFor(hf, null))
+  @Test fun serverAddressWithoutAFileWorks() {
+    assertEquals("http://localhost:8000/a.gguf", ModelDownloads.devUrl("http://localhost:8000", ModelDownloads.ID_SMOL_LM, "a.gguf"))
+    assertEquals("http://localhost:8000/a.gguf", ModelDownloads.devUrl("http://localhost:8000/", ModelDownloads.ID_SMOL_LM, "a.gguf"))
+  }
+
+  @Test fun otherServersAreNotUsedDirectly() {
+    assertNull(ModelDownloads.devUrl("https://models.example.com/m.gguf", ModelDownloads.ID_SMOL_LM, "m.gguf"))
+    assertNull(ModelDownloads.devUrl("https://huggingface.co/x/resolve/main/m.gguf", ModelDownloads.ID_SMOL_MMPROJ, "m.gguf"))
+  }
+
+  @Test fun expiredLinksAreAskedAgain() {
+    assertTrue(ModelDownloads.isExpiredLink(403))
+    assertTrue(ModelDownloads.isExpiredLink(410))
+    assertTrue(ModelDownloads.isExpiredLink(400))
+    assertFalse(ModelDownloads.isExpiredLink(404))
+    assertFalse(ModelDownloads.isExpiredLink(500))
+  }
+
+  @Test fun cachedLinksStopBeforeTheyExpire() {
+    val now = 1_000_000_000L
+    assertTrue(ModelDownloads.linkStillGood(now + 10 * 60_000, now, now))
+    assertFalse(ModelDownloads.linkStillGood(now + 60_000, now, now))
+    assertTrue(ModelDownloads.linkStillGood(0, now, now + 3_600_000))
+    assertFalse(ModelDownloads.linkStillGood(0, now, now + 7 * 3_600_000))
   }
 
   @Test fun webPagesAreRejected() {
@@ -36,9 +63,14 @@ class ModelDownloadsTest {
     assertFalse(ModelDownloads.isWebPage(null))
   }
 
-  @Test fun gatedRefusalExplainsTheLicense() {
-    assertTrue(ModelDownloads.refusalMessage(hf, 403).contains("Gemma license"))
-    assertFalse(ModelDownloads.refusalMessage(drive, 403).contains("Gemma"))
+  @Test fun signedOutAsksToOpenTheApp() {
+    assertTrue(ModelDownloads.linkErrorMessage(401, "unauthorized").contains("Open Sukoon"))
+    assertTrue(ModelDownloads.linkErrorMessage(404, "not_configured").contains("not set up"))
+  }
+
+  @Test fun localRefusalPointsAtTheServer() {
+    assertTrue(ModelDownloads.refusalMessage(local, 404).contains("model:serve"))
+    assertFalse(ModelDownloads.refusalMessage(drive, 403).contains("model:serve"))
   }
 
   @Test fun driveWebPageExplainsTheLimit() {

@@ -1,7 +1,7 @@
 import type { AutoUpdate, MeasurableRow } from '../plan/autoDecision';
 import type { Metric } from '../plan/targets';
 import { dayKey } from '../streak/dayKey';
-import { getDb } from './index';
+import { getDb, serialTransaction } from './index';
 import type { Behavior } from './settings';
 
 export type ActionRow = {
@@ -43,7 +43,7 @@ export async function getActionsForDay(day: string): Promise<ActionRow[]> {
  */
 export async function replaceDayActions(day: string, source: string, actions: NewAction[]): Promise<void> {
   const db = await getDb();
-  await db.withTransactionAsync(async () => {
+  await serialTransaction(async (db) => {
     await db.runAsync('DELETE FROM actions WHERE day = ? AND done_at IS NULL', day);
     for (const a of actions) {
       await db.runAsync(

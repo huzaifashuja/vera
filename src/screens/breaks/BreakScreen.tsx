@@ -19,6 +19,7 @@ import { IconButton } from '../../breaks/ui/IconButton';
 import { durationText, nextLevel, resultLine, scoreLine, type LevelChange } from '../../breaks/ui/present';
 import { StudyLinks } from '../../breaks/ui/StudyLinks';
 import { recordBreak } from '../../db/breaks';
+import { BreakVerse } from '../../faith/ui/BreakVerse';
 import { t } from '../../i18n';
 import type { RootParamList } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
@@ -234,6 +235,8 @@ function Result({
             <StudyLinks refs={info.evidence.refs} />
           </Card>
         </Animated.View>
+        {/* Opt-in only, after Breathe and Stretch (src/faith); a sibling of the card, never inside it. */}
+        <BreakVerse game={id} />
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>

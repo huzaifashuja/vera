@@ -27,14 +27,9 @@ const time = (key: string, fallback: number): number => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
 };
 
-type ClassifierMode = 'auto' | 'device' | 'computer' | 'rules';
-const modes: ClassifierMode[] = ['auto', 'device', 'computer', 'rules'];
-
 export const config = {
+  /** Development only: a direct model link. Shipped builds ask the model-url edge function. */
   modelUrl: str('modelUrl'),
-  gemmaDownloadToken: str('gemmaDownloadToken'),
-  smolvlmLmUrl: str('smolvlmLmUrl'),
-  smolvlmMmprojUrl: str('smolvlmMmprojUrl'),
   smolvlmLmSha256: str('smolvlmLmSha256'),
   smolvlmMmprojSha256: str('smolvlmMmprojSha256'),
   smolvlmThreads: int('smolvlmThreads', 6),
@@ -43,25 +38,16 @@ export const config = {
   smolvlmBrainrotThreshold: num('smolvlmBrainrotThreshold', 0.35),
   smolvlmAiThreshold: num('smolvlmAiThreshold', 0.45),
   modelWifiOnly: bool('modelWifiOnly', true),
-  classifierMode: (modes.find((m) => m === str('classifierMode')) ?? 'auto') as ClassifierMode,
-  modelBackend: (str('modelBackend', 'cpu') === 'gpu' ? 'gpu' : 'cpu') as 'cpu' | 'gpu',
   /**
    * Only two labels for now: AI-generated and brainrot (everything else is "other"). Mirrors
    * Labels.FOCUS_TWO_LABELS in the native module; the other check-ins are hidden while true.
    */
   focusTwoLabels: true,
-  /** On-device model file and needs (Gemma 3 1B text-only by default). */
-  modelFile: str('modelFile', 'gemma-3n-e2b.task'),
-  modelVision: bool('modelVision', true),
-  modelMinRamGb: Number.parseFloat(str('modelMinRamGb', '5.2')) || 5.2,
-  /** Triage before the on-device model (see Triage.kt). */
+  /** Triage before SmolVLM2 on the phone (see Triage.kt). */
   watchMinSeconds: num('watchMinSeconds', 1.5),
   modelMinSeconds: num('modelMinSeconds', 1.5),
   modelQueueMax: int('modelQueueMax', 20),
   modelFrames: int('modelFrames', 3),
-  computerClassifierUrl: str('computerClassifierUrl'),
-  computerClassifierModel: str('computerClassifierModel', 'gemma3:4b'),
-  computerSendFrames: bool('computerSendFrames', true),
   supabaseUrl: str('supabaseUrl'),
   supabaseAnonKey: str('supabaseAnonKey'),
   reminderDefaultMin: time('reminderDefaultTime', 19 * 60),

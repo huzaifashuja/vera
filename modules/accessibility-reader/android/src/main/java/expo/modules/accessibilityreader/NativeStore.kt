@@ -245,7 +245,7 @@ class NativeStore private constructor(ctx: Context) :
   }
 
   /**
-   * Replaces the instant rules label with a better one (from Gemma or the computer model) and moves
+   * Replaces the instant rules label with a better one (from SmolVLM2) and moves
    * the video's minutes between categories and tones in the daily totals. The video count is
    * unchanged: the video was already counted when it was first stored.
    */

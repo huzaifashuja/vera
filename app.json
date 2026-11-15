@@ -11,6 +11,7 @@
     },
     "android": {
       "package": "com.resumepoc.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#F4EFEA",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -46,6 +47,7 @@
         }
       ],
       "./plugins/withHealthConnectDelegate",
+      "./plugins/withReleaseSigning",
       [
         "expo-splash-screen",
         {

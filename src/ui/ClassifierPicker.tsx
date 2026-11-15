@@ -11,15 +11,17 @@ import { Card } from './Card';
 import { ProgressBar } from './ProgressBar';
 import { Body, Label } from './Text';
 
-const ORDER: ClassifierId[] = ['smolvlm', 'gemma', 'rules'];
+const ORDER: ClassifierId[] = ['smolvlm', 'rules'];
 
-/** Chooses how videos are labelled. Choosing a model that is not on the phone starts its download. */
+/**
+ * Chooses how videos are labelled: SmolVLM2 on this phone, or Rules on phones that cannot run it.
+ * Choosing SmolVLM2 when it is not on the phone starts its download.
+ */
 export function ClassifierPicker() {
   const { settings } = useApp();
   const [selected, setSelected] = useState<ClassifierId | null>(null);
   const smolvlm = useModel('smolvlm');
-  const gemma = useModel('gemma');
-  const packs = { smolvlm, gemma };
+  const packs = { smolvlm };
   const c = t.capture.classifier;
 
   const refreshSelected = useCallback(async () => {

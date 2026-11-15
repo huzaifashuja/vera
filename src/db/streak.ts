@@ -1,7 +1,7 @@
 import { computeStreak, type DayOutcome, type StreakResult } from '../streak/streakEngine';
 import { dayKey } from '../streak/dayKey';
 import { getCompletedDays } from './actions';
-import { getDb } from './index';
+import { getDb, serialTransaction } from './index';
 
 /**
  * Replays the streak from finished actions and stores the result in streak_state and
@@ -13,7 +13,7 @@ export async function recomputeStreak(now = new Date()): Promise<StreakResult> {
   const result = computeStreak(completed, today);
   const { state, outcomes } = result;
   const db = await getDb();
-  await db.withTransactionAsync(async () => {
+  await serialTransaction(async (db) => {
     await db.runAsync(
       `INSERT OR REPLACE INTO streak_state
         (id, current, longest, total_active, freezes, run, status, paused_streak, paused_day, repair_until, last_completed_day, updated_at)

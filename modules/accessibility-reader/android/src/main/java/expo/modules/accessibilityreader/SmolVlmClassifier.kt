@@ -51,7 +51,7 @@ object SmolVlmClassifier : ReelModel {
   override fun modelName(ctx: Context) = "smolvlm2"
   override fun seesImages(ctx: Context) = true
   override fun available(ctx: Context): Boolean =
-    ModelManager.isReady(ctx, id) && ModelManager.isSupported(ctx, id) && GemmaClassifier.batteryOk(ctx)
+    ModelManager.isReady(ctx, id) && ModelManager.isSupported(ctx, id) && Battery.ok(ctx)
 
   override fun submitFlags(ctx: Context, reel: FinishedReel, maxFrames: Int, done: (FlagsOutcome) -> Unit) {
     executor.execute {
@@ -83,7 +83,7 @@ object SmolVlmClassifier : ReelModel {
       }
       val mode = prefs.getString("smolvlm_questions", "two") ?: "two"
       val questions = SmolScoring.questions(mode)
-      val text = GemmaClassifier.flagsText(reel)
+      val text = flagsText(reel)
       val prompts = questions.map { SmolScoring.prompt(it, text).toByteArray(Charsets.UTF_8) }.toTypedArray()
       val json = JSONObject(
         if (images.isEmpty()) {
@@ -131,6 +131,10 @@ object SmolVlmClassifier : ReelModel {
       scheduleUnload()
     }
   }
+
+  /** The video's caption, hashtags and on-screen text, short enough to keep the prompt fast. */
+  internal fun flagsText(reel: FinishedReel): String =
+    VideoText.content(reel.texts, reel.ocrTexts, maxChars = 240).replace("\n", " / ").ifBlank { "(no text)" }
 
   private class Rgb(val bytes: ByteArray, val width: Int, val height: Int)
 

@@ -12,11 +12,11 @@ import { Body, Button, Card, ConfirmPanel, EmptyState, Heading, Label, PageHeade
 import { SegmentedPicker } from '../ui/SegmentedPicker';
 import { formatMs, summarize, type Spread } from '../utils/evalStats';
 
-/** Temporary screen for choosing a classifier. Remove with EvalLog.kt and evalStats.ts. */
+/** Developer screen: SmolVLM2's labels and timings, next to the videos sorted with Rules. Remove with EvalLog.kt and evalStats.ts. */
 
 type Filter = ClassifierId | 'all';
 
-const MODES: ClassifierId[] = ['smolvlm', 'gemma', 'rules'];
+const MODES: ClassifierId[] = ['smolvlm', 'rules'];
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
@@ -67,7 +67,7 @@ function Row({ row }: { row: EvalRow }) {
     <Card>
       <View style={styles.stack}>
         <Body numberOfLines={2}>{row.caption || t.common.none}</Body>
-        <Label>{`${t.capture.classifier.names[row.classifier]}, ${t.apps[row.app]}, ${new Date(row.startTs).toLocaleTimeString()}`}</Label>
+        <Label>{`${t.capture.classifier.names[row.classifier] ?? row.classifier}, ${t.apps[row.app]}, ${new Date(row.startTs).toLocaleTimeString()}`}</Label>
         <Metric label={e.decided} value={gate} />
         <Metric label={e.brainrot} value={flagText(row.brainrot, row.pBrainrot)} />
         <Metric label={e.aiMade} value={flagText(row.ai, row.pAi)} />

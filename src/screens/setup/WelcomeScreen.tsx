@@ -1,10 +1,14 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Footprints, Lock, Sparkles } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { routeAfterAuth } from '../../auth/afterAuth';
+import { useAuth } from '../../auth/AuthProvider';
 import { t } from '../../i18n';
+import { useApp } from '../../state/AppState';
+import { problemMessage } from '../auth/authErrors';
 import { config } from '../../config';
 import { resetTo, type AuthParamList } from '../../navigation/types';
 import { color, font, hitTarget, leading, radius, shadow, space, text } from '../../theme';
@@ -21,6 +25,22 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Aut
   const { height, width } = useWindowDimensions();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const w = t.setup.welcome;
+  const { continueAsGuest } = useAuth();
+  const { reloadSettings } = useApp();
+  const [guestBusy, setGuestBusy] = useState(false);
+  const [guestError, setGuestError] = useState<string | null>(null);
+  const startAsGuest = async () => {
+    if (guestBusy) return;
+    setGuestBusy(true);
+    setGuestError(null);
+    const result = await continueAsGuest();
+    if (!result.ok) {
+      setGuestError(problemMessage(result.problem));
+      setGuestBusy(false);
+      return;
+    }
+    await routeAfterAuth('signUp', reloadSettings);
+  };
   return (
     <View style={styles.root}>
       {/* Scrolls on short screens or large text; the button below always stays visible. */}
@@ -69,6 +89,22 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Aut
             <>
               <Button label={t.auth.createAccount} onPress={() => navigation.navigate('SignUp')} style={styles.cta} />
               <Button variant="secondary" label={t.auth.haveAccount} onPress={() => navigation.navigate('LogIn')} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.auth.continueAsGuest}
+                accessibilityHint={t.auth.guestHint}
+                accessibilityState={{ busy: guestBusy }}
+                onPress={() => void startAsGuest()}
+                disabled={guestBusy}
+                style={({ pressed }) => [styles.guest, pressed && styles.guestPressed]}
+              >
+                <Text style={styles.guestText}>{guestBusy ? t.auth.guestStarting : t.auth.continueAsGuest}</Text>
+              </Pressable>
+              {guestError ? (
+                <Body tone="warn" accessibilityLiveRegion="polite">
+                  {guestError}
+                </Body>
+              ) : null}
             </>
           ) : (
             // Without cloud keys (development builds) there are no accounts: straight to setup.
@@ -109,4 +145,7 @@ const styles = StyleSheet.create({
   featureText: { flex: 1 },
   cta: { minHeight: hitTarget + space.xs },
   ctas: { gap: space.xs },
+  guest: { minHeight: hitTarget, alignItems: 'center', justifyContent: 'center' },
+  guestPressed: { opacity: 0.6 },
+  guestText: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.brassInk, textDecorationLine: 'underline' },
 });

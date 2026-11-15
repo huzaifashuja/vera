@@ -28,7 +28,7 @@ Things to do:
 | Harder after a fully done plan, lighter after a partly done one | `progression` and `nextTargets` in `progression.ts`, rule 4 and rule 11 of the prompt |
 | Unfinished tasks | Decided: the new plan replaces them; the planner may bring back at most one, smaller and reworded (rule 12) |
 | Automatic ticks for steps, short-video time and whole-phone screen time | `src/plan/autoComplete.ts`; "at most" targets settle the next day and count for their own day's streak |
-| Brainrot counter at P(brainrot) >= 0.35, P(AI) >= 0.45, AI counted as brainrot | `SmolScoring.kt`, `Labels.isRot`, `WellbeingWatch.kt`. Only SmolVLM2 gives probabilities; Gemma and Rules give yes or no |
+| Brainrot counter at P(brainrot) >= 0.35, P(AI) >= 0.45, AI counted as brainrot | `SmolScoring.kt`, `Labels.isRot`, `WellbeingWatch.kt`. Only SmolVLM2 gives probabilities; Rules gives yes or no |
 | The plan agent sets the brainrot box limit | `brainrot_limit_minutes` (5 to 20, default 10), applied in `src/state/AppState.tsx` |
 | All frames to the model | Both models get up to 3 (`MODEL_FRAMES=3`), captured every 1 s |
 

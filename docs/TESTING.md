@@ -18,18 +18,19 @@ The new native libraries (`react-native-safe-area-context` and others) generate 
    `expo prebuild --no-clean` keeps this file. A `--clean` prebuild deletes it, so add the line again after one.
 4. Delete `C:\sk`, a temporary copy left over from a build experiment.
 
-## 2. Model on this computer
+## 2. Model on this computer (optional)
 
-1. Sign in on huggingface.co, open https://huggingface.co/google/gemma-3n-E2B-it-litert-preview and **accept the Gemma license**. It is gated: until you accept, downloads return 403.
-2. Run `npm run model:download`. This saves about 3 GB to `models/gemma-3n-e2b.task` and resumes if it stops.
-3. Optional: classify on the RTX 5060 instead of the phone. Install Ollama, run `ollama pull gemma3:4b` (about 3.3 GB, fits in 8 GB of VRAM, reads images), then set `COMPUTER_CLASSIFIER_URL=http://localhost:11434` in `.env`.
+Sukoon has one on-device model, SmolVLM2 (two GGUF files, about 2.8 GB, run through llama.cpp). Phones that cannot run it use rules. Normally the phone downloads the files through the `model-url` edge function. To serve them over USB instead:
+
+1. Put `SmolVLM2-2.2B-Instruct-Q8_0.gguf` and `SmolVLM2-2.2B-Instruct-mmproj-F16.gguf` in `models/` (git-ignored).
+2. Set `MODEL_URL=http://localhost:8000/` in `.env` and rebuild.
 
 ## 3. Build and run
 
 ```bash
 npx expo prebuild --platform android --no-install --no-clean
 npx expo run:android            # phone connected, USB debugging on
-npm run model:serve             # serves the model and runs adb reverse (model + Ollama ports)
+npm run model:serve             # optional: serves the SmolVLM2 files and runs adb reverse
 adb logcat -s SukoonA11y        # native log
 ```
 
@@ -51,7 +52,7 @@ adb logcat -s SukoonA11y        # native log
 - Turn TikTok off in the app: no badge and no rows for TikTok.
 - Swipe Sukoon away from recents and scroll Reels for 2 minutes. Reopen: the new reels are in the Capture tab.
 - Screenshots fail: the Capture tab shows the error code in words.
-- Each reel row shows a category and `classified by` (`rules`, `gemma3n` or `computer:gemma3:4b`).
+- Each reel row shows a category and `classified by` (`rules` or `smolvlm2`).
 
 **Today and streaks:**
 - Mark an action done: the streak strip fills today and the count goes up.
@@ -95,7 +96,7 @@ How to run them:
 | C12 | Crash during a model call | Test build: kill the process during a call, then again during the retry | `model_running`, then `model_retry`, then `model_failed`; no loop | Pass (test build) |
 | C13 | Live counts | Watch videos with Sukoon's Feed tab open afterwards | Feed number matches the log without reopening | Pass: every check matched exactly |
 | C14 | Daily limit | Pass the daily limit | One notification "You reached your daily limit" | Pass |
-| C15 | Model speed | Watch a few videos over 1.5 s | Gemma 3 1B answers `brainrot=.. ai=..` in about 15 to 23 s | Pass |
+| C15 | Model speed | Watch a few videos over 1.5 s with SmolVLM2 selected | Each is labelled brainrot and AI-made or not; Model results on Capture shows the time per video | Not yet run with SmolVLM2 (the earlier pass was with a model the app no longer uses) |
 
 Known limits:
 - **YouTube:** it sends no scroll events, so a new Short is noticed from its text 1 to 2 s after the swipe.
@@ -103,16 +104,16 @@ Known limits:
 
 ## 6. Automated tests
 
-- `npx tsc --noEmit`, then `npx jest` (streak engine, parsing; 22 tests).
-- `cd android && ./gradlew :accessibility-reader:testDebugUnitTest` (48 tests):
+- `npx tsc --noEmit`, then `npx jest` (214 tests).
+- `cd android && ./gradlew :accessibility-reader:testDebugUnitTest` (108 tests):
   - `VideoTextTest`: short-video markers per app, Instagram Lite, ads, interface text.
   - `ReelKeysTest`: reel keys, boundaries after swipes, rewatch window, the recent list surviving a restart.
-  - `ModelAnswerTest`: every answer format the models produced, and the AI guess guard.
+  - `ModelAnswerTest`: the AI guess guard.
+  - `SmolScoringTest`: SmolVLM2's questions, answer probabilities and thresholds.
   - `TriageSignalsTest`: AI labels, AI tools, brainrot tags.
-- **Model comparison:** Gemma 3n against SmolVLM2 on labelled screenshots, on a phone or a PC. See [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
+- **Model tests:** SmolVLM2 on labelled screenshots, on a phone or a PC. See [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
 - **Real captions:** `TriageSignalsTest` also runs on real captures through the `TRIAGE_SAMPLES` environment variable. Keep those files local and never commit them.
 
 ## Before any release build
 - Remove `usesCleartextTraffic: true` from `app.json` (it exists only for the http model download from this computer).
-- Make sure `MODEL_URL` is an https link, and leave `GEMMA_DOWNLOAD_TOKEN` empty for anything public (anyone holding the APK can read it).
-- Don't set `CLASSIFIER_MODE=computer` (never send frames to a computer in production).
+- Leave `MODEL_URL` empty for anything you share: the app then asks the `model-url` edge function for each link, so the APK holds no token and no private link. Set the `SMOLVLM_LM_URL` and `SMOLVLM_MMPROJ_URL` secrets in Supabase first.

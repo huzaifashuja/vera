@@ -17,6 +17,8 @@ export function getSupabase(): SupabaseClient | null {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
+        // Confirmation emails come back to sukoon://auth/callback?code=... (src/auth/callback.ts).
+        flowType: 'pkce',
       },
     });
   }
@@ -24,9 +26,8 @@ export function getSupabase(): SupabaseClient | null {
 }
 
 /**
- * The signed-in user's id, or null when nobody is signed in. Never creates an account: accounts
- * come only from Create account and Log in (src/auth/AuthProvider.tsx). An anonymous session left
- * by an older build counts as signed out.
+ * The signed-in user's id (an account or a guest), or null when nobody is signed in. Never creates
+ * a session: those come only from Create account, Log in and Continue as guest (src/auth).
  */
 export async function ensureSession(): Promise<string | null> {
   const supabase = getSupabase();
@@ -34,7 +35,7 @@ export async function ensureSession(): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
     const user = data.session?.user;
-    return user && !user.is_anonymous ? user.id : null;
+    return user ? user.id : null;
   } catch {
     return null;
   }

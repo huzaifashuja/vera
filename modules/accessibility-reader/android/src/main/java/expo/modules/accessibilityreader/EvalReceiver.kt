@@ -3,19 +3,16 @@ package expo.modules.accessibilityreader
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
 /**
- * Developer tool: re-runs Gemma on every stored capture (text only, frames are never stored) and
- * writes one JSON line per capture to files/eval.jsonl. The receiver requires the DUMP permission,
+ * Developer tool for the on-device model and test data. The receiver requires the DUMP permission,
  * so only adb (the shell user) can trigger it:
  *
- *   adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.EvalReceiver
+ *   adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.EvalReceiver --es mode cases
  *
- * If files/eval_prompt.txt exists it is used as the prompt, with {APP} and {TEXT} replaced, so
- * prompt changes can be compared without a rebuild.
+ * Results go to files/eval.jsonl, and files/eval.done appears when a run is finished.
  */
 class EvalReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
@@ -23,21 +20,12 @@ class EvalReceiver : BroadcastReceiver() {
     val pending = goAsync()
     val out = File(ctx.filesDir, "eval.jsonl")
     val done = File(ctx.filesDir, "eval.done")
-    out.delete()
-    done.delete()
-    val template = File(ctx.filesDir, "eval_prompt.txt").takeIf { it.exists() }?.readText()
-    // --es mode flags: the fast two-flag prompt (text only, stored captures keep no frames).
-    // --ei limit N: only the N longest-watched videos, so a run stays short.
     val mode = intent.getStringExtra("mode")
-    val flagsMode = mode == "flags"
-    val limit = intent.getIntExtra("limit", 0)
-    // files/flags_prompt.txt (with {TEXT}) replaces the two-flag prompt, to compare prompts.
-    val flagsTemplate = File(ctx.filesDir, "flags_prompt.txt").takeIf { it.exists() }?.readText()
     pending.finish()
 
     // --es mode cases: files/eval_cases.jsonl, one {"id","text","brainrot","ai"} per line, so
     // prompts can be scored on labelled examples (including ones the user has not watched).
-    // --es model gemma|smolvlm (default gemma): which model scores the cases. Each case goes through
+    // --es model smolvlm (the default and only model) scores the cases. Each case goes through
     // the model's submitFlags, the same call live capture uses, so the timings are the app's own.
     // Debug, adb only (the receiver needs DUMP):
     //   --es mode box                      opens the brainrot box now, over whatever is on screen
@@ -57,101 +45,81 @@ class EvalReceiver : BroadcastReceiver() {
       Diagnostics.log("debug brainrot limit set to $min min, session reset")
       return
     }
-
-    if (mode == "cases") {
-      val modelId = intent.getStringExtra("model") ?: ModelManager.GEMMA
-      Thread({ runCases(ctx, modelId, out, done) }, "eval-cases").start()
+    //   --es mode seed --ei days 6         adds made-up videos to the past N days (none today), so
+    //                                      Insights, limits and the first plan can be tried on an
+    //                                      emulator. Debug only: this receiver needs the DUMP
+    //                                      permission, which only adb has. Remove with Delete all.
+    if (mode == "seed") {
+      val days = intent.getIntExtra("days", 6).coerceIn(1, 14)
+      Thread({ seed(ctx, days) }, "eval-seed").start()
       return
     }
 
-    GemmaClassifier.runOnModelThread {
-      val all = readRows(ctx)
-      val rows = if (flagsMode) {
-        all.filter { VideoText.isVideo(it.getString("app"), it.list("texts") + it.list("ocr")) && !VideoText.isAd(it.list("texts")) }
-          .sortedByDescending { it.optLong("dwell") }
-          .let { if (limit > 0) it.take(limit) else it }
-      } else all
-      Diagnostics.log("eval start rows=${rows.size} mode=${if (flagsMode) "flags" else "full"} customPrompt=${template != null}")
-      out.bufferedWriter().use { w ->
-        if (flagsMode) {
-          for (row in rows) {
-            val reel = FinishedReel(
-              reelId = row.getString("reelId"), app = row.getString("app"),
-              startTs = row.getLong("startTs"), endTs = row.getLong("startTs"), dwellMs = row.optLong("dwell"),
-              texts = row.list("texts"), ocrTexts = row.list("ocr"), frameCount = 0,
-              thumbBase64 = null, scrollVelocity = "unknown", frames = emptyList()
-            )
-            val prompt = GemmaClassifier.flagsPrompt(reel, flagsTemplate)
-            val (flags, raw, ms) = GemmaClassifier.flagsNow(ctx, reel, 0, prompt)
-            val sig = TriageSignals.flags(reel.texts, reel.ocrTexts, reel.dwellMs, 0, 0)
-            w.write(
-              JSONObject()
-                .put("id", row.getLong("id"))
-                .put("ms", ms)
-                .put("prompt_chars", prompt.length)
-                .put("brainrot", flags?.first)
-                .put("ai", flags?.second)
-                .put("signal_ai", sig.ai)
-                .put("signal_brainrot", sig.brainrot)
-                .put("raw", (raw ?: "").take(200))
-                .toString()
-            )
-            w.newLine()
-            w.flush()
-          }
-          done.writeText("ok")
-          Diagnostics.log("eval done")
-          GemmaClassifier.scheduleUnloadPublic()
-          return@runOnModelThread
-        }
-        for (row in rows) {
-          val reel = FinishedReel(
-            reelId = row.getString("reelId"), app = row.getString("app"),
-            startTs = row.getLong("startTs"), endTs = row.getLong("startTs"), dwellMs = 0,
-            texts = row.list("texts"), ocrTexts = row.list("ocr"), frameCount = 0,
-            thumbBase64 = null, scrollVelocity = "unknown", frames = emptyList()
-          )
-          val isVideo = VideoText.isVideo(reel.app, reel.texts + reel.ocrTexts)
-          val isAd = VideoText.isAd(reel.texts)
-          val prompt = template
-            ?.replace("{APP}", reel.app)
-            ?.replace("{TEXT}", VideoText.content(reel.texts, reel.ocrTexts))
-            ?: GemmaClassifier.prompt(reel)
-          val started = System.currentTimeMillis()
-          // Same path as live capture: non-videos are skipped, ads are labelled without the model.
-          val (result, raw) = when {
-            !isVideo -> null to "skipped: not a video"
-            isAd -> RuleClassifier.Result("other", 0.9, "rules", Tones.NEUTRAL) to "ad"
-            else -> try {
-              GemmaClassifier.classify(ctx, reel, prompt)
-            } catch (e: Throwable) {
-              null to "error: ${e.message}"
-            }
-          }
-          val rules = RuleClassifier.classify((reel.texts + reel.ocrTexts).joinToString("\n"), reel.startTs)
-          w.write(
-            JSONObject()
-              .put("id", row.getLong("id"))
-              .put("is_video", isVideo)
-              .put("is_ad", isAd)
-              .put("backend", GemmaClassifier.backend)
-              .put("ms", System.currentTimeMillis() - started)
-              .put("gemma_category", result?.category)
-              .put("gemma_tone", result?.tone)
-              .put("gemma_confidence", result?.confidence)
-              .put("rules_category", rules.category)
-              .put("rules_tone", rules.tone)
-              .put("raw", raw.take(400))
-              .toString()
-          )
-          w.newLine()
-          w.flush()
-        }
-      }
-      done.writeText("ok")
-      Diagnostics.log("eval done")
-      GemmaClassifier.scheduleUnloadPublic()
+    if (mode == "cases") {
+      val modelId = intent.getStringExtra("model") ?: ModelManager.SMOLVLM
+      out.delete()
+      done.delete()
+      Thread({ runCases(ctx, modelId, out, done) }, "eval-cases").start()
+      return
     }
+    Diagnostics.log("eval: unknown mode ${mode ?: "(none)"}; use cases, box, brainrot_limit or seed")
+  }
+
+  /**
+   * Made-up videos for the past [days] days: a steady daily mix (60 to 105 videos, about a third
+   * brainrot, some AI-made, a late-night run with the phone in bed every other day). Fixed seed,
+   * so every run adds the same days. Text is a placeholder; nothing real is stored.
+   */
+  private fun seed(ctx: Context, days: Int) {
+    val store = NativeStore.get(ctx)
+    val rnd = java.util.Random(42)
+    val apps = listOf("com.instagram.android", "com.google.android.youtube", "com.zhiliaoapp.musically")
+    var total = 0
+    for (d in days downTo 1) {
+      val cal = java.util.Calendar.getInstance().apply {
+        add(java.util.Calendar.DAY_OF_YEAR, -d)
+        set(java.util.Calendar.HOUR_OF_DAY, 12)
+        set(java.util.Calendar.MINUTE, 0)
+      }
+      val count = 60 + rnd.nextInt(46)
+      val late = d % 2 == 0
+      // App time for the day, the way UsageStats would report it (the past-day cache is read first).
+      val times = HashMap<String, UsageStatsCollector.AppTime>()
+      for (i in 0 until count) {
+        // Spread over the afternoon and evening; on late days the last 15 run past 23:00 in bed.
+        val lateOne = late && i >= count - 15
+        val hour = if (lateOne) 23 else 13 + (i * 9 / count)
+        val startCal = (cal.clone() as java.util.Calendar).apply {
+          set(java.util.Calendar.HOUR_OF_DAY, hour)
+          set(java.util.Calendar.MINUTE, (i * 7) % 60)
+          set(java.util.Calendar.SECOND, rnd.nextInt(60))
+        }
+        val dwell = 6_000L + rnd.nextInt(22_000)
+        val start = startCal.timeInMillis
+        val rot = rnd.nextDouble() < 0.33
+        val ai = rnd.nextDouble() < 0.08
+        val reel = FinishedReel(
+          reelId = "seed-$d-$i", app = apps[i % apps.size], startTs = start, endTs = start + dwell,
+          dwellMs = dwell, texts = listOf("seed video $i"), ocrTexts = emptyList(), frameCount = 0,
+          thumbBase64 = null, scrollVelocity = "normal", frames = emptyList(),
+        )
+        val cls = RuleClassifier.Result(
+          category = "passive_entertainment", confidence = 0.8, model = "seed",
+          tone = if (rot) "brainrot" else Tones.NEUTRAL, ai = ai,
+        )
+        store.insert(reel, cls, countable = true, inBed = lateOne)
+        // Screen time is keyed by app name (instagram, youtube, tiktok), not by package.
+        times.getOrPut(ServicePrefs.APP_BY_PACKAGE[reel.app] ?: reel.app) { UsageStatsCollector.AppTime() }.apply {
+          // Feeds also show posts and comments, so app time runs about a third above video time.
+          minutes += dwell * 1.35 / 60_000.0
+          if (i % 12 == 0) opens++
+          if (lateOne) lateNightMinutes += dwell * 1.35 / 60_000.0
+        }
+        total++
+      }
+      store.cacheScreenTime(DayKeys.of(cal.timeInMillis), times)
+    }
+    Diagnostics.log("debug seed: $total videos over $days days")
   }
 
   /** Scores files/eval_cases.jsonl with one model, one case at a time, and writes files/eval.jsonl. */
@@ -201,32 +169,5 @@ class EvalReceiver : BroadcastReceiver() {
     done.writeText("ok")
     Diagnostics.log("eval done model=$modelId")
     model?.unload()
-  }
-
-  private fun JSONObject.list(key: String): List<String> {
-    val a = optJSONArray(key) ?: return emptyList()
-    return List(a.length()) { a.optString(it) }
-  }
-
-  private fun readRows(ctx: Context): List<JSONObject> {
-    val out = ArrayList<JSONObject>()
-    NativeStore.get(ctx).readableDatabase.rawQuery(
-      "SELECT id, reel_id, app, start_ts, texts, ocr_texts, dwell_ms FROM content_items ORDER BY start_ts",
-      null
-    ).use { c ->
-      while (c.moveToNext()) {
-        out.add(
-          JSONObject()
-            .put("id", c.getLong(0))
-            .put("reelId", c.getString(1))
-            .put("app", c.getString(2))
-            .put("startTs", c.getLong(3))
-            .put("texts", JSONArray(c.getString(4)))
-            .put("ocr", JSONArray(c.getString(5)))
-            .put("dwell", c.getLong(6))
-        )
-      }
-    }
-    return out
   }
 }

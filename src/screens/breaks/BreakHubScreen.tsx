@@ -1,4 +1,4 @@
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Sparkles, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,7 +14,7 @@ import { reasonText } from '../../breaks/ui/present';
 import { StudyLinks } from '../../breaks/ui/StudyLinks';
 import { BREAK_VISUAL } from '../../breaks/ui/visual';
 import { t } from '../../i18n';
-import type { RootParamList } from '../../navigation/types';
+import { navigationRef, type RootParamList } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
 import { color, font, hitTarget, leading, radius, space, text, tracking } from '../../theme';
 import { Button, Chip, ErrorState, IconBadge, ListGroup, ListItem, NightCard, Reveal, Screen, SectionHeader, Skeleton } from '../../ui';
@@ -28,7 +28,7 @@ type Nav = NativeStackNavigationProp<RootParamList, 'Breaks'>;
  * its reasons and the research behind it, the others sit below as rows. Starting a break replaces
  * this screen, so Done on the result returns to wherever the user came from.
  */
-export default function BreakHubScreen() {
+export default function BreakHubScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootParamList, 'Breaks'>>();
   const trigger = route.params?.trigger;
@@ -50,8 +50,14 @@ export default function BreakHubScreen() {
   }, [settings]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!embedded) void load();
+  }, [load, embedded]);
+  // As a tab the screen stays mounted, so it reloads each time it is shown (levels and history move).
+  useFocusEffect(
+    useCallback(() => {
+      if (embedded) void load();
+    }, [embedded, load]),
+  );
 
   const ranked = useMemo<Suggestion[]>(() => (ctx ? suggestBreaks(ctx) : []), [ctx]);
   const levels = useMemo(() => {
@@ -62,7 +68,9 @@ export default function BreakHubScreen() {
 
   const start = (id: BreakId) => {
     tap();
-    navigation.replace('Break', { id, trigger });
+    // From the tab the game opens on top, and Done comes back to the tab.
+    if (embedded) navigationRef.navigate('Break', { id, trigger: 'tab' });
+    else navigation.replace('Break', { id, trigger });
   };
   // Opened from a link with nothing underneath: close to Today.
   const close = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Tabs'));
@@ -73,9 +81,11 @@ export default function BreakHubScreen() {
   return (
     <View style={styles.root}>
       <Screen contentStyle={styles.content}>
-        <View style={styles.bar}>
-          <IconButton icon={X} accessibilityLabel={s.hub.close} onPress={close} />
-        </View>
+        {embedded ? null : (
+          <View style={styles.bar}>
+            <IconButton icon={X} accessibilityLabel={s.hub.close} onPress={close} />
+          </View>
+        )}
 
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.title}>
@@ -123,6 +133,32 @@ export default function BreakHubScreen() {
                         onPress={() => start(o.id)}
                         accessibilityLabel={`${name.title}. ${name.about} ${meta}.`}
                         accessibilityHint={s.hub.rowHint}
+                      />
+                    );
+                  })}
+                </ListGroup>
+              </Reveal>
+            ) : null}
+
+            {ctx.history.length ? (
+              <Reveal index={3} style={styles.section}>
+                <SectionHeader title={s.hub.recentTitle} />
+                <ListGroup>
+                  {ctx.history.slice(0, 5).map((r) => {
+                    const v = BREAK_VISUAL[r.game];
+                    const when = new Date(r.startedAt).toLocaleString(undefined, {
+                      weekday: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
+                    return (
+                      <ListItem
+                        key={r.startedAt}
+                        icon={v.icon}
+                        fg={v.fg}
+                        bg={v.bg}
+                        title={s.names[r.game].title}
+                        subtitle={s.hub.recentRow(r.level, r.completed, when)}
                       />
                     );
                   })}

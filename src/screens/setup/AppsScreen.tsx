@@ -51,7 +51,7 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
 
   return (
     <SetupFrame
-      step={6}
+      step={7}
       title={t.setup.apps.title}
       body={t.setup.apps.body}
       primaryLabel={t.setup.apps.finish}

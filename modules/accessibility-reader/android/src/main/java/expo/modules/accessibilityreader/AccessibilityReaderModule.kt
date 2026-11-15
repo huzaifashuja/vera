@@ -103,6 +103,7 @@ class AccessibilityReaderModule : Module() {
     AsyncFunction("setConfig") { values: Map<String, Any?> ->
       ServicePrefs.setClassifierConfig(context, values)
       ServicePrefs.setNudgeConfig(context, values)
+      if (values.containsKey("cloudAccessToken")) ModelManager.onAuthChanged(context)
     }
 
     AsyncFunction("getNudges") { sinceMs: Double ->

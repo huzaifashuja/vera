@@ -6,7 +6,13 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.graphics.drawable.IconCompat
@@ -20,9 +26,38 @@ import androidx.core.graphics.drawable.IconCompat
 object Suki {
   const val NAME = "Suki"
 
+  @Volatile private var faceCache: Bitmap? = null
+
+  /**
+   * Suki's face cropped to a circle with a thin brass ring, the same look as her avatar in the app.
+   * Used by the brainrot box, the notification icon and the chat avatar. Made once and kept.
+   */
+  fun face(ctx: Context): Bitmap = faceCache ?: synchronized(this) {
+    faceCache ?: run {
+      val src = BitmapFactory.decodeResource(ctx.resources, R.drawable.mascot)
+      val size = minOf(src.width, src.height)
+      val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(out)
+      val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+      val r = size / 2f
+      canvas.drawCircle(r, r, r, paint)
+      paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+      val left = (src.width - size) / 2
+      val top = (src.height - size) / 2
+      canvas.drawBitmap(src, Rect(left, top, left + size, top + size), Rect(0, 0, size, size), paint)
+      val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = size * 0.035f
+        color = 0xFFB4905A.toInt() // Brushed Brass
+      }
+      canvas.drawCircle(r, r, r - ring.strokeWidth / 2, ring)
+      out.also { faceCache = it }
+    }
+  }
+
   private fun person(ctx: Context): Person = Person.Builder()
     .setName(NAME)
-    .setIcon(IconCompat.createWithBitmap(BitmapFactory.decodeResource(ctx.resources, R.drawable.mascot)))
+    .setIcon(IconCompat.createWithBitmap(face(ctx)))
     .setKey("suki")
     .build()
 
@@ -43,7 +78,7 @@ object Suki {
       .setContentText("$NAME: $message")
       .setStyle(style)
       .setSmallIcon(R.drawable.ic_stat_sukoon)
-      .setLargeIcon(BitmapFactory.decodeResource(ctx.resources, largeIcon))
+      .setLargeIcon(if (largeIcon == R.drawable.mascot) face(ctx) else BitmapFactory.decodeResource(ctx.resources, largeIcon))
       .setContentIntent(open)
       .setAutoCancel(true)
       .setCategory(NotificationCompat.CATEGORY_REMINDER)

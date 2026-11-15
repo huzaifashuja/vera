@@ -138,7 +138,8 @@ export function usageForPlan(aggs: DailyAggregate[], today: string, s: LimitSett
   return {
     days: past.length,
     avg_videos_per_day: avg(past.map((a) => a.reels)),
-    avg_screen_minutes_per_day: avg(past.map((a) => a.totalTargetMinutes)),
+    // Days without a screen-time reading (no usage access) are left out rather than counted as 0.
+    avg_screen_minutes_per_day: avg(past.map((a) => a.totalTargetMinutes).filter((m) => m > 0)),
     // Minutes of short videos in bed (phone sensors), averaged over evenings that had any.
     avg_in_bed_minutes_per_day: avg(
       past.map((a) => (a.flags as Record<string, { minutes: number }> | undefined)?.in_bed?.minutes ?? 0).filter((m) => m > 0),

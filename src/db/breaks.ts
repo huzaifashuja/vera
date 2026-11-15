@@ -3,7 +3,7 @@ import type { BreakRecord } from '../breaks/engine';
 import { getDb } from './index';
 
 /** What opened the break: the brainrot box, a Suki notification, or the user from Today. */
-export type BreakTrigger = 'box' | 'notification' | 'today';
+export type BreakTrigger = 'box' | 'notification' | 'today' | 'tab';
 
 /** Stores one break, finished or not. Stays on the phone. */
 export async function recordBreak(r: BreakRecord & { trigger?: BreakTrigger }): Promise<void> {

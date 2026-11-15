@@ -9,7 +9,7 @@ import { clearThumbnails } from '../utils/fileLogger';
  * Where to go once someone has signed up or logged in:
  * - setup already finished on this phone (an older anonymous install that just signed up): Today
  * - log in with a finished profile (new phone or reinstall): only the phone steps are left
- *   (permissions, model, apps), because those belong to the phone
+ *   (verse choice, permissions, model, apps), because those belong to the phone
  * - otherwise: setup from the goals
  */
 export async function routeAfterAuth(kind: 'signUp' | 'logIn', reloadSettings: () => Promise<unknown>): Promise<void> {
@@ -23,7 +23,8 @@ export async function routeAfterAuth(kind: 'signUp' | 'logIn', reloadSettings: (
     const restored = await pullProfile();
     await reloadSettings();
     if (restored?.onboardingDone) {
-      resetTo('Setup', 'Permissions');
+      // The phone steps: the verse choice (kept on the phone only), then permissions, model, apps.
+      resetTo('Setup', 'Faith');
       return;
     }
   }

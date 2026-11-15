@@ -114,6 +114,10 @@ export const text = {
   title: 40,
   /** Hairline hero figures on a NightCard. */
   hero: 48,
+  /** Quran verse in Amiri on the Today card (Arabic reads small beside Latin at the same size). */
+  arabic: 24,
+  /** The smaller verse after a break. */
+  arabicSm: 20,
 } as const;
 
 /** Line heights per type step (about 1.45 for body, tighter for heads). */
@@ -127,6 +131,9 @@ export const leading = {
   display: 40,
   title: 46,
   hero: 54,
+  /** Amiri with full diacritics needs about 1.9x, or marks above and below collide. */
+  arabic: 46,
+  arabicSm: 38,
 } as const;
 
 /** Letter spacing for large Fraunces sizes, which read loose at default tracking. */
@@ -144,6 +151,8 @@ export const font = {
   displayMedium: 'Fraunces_700Bold',
   body: 'Figtree_400Regular',
   bodyMedium: 'Figtree_500Medium',
+  /** Amiri (OFL) for Quran verses only, right to left. */
+  arabic: 'Amiri_400Regular',
 } as const;
 
 export const dur = {

@@ -4,8 +4,8 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * Keyword/hashtag fallback classifier. Used until the on-device Gemma model is downloaded,
- * and whenever the model's confidence is low.
+ * Keyword/hashtag fallback classifier. Gives every video its instant label, and is the only
+ * classifier in Rules mode or until SmolVLM2 is downloaded and can run.
  */
 object RuleClassifier {
   data class Result(

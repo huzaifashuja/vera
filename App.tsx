@@ -1,25 +1,31 @@
 import { DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import { Amiri_400Regular } from '@expo-google-fonts/amiri';
 import { Figtree_400Regular, Figtree_500Medium } from '@expo-google-fonts/figtree';
 import { Fraunces_200ExtraLight, Fraunces_300Light, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import NetInfo from '@react-native-community/netinfo';
 
 import AccessibilityReader from './modules/accessibility-reader';
+import { routeAfterAuth } from './src/auth/afterAuth';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
+import { isAuthCallback } from './src/auth/callback';
 import { config } from './src/config';
 import { initDb } from './src/db';
+import { getSupabase } from './src/sync/client';
+import { startModelAuthBridge } from './src/native/modelAuth';
 import { loadSettings, type Settings } from './src/db/settings';
 import { RootNavigator } from './src/navigation/RootNavigator';
-import { navigationRef } from './src/navigation/types';
+import { navigationRef, resetTo } from './src/navigation/types';
 import { AppStateProvider, useApp } from './src/state/AppState';
 import { color, font } from './src/theme';
+import { ErrorBoundary } from './src/ui/ErrorBoundary';
 
 /**
  * sukoon:// links. The brainrot box and Suki's notifications open sukoon://breaks?trigger=box
@@ -27,6 +33,8 @@ import { color, font } from './src/theme';
  */
 const linking = {
   prefixes: ['sukoon://'],
+  // Confirmation-email links are handled by AuthLinkHandler, not by a screen.
+  filter: (url: string) => !isAuthCallback(url),
   config: { screens: { Breaks: 'breaks', Break: 'break/:id' } },
 };
 
@@ -89,6 +97,36 @@ const { brainrot: _planSetsThis, ...thresholdsWithoutBrainrot } = config.nudgeTh
  * no cloud keys (development): Today after setup, else Welcome without accounts;
  * signed out: Welcome; signed in: Today after setup, else setup.
  */
+/**
+ * Finishes sign-up when the confirmation email's link opens the app (sukoon://auth/callback),
+ * whether the app was closed (initial URL) or already open. On success the user goes on as after
+ * Create account; an expired link sends them back to Welcome to try again.
+ */
+function AuthLinkHandler() {
+  const { completeFromLink } = useAuth();
+  const { reloadSettings } = useApp();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    const handle = async (url: string | null | undefined) => {
+      if (!url || !isAuthCallback(url) || handled.current === url) return;
+      handled.current = url;
+      const result = await completeFromLink(url);
+      if (result.ok) {
+        await routeAfterAuth('signUp', reloadSettings);
+        return;
+      }
+      // A bad or expired link: someone signed out goes back to Welcome to try again; a guest
+      // stays where they are and can send a new link from Settings.
+      const session = await getSupabase()?.auth.getSession().catch(() => null);
+      if (!session?.data.session) resetTo('Auth');
+    };
+    void Linking.getInitialURL().then(handle);
+    const sub = Linking.addEventListener('url', ({ url }) => void handle(url));
+    return () => sub.remove();
+  }, [completeFromLink, reloadSettings]);
+  return null;
+}
+
 function Shell({ onboardingDone }: { onboardingDone: boolean }) {
   const { status } = useAuth();
   const resolved = status !== 'loading';
@@ -110,6 +148,7 @@ function Shell({ onboardingDone }: { onboardingDone: boolean }) {
   return (
     <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking}>
       <RootNavigator initial={initial} />
+      <AuthLinkHandler />
     </NavigationContainer>
   );
 }
@@ -121,41 +160,41 @@ export default function App() {
     [font.displayMedium]: Fraunces_700Bold,
     [font.body]: Figtree_400Regular,
     [font.bodyMedium]: Figtree_500Medium,
+    // Quran verses (opt-in, src/faith). OFL, from @expo-google-fonts/amiri.
+    [font.arabic]: Amiri_400Regular,
   });
   const [settings, setSettings] = useState<Settings | null>(null);
 
   useEffect(() => {
+    let stopModelAuth = () => {};
     (async () => {
-      // Classifier routing for the native service, from .env (see .env.example).
+      // Classifier settings for the native service, from .env (see .env.example).
       AccessibilityReader.setConfig({
-        classifierMode: config.classifierMode,
+        // Download links come from the model-url edge function; modelUrl is the dev server only.
         modelUrl: config.modelUrl,
-        gemmaDownloadToken: config.gemmaDownloadToken,
-        smolvlmLmUrl: config.smolvlmLmUrl,
-        smolvlmMmprojUrl: config.smolvlmMmprojUrl,
+        cloudUrl: config.supabaseUrl,
+        cloudAnonKey: config.supabaseAnonKey,
         smolvlmLmSha256: config.smolvlmLmSha256,
         smolvlmMmprojSha256: config.smolvlmMmprojSha256,
         smolvlmThreads: config.smolvlmThreads,
         smolvlmQuestions: config.smolvlmQuestions,
         smolvlmBrainrotThreshold: config.smolvlmBrainrotThreshold,
         smolvlmAiThreshold: config.smolvlmAiThreshold,
-        modelBackend: config.modelBackend,
-        modelFile: config.modelFile,
-        modelVision: config.modelVision,
-        modelMinRamGb: config.modelMinRamGb,
         watchMinSeconds: config.watchMinSeconds,
         modelMinSeconds: config.modelMinSeconds,
         modelQueueMax: config.modelQueueMax,
         modelFrames: config.modelFrames,
-        computerUrl: config.computerClassifierUrl,
-        computerModel: config.computerClassifierModel,
-        computerSendFrames: config.computerSendFrames,
         nudgesEnabled: config.nudgesEnabled,
         nudgeMaxPerDay: config.nudgeMaxPerDay,
         nudgeCooldownMin: config.nudgeCooldownMin,
         // The brainrot limit is left out here: AppState pushes the plan's limit (or this default).
         nudgeThresholds: thresholdsWithoutBrainrot,
-      }).catch(() => {});
+      })
+        .catch(() => {})
+        // After the cloud keys are in, so a waiting model download can resume with the token.
+        .then(() => {
+          stopModelAuth = startModelAuthBridge();
+        });
       try {
         await initDb();
         setSettings(await loadSettings());
@@ -165,6 +204,7 @@ export default function App() {
         setSettings(DEFAULT_SETTINGS);
       }
     })();
+    return () => stopModelAuth();
   }, []);
 
   const ready = (fontsLoaded || !!fontError) && settings != null;
@@ -172,17 +212,20 @@ export default function App() {
   if (!ready || !settings) return null;
 
   return (
+    // Error boundary: a render error shows a calm retry screen instead of a blank app.
     // Gesture handler root: the break games drag pieces and press-and-hold (src/breaks/games).
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <AuthProvider>
-          <AppStateProvider initial={settings}>
-            <StatusBar style="dark" />
-            <Shell onboardingDone={settings.onboardingDone} />
-            <Lifecycle />
-          </AppStateProvider>
-        </AuthProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ErrorBoundary>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <AuthProvider>
+            <AppStateProvider initial={settings}>
+              <StatusBar style="dark" />
+              <Shell onboardingDone={settings.onboardingDone} />
+              <Lifecycle />
+            </AppStateProvider>
+          </AuthProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }

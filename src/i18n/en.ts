@@ -18,6 +18,7 @@ const hm = (minutes: number) => {
 type Options<K extends keyof BaselineAnswers> = { value: NonNullable<BaselineAnswers[K]>; label: string }[];
 
 import { breaks } from './breaks';
+import { faith } from './faith';
 
 export const en = {
   common: {
@@ -91,6 +92,7 @@ export const en = {
       comparison: 'Comparison content',
       long_session: 'Long sessions',
       late_night: 'Late-night scrolling',
+      in_bed: 'Scrolling in bed',
     },
     hints: {
       brainrot: (m: number) => `After ${m} minutes of brainrot or AI-made clips in one session.`,
@@ -101,6 +103,7 @@ export const en = {
       comparison: (m: number) => `After ${m} minutes of content that invites comparing yourself to others.`,
       long_session: (m: number) => `After ${m} minutes in one session.`,
       late_night: (m: number) => `After ${m} minutes of scrolling after 23:00.`,
+      in_bed: (m: number) => `After ${m} minutes of short videos lying in bed, 21:00 to 06:00. Once a night.`,
     },
   },
 
@@ -113,6 +116,7 @@ export const en = {
     today: 'Today',
     insights: 'Insights',
     feed: 'Feed',
+    breaks: 'Breaks',
     settings: 'Settings',
   },
 
@@ -274,7 +278,7 @@ export const en = {
     },
     model: {
       title: 'Setting up your private model',
-      body: 'A small language model runs on this phone to sort the videos you watch. Nothing you watch leaves the phone.',
+      body: 'SmolVLM2, a small model that reads screenshots and text, runs on this phone to sort the videos you watch. Nothing you watch leaves the phone.',
       progress: (done: string, total: string) => `${done} of ${total} GB`,
       progressUnknown: 'Waiting to start',
       wifiOnly: 'Download on Wi-Fi only',
@@ -384,6 +388,13 @@ export const en = {
     brainrotTile: 'Brainrot today',
     breakRow: 'Take a break with Suki',
     breakRowHint: 'A short reset, picked for this moment.',
+    breaks: {
+      title: 'Breaks with Suki',
+      all: 'All breaks',
+      pick: (reason: string | null, minutes: number, level: number) =>
+        `Suki's pick${reason ? `: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : ''}. ${minutes} min, level ${level}.`,
+      otherA11y: (name: string, level: number) => `${name}, level ${level}`,
+    },
     brainrotCaption: (n: number) => `${n} brainrot ${n === 1 ? 'video' : 'videos'}`,
     ofLimit: (limit: number) => `of ${limit}`,
     noReading: 'No reading',
@@ -592,15 +603,15 @@ export const en = {
   },
 
   evals: {
-    title: 'Compare classifiers',
-    body: 'Pick a classifier on Capture, scroll some videos and wait for them to finish. Then switch and repeat.',
+    title: 'Model results',
+    body: 'How SmolVLM2 labelled the videos you scrolled, and how long it took. Videos sorted with Rules show next to them.',
     close: 'Close',
     share: 'Share results',
     clear: 'Clear results',
     clearConfirm: 'Yes, clear results',
     clearConfirmBody: 'This removes every result on this screen. It cannot be undone.',
     empty: 'No videos processed yet.',
-    emptyBody: 'Videos show up here after you scroll with a classifier selected.',
+    emptyBody: 'Videos show up here after you scroll with SmolVLM2 or Rules selected on Capture.',
     pending: (n: number) => (n === 0 ? 'All videos processed' : `${n} ${n === 1 ? 'video' : 'videos'} still processing`),
     filterLabel: 'Show',
     all: 'All',
@@ -689,15 +700,14 @@ export const en = {
     model: 'On-device model',
     classifier: {
       title: 'Classifier',
-      compare: 'Compare classifiers',
+      compare: 'Model results',
       using: 'In use',
       usingRules: 'Using rules until this model is ready.',
-      names: { smolvlm: 'SmolVLM2', gemma: 'Gemma 3n', rules: 'Rules' },
-      sizes: { smolvlm: 'About 2.8 GB', gemma: 'About 3.1 GB' },
+      names: { smolvlm: 'SmolVLM2', rules: 'Rules' },
+      sizes: { smolvlm: 'About 2.8 GB' },
       hints: {
-        smolvlm: 'Reads a screenshot and the text on this phone.',
-        gemma: 'Reads a screenshot and the text on this phone.',
-        rules: 'Keywords only. Nothing to download.',
+        smolvlm: 'Reads screenshots and the text on this phone.',
+        rules: 'Keywords only. Nothing to download. Used on phones that cannot run SmolVLM2.',
       },
     },
     modelRow: {
@@ -751,6 +761,18 @@ export const en = {
   auth: {
     createAccount: 'Create account',
     haveAccount: 'I already have an account',
+    continueAsGuest: 'Continue as a guest',
+    guestStarting: 'Starting as a guest',
+    guestHint: 'No email needed. You can save your progress with an email later in Settings.',
+    upgradeTitle: 'Save your progress',
+    checkInboxTitle: 'Check your inbox',
+    checkInboxBody: (email: string) => `We sent a link to ${email}. Open it on this phone to finish. It can take a minute to arrive.`,
+    resend: 'Send the link again',
+    resending: 'Sending',
+    resent: 'Sent. Check your inbox and spam folder.',
+    changeEmail: 'Use a different email',
+    linkDone: 'Your email is confirmed.',
+    upgradeBody: 'Add an email and password to your guest profile. Your goals, answers and plans stay as they are.',
     noAccount: 'Create an account instead',
     signUpTitle: 'Create your account',
     signUpBody: 'Your goals, answers and plans are saved to it, so they come back on a new phone.',
@@ -771,11 +793,15 @@ export const en = {
       passwordShort: (n: number) => `Use at least ${n} characters.`,
       wrong_credentials: 'That email and password do not match.',
       already_registered: 'An account with this email already exists. Log in instead.',
+      invalid_email: 'That email address cannot be used. Check it, or try another one.',
+      email_limit: 'Sukoon cannot send more emails right now. Try again in an hour, or keep going as a guest for now.',
+      link_expired: 'That link has expired or was already used. Send a new one and open it on this phone.',
       weak_password: 'Choose a stronger password.',
       same_password: 'That is already your password.',
       rate_limited: 'Too many tries. Wait a minute and try again.',
       network: 'No connection. Check your internet and try again.',
       signups_disabled: 'New accounts are switched off right now.',
+      guests_disabled: 'Guest mode is switched off right now. Create an account instead.',
       confirm_email: 'This account needs its email confirmed before it can be used.',
       unknown: 'Something went wrong. Try again.',
     },
@@ -834,6 +860,11 @@ export const en = {
     cloudOn: 'Connected. Daily totals and your answers from setup are sent once a day.',
     account: 'Account',
     signedInAs: (email: string) => `Signed in as ${email}`,
+    guestLabel: 'You are using Sukoon as a guest.',
+    saveProgress: 'Save your progress',
+    saveProgressBody: 'Add an email so your goals and plans come back on a new phone.',
+    guestLogOutBody: 'A guest profile cannot be brought back after you leave it.',
+    guestLogOutConfirmBody: 'This clears the goals, plans and captured videos on this phone, and your guest profile cannot be opened again. Save your progress with an email first if you want to keep it.',
     changePassword: 'Change password',
     newPassword: 'New password',
     repeatPassword: 'Repeat new password',
@@ -842,13 +873,13 @@ export const en = {
     savingPassword: 'Saving',
     passwordSaved: 'Password changed.',
     logOut: 'Log out',
-    logOutBody: 'Your account keeps your goals, answers and plans. This phone keeps the downloaded models.',
+    logOutBody: 'Your account keeps your goals, answers and plans. This phone keeps the downloaded model.',
     logOutConfirmBody: 'This clears the goals, plans and captured videos on this phone. Log in again to bring your account back.',
     logOutConfirm: 'Yes, log out',
     loggingOut: 'Logging out',
     logOutFailed: 'Some data on this phone could not be cleared. Try again.',
     deleteAccountTitle: 'Delete account',
-    deleteAccountBody: 'Deletes your account and everything saved in it, and clears this phone, including the models.',
+    deleteAccountBody: 'Deletes your account and everything saved in it, and clears this phone, including the model.',
     deleteAccountConfirmBody: 'This cannot be undone. Your account, plans and daily totals are deleted for good.',
     deleteAccountConfirm: 'Yes, delete my account',
     deletingAccount: 'Deleting',
@@ -1011,6 +1042,8 @@ export const en = {
   },
   /** Breaks: short restorative mini-games (src/i18n/breaks.ts, src/i18n/breaksGames.ts). */
   breaks,
+  /** The opt-in daily Quran verse (src/i18n/faith.ts; verse text is in src/faith/verses.ts). */
+  faith,
 } as const;
 
 export type Strings = typeof en;

@@ -1,4 +1,4 @@
-import { getDb } from './index';
+import { getDb, serialTransaction } from './index';
 
 export type DailyHealth = {
   day: string;
@@ -12,7 +12,7 @@ export type DailyHealth = {
 
 export async function upsertDailyHealth(rows: DailyHealth[]): Promise<void> {
   const db = await getDb();
-  await db.withTransactionAsync(async () => {
+  await serialTransaction(async (db) => {
     for (const r of rows) {
       await db.runAsync(
         'INSERT OR REPLACE INTO daily_health (day, steps, sleep_start, sleep_end, sleep_min, active_min, resting_hr) VALUES (?, ?, ?, ?, ?, ?, ?)',

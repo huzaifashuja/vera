@@ -32,11 +32,14 @@ interface ReelModel {
   fun unloadNow()
 }
 
-/** The classifier the user picked on the Capture screen. Lives in prefs so it works with the app closed. */
+/**
+ * The classifier the user picked on the Capture screen: SmolVLM2 on the phone, or Rules on phones
+ * that cannot run it. Lives in prefs so it works with the app closed.
+ */
 object Classifiers {
   const val RULES = "rules"
   private const val PREF_SELECTED = "classifier"
-  private val models: List<ReelModel> = listOf(SmolVlmClassifier, GemmaClassifier)
+  private val models: List<ReelModel> = listOf(SmolVlmClassifier)
 
   fun selected(ctx: Context): String =
     ServicePrefs.prefs(ctx).getString(PREF_SELECTED, RULES)?.takeIf { it == RULES || model(it) != null } ?: RULES

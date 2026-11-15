@@ -24,6 +24,7 @@ const settings: Settings = {
   inBedMin: 7,
   limitsByUser: ['in_bed_minutes'],
   planLimits: { daily_videos: 40 },
+  faithVerse: true,
 };
 
 describe('profileFromSettings', () => {
@@ -42,6 +43,17 @@ describe('profileFromSettings', () => {
       expect(row.settings).not.toHaveProperty(key);
       expect(row).not.toHaveProperty(key);
     }
+  });
+
+  it('never includes the daily verse preference, which stays on this phone', () => {
+    const row = profileFromSettings(settings);
+    expect(row.settings).not.toHaveProperty('faithVerse');
+    expect(row).not.toHaveProperty('faithVerse');
+    expect(JSON.stringify(row)).not.toMatch(/faith/i);
+    expect(PROFILE_KEYS).not.toContain('faithVerse');
+    // A profile row that somehow carries it is ignored on the way in, too.
+    const back = settingsFromProfile({ ...row, settings: { ...row.settings, faithVerse: true } });
+    expect(back.settings).not.toHaveProperty('faithVerse');
   });
 
   it('round-trips through settingsFromProfile', () => {

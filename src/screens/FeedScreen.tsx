@@ -36,7 +36,7 @@ import { ListGroup, ListItem, SectionHeader } from '../ui/Widgets';
 /** Tone and session check-ins; the daily video limit has its own section. */
 type ToneNudge = Exclude<
   NudgeType,
-  'reel_limit' | 'reel_limit_near' | 'reel_limit_over' | 'screen_time' | 'screen_time_near' | 'screen_time_over' | 'in_bed'
+  'reel_limit' | 'reel_limit_near' | 'reel_limit_over' | 'screen_time' | 'screen_time_near' | 'screen_time_over'
 >;
 
 const ALL_NUDGE_TYPES: ToneNudge[] = [
@@ -48,9 +48,17 @@ const ALL_NUDGE_TYPES: ToneNudge[] = [
   'comparison',
   'long_session',
   'late_night',
+  'in_bed',
 ];
 /** While only AI and brainrot are labelled, the other tone check-ins cannot fire, so they are hidden. */
-const NUDGE_TYPES: ToneNudge[] = config.focusTwoLabels ? ['brainrot', 'long_session', 'late_night'] : ALL_NUDGE_TYPES;
+const NUDGE_TYPES: ToneNudge[] = config.focusTwoLabels ? ['brainrot', 'long_session', 'late_night', 'in_bed'] : ALL_NUDGE_TYPES;
+
+/** The limit behind each check-in that has one, so the hint shows the number in use (plan or user). */
+const NUDGE_LIMIT: Partial<Record<ToneNudge, LimitKey>> = {
+  long_session: 'long_session_minutes',
+  late_night: 'late_night_minutes',
+  in_bed: 'in_bed_minutes',
+};
 
 const NUDGE_ICON: Record<NudgeType, LucideIcon> = {
   brainrot: Repeat,
@@ -80,6 +88,8 @@ const LIMIT_ROWS: LimitRowDef[] = [
   { key: 'daily_videos', step: 10, min: 0, max: 500 },
   { key: 'daily_screen_minutes', step: 15, min: 0, max: 600 },
   { key: 'brainrot_minutes', step: 1, min: 5, max: 20 },
+  { key: 'long_session_minutes', step: 5, min: 10, max: 60 },
+  { key: 'late_night_minutes', step: 5, min: 5, max: 30 },
   { key: 'in_bed_minutes', step: 1, min: 5, max: 20 },
 ];
 
@@ -259,7 +269,13 @@ export default function FeedScreen() {
               fg={color.screen}
               bg={color.screenSoft}
               title={t.nudges.labels[k]}
-              subtitle={t.nudges.hints[k](k === 'brainrot' ? effectiveBrainrotLimit(settings) : config.nudgeThresholds[k])}
+              subtitle={t.nudges.hints[k](
+                k === 'brainrot'
+                  ? effectiveBrainrotLimit(settings)
+                  : NUDGE_LIMIT[k]
+                    ? limitValue(settings, NUDGE_LIMIT[k]!)
+                    : (config.nudgeThresholds as Record<string, number>)[k] ?? 0,
+              )}
               right={
                 <Toggle
                   accessibilityLabel={t.nudges.labels[k]}

@@ -6,9 +6,9 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 /**
  * Reads .env directly. Expo CLI loads it for Metro, but the Gradle step that embeds this config
  * in the APK runs plain Node, which does not, so without this the build ships empty values.
- * Only the APP SETTINGS group of .env goes into `extra` (shipped in the app). Secrets such as
- * GEMINI_API_KEY and HF_TOKEN are deliberately never read here. GEMMA_DOWNLOAD_TOKEN is the one
- * exception: it is readable by anyone holding the APK, so it is for private test builds only.
+ * Only the APP SETTINGS group of .env goes into `extra` (shipped in the app, readable by anyone
+ * holding the APK). Secrets such as GEMINI_API_KEY and the private SmolVLM2 links are never
+ * read here: they live as Supabase edge function secrets, and the app asks model-url for links.
  */
 function readDotEnv(): Record<string, string> {
   const file = join(__dirname, '.env');
@@ -27,10 +27,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
   extra: {
     ...config.extra,
-    modelUrl: env('MODEL_URL', 'http://localhost:8000/gemma-3n-e2b.task'),
-    gemmaDownloadToken: env('GEMMA_DOWNLOAD_TOKEN'),
-    smolvlmLmUrl: env('SMOLVLM_LM_URL'),
-    smolvlmMmprojUrl: env('SMOLVLM_MMPROJ_URL'),
+    // Development only: the dev computer's model server (npm run model:serve).
+    modelUrl: env('MODEL_URL'),
     smolvlmLmSha256: env('SMOLVLM_LM_SHA256'),
     smolvlmMmprojSha256: env('SMOLVLM_MMPROJ_SHA256'),
     smolvlmThreads: env('SMOLVLM_THREADS', '6'),
@@ -38,18 +36,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     smolvlmBrainrotThreshold: env('SMOLVLM_BRAINROT_THRESHOLD', '0.35'),
     smolvlmAiThreshold: env('SMOLVLM_AI_THRESHOLD', '0.45'),
     modelWifiOnly: env('MODEL_WIFI_ONLY', 'true'),
-    classifierMode: env('CLASSIFIER_MODE', 'auto'),
-    modelBackend: env('MODEL_BACKEND', 'cpu'),
-    modelFile: env('MODEL_FILE', 'gemma-3n-e2b.task'),
-    modelVision: env('MODEL_VISION', 'true'),
-    modelMinRamGb: env('MODEL_MIN_RAM_GB', '5.2'),
     watchMinSeconds: env('WATCH_MIN_SECONDS', '1.5'),
     modelMinSeconds: env('MODEL_MIN_SECONDS', '1.5'),
     modelQueueMax: env('MODEL_QUEUE_MAX', '20'),
     modelFrames: env('MODEL_FRAMES', '3'),
-    computerClassifierUrl: env('COMPUTER_CLASSIFIER_URL'),
-    computerClassifierModel: env('COMPUTER_CLASSIFIER_MODEL', 'gemma3:4b'),
-    computerSendFrames: env('COMPUTER_SEND_FRAMES', 'true'),
     supabaseUrl: env('SUPABASE_URL'),
     supabaseAnonKey: env('SUPABASE_ANON_KEY'),
     reminderDefaultTime: env('REMINDER_DEFAULT_TIME', '19:00'),

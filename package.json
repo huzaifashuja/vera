@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo-google-fonts/amiri": "^0.4.1",
     "@expo-google-fonts/figtree": "^0.4.1",
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo-google-fonts/instrument-sans": "^0.4.2",
@@ -54,7 +55,6 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest",
-    "model:download": "node scripts/download-model.mjs",
     "model:serve": "node scripts/serve-model.mjs",
     "functions:serve": "supabase functions serve generate-plan --env-file .env",
     "typecheck": "tsc --noEmit"

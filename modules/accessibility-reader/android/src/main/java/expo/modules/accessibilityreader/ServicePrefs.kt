@@ -31,46 +31,25 @@ object ServicePrefs {
     prefs(ctx).edit().putBoolean(enabledKey(app), enabled).apply()
   }
 
-  /**
-   * Classifier settings, pushed from JS (values come from the single .env via app.config.ts).
-   * mode: auto (phone model if ready, else computer if a URL is set, else rules) | device | computer | rules
-   */
-  data class ClassifierConfig(
-    val mode: String,
-    val computerUrl: String,
-    val computerModel: String,
-    val computerSendFrames: Boolean
-  )
-
-  fun classifierConfig(ctx: Context): ClassifierConfig {
-    val p = prefs(ctx)
-    return ClassifierConfig(
-      mode = p.getString("classifier_mode", "auto") ?: "auto",
-      computerUrl = p.getString("computer_url", "") ?: "",
-      computerModel = p.getString("computer_model", "gemma3:4b") ?: "gemma3:4b",
-      computerSendFrames = p.getBoolean("computer_send_frames", true)
-    )
-  }
-
+  /** Classifier settings, pushed from JS (values come from the single .env via app.config.ts). */
   fun setClassifierConfig(ctx: Context, values: Map<String, Any?>) {
     val e = prefs(ctx).edit()
-    (values["classifierMode"] as? String)?.let { e.putString("classifier_mode", it) }
-    (values["computerUrl"] as? String)?.let { e.putString("computer_url", it) }
-    (values["computerModel"] as? String)?.let { e.putString("computer_model", it) }
-    (values["computerSendFrames"] as? Boolean)?.let { e.putBoolean("computer_send_frames", it) }
     // Triage (see Triage.kt): what is worth sending to the slow on-device model.
     (values["watchMinSeconds"] as? Number)?.let { e.putLong("watch_min_ms", (it.toDouble() * 1000).toLong()) }
     (values["modelMinSeconds"] as? Number)?.let { e.putLong("model_min_ms", (it.toDouble() * 1000).toLong()) }
     (values["modelQueueMax"] as? Number)?.let { e.putInt("model_queue_max", it.toInt()) }
     (values["modelFrames"] as? Number)?.let { e.putInt("model_frames", it.toInt()) }
-    (values["modelFile"] as? String)?.let { if (it.isNotBlank()) e.putString("model_file", it) }
-    (values["modelVision"] as? Boolean)?.let { e.putBoolean("model_vision", it) }
-    (values["modelMinRamGb"] as? Number)?.let { e.putFloat("model_min_ram_gb", it.toFloat()) }
-    (values["modelBackend"] as? String)?.let { e.putString("model_backend", if (it == "gpu") "gpu" else "cpu") }
+    // Development only: the dev computer's model server (npm run model:serve).
     (values["modelUrl"] as? String)?.let { e.putString("model_url", it) }
-    (values["gemmaDownloadToken"] as? String)?.let { e.putString("gemma_download_token", it) }
-    (values["smolvlmLmUrl"] as? String)?.let { e.putString("smolvlm_lm_url", it) }
-    (values["smolvlmMmprojUrl"] as? String)?.let { e.putString("smolvlm_mmproj_url", it) }
+    // Download links come from the model-url edge function (ModelManager). Older builds stored a
+    // download token, private links and settings for models the app no longer uses: clear them.
+    e.remove("gemma_download_token").remove("smolvlm_lm_url").remove("smolvlm_mmproj_url")
+      .remove("model_file").remove("model_vision").remove("model_min_ram_gb").remove("model_backend")
+      .remove("classifier_mode").remove("computer_url").remove("computer_model").remove("computer_send_frames")
+    (values["cloudUrl"] as? String)?.let { e.putString("cloud_url", it) }
+    (values["cloudAnonKey"] as? String)?.let { e.putString("cloud_anon_key", it) }
+    // The signed-in user's short-lived access token, so model-url can be asked while JS is away.
+    (values["cloudAccessToken"] as? String)?.let { e.putString("cloud_access_token", it) }
     (values["smolvlmLmSha256"] as? String)?.let { e.putString("smolvlm_lm_sha256", it) }
     (values["smolvlmMmprojSha256"] as? String)?.let { e.putString("smolvlm_mmproj_sha256", it) }
     (values["smolvlmThreads"] as? Number)?.let { e.putInt("smolvlm_threads", it.toInt()) }
@@ -139,7 +118,17 @@ object ServicePrefs {
     (values["reelWarnPercent"] as? Number)?.let { e.putInt("reel_warn_percent", it.toInt().coerceIn(0, 99)) }
     (values["screenTimeDailyLimit"] as? Number)?.let { e.putInt("screen_time_daily_limit", it.toInt().coerceAtLeast(0)) }
     (values["nudgesOff"] as? List<*>)?.let { list -> e.putStringSet("nudges_off", list.filterIsInstance<String>().toSet()) }
+    // Opt-in daily verse (src/faith in JS): an on/off flag and the line for the brainrot box.
+    (values["faithVerse"] as? Boolean)?.let { e.putBoolean("faith_verse", it) }
+    (values["faithVerseLine"] as? String)?.let { e.putString("faith_verse_line", it.take(600)) }
     e.apply()
+  }
+
+  /** The verse line for the brainrot box, or null when the user has not chosen verses. */
+  fun faithVerseLine(ctx: Context): String? {
+    val p = prefs(ctx)
+    if (!p.getBoolean("faith_verse", false)) return null
+    return p.getString("faith_verse_line", null)?.takeIf { it.isNotBlank() }
   }
 
   fun isPaused(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_PAUSED, false)

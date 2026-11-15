@@ -56,3 +56,16 @@ describe('authProblem', () => {
     expect(authProblem({ code: 'something_new' })).toBe('unknown');
   });
 });
+
+describe('guest mode errors', () => {
+  test('guest sign-in switched off in Supabase reads as its own case', () => {
+    expect(authProblem({ code: 'anonymous_provider_disabled', message: 'Anonymous sign-ins are disabled' })).toBe('guests_disabled');
+  });
+  test('the hourly email cap is told apart from a short rate limit', () => {
+    expect(authProblem({ code: 'over_email_send_rate_limit', status: 429 })).toBe('email_limit');
+    expect(authProblem({ code: 'over_request_rate_limit', status: 429 })).toBe('rate_limited');
+  });
+  test('an address Supabase refuses is reported as such, not as something went wrong', () => {
+    expect(authProblem({ code: 'email_address_invalid', status: 400 })).toBe('invalid_email');
+  });
+});

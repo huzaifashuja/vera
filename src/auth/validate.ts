@@ -29,11 +29,15 @@ export function passwordError(password: string, forSignUp: boolean): PasswordErr
 export type AuthProblem =
   | 'wrong_credentials'
   | 'already_registered'
+  | 'invalid_email'
+  | 'link_expired'
+  | 'email_limit'
   | 'weak_password'
   | 'same_password'
   | 'rate_limited'
   | 'network'
   | 'signups_disabled'
+  | 'guests_disabled'
   | 'confirm_email'
   | 'unknown';
 
@@ -48,10 +52,15 @@ export function authProblem(err: ErrorLike): AuthProblem {
   if (code === 'user_already_exists' || code === 'email_exists' || message.includes('already registered')) {
     return 'already_registered';
   }
+  if (code === 'email_address_invalid') return 'invalid_email';
+  if (code === 'otp_expired' || code === 'flow_state_expired' || code === 'flow_state_not_found') return 'link_expired';
   if (code === 'weak_password') return 'weak_password';
   if (code === 'same_password') return 'same_password';
+  // Supabase's built-in mailer sends only a few emails an hour for the whole project.
+  if (code === 'over_email_send_rate_limit') return 'email_limit';
   if (code.startsWith('over_') || err.status === 429) return 'rate_limited';
   if (code === 'signup_disabled' || code === 'email_provider_disabled') return 'signups_disabled';
+  if (code === 'anonymous_provider_disabled') return 'guests_disabled';
   if (code === 'email_not_confirmed') return 'confirm_email';
   if (err.name === 'AuthRetryableFetchError' || /network|fetch|timeout|offline/.test(message)) return 'network';
   return 'unknown';

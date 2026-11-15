@@ -109,7 +109,7 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
   const p = t.setup.permissions;
   return (
     <SetupFrame
-      step={4}
+      step={5}
       title={p.title}
       body={p.body}
       primaryLabel={p.finish}

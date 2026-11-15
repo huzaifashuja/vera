@@ -74,8 +74,7 @@ The release build is signed with the debug keystore. That works for sideloading,
 Before a build you hand to real users:
 
 - Remove `usesCleartextTraffic: true` from `app.json`, then run prebuild again.
-- Make sure `MODEL_URL` is an https link and leave `GEMMA_DOWNLOAD_TOKEN` empty for anything public. Anyone holding the APK can read that token.
-- Don't set `CLASSIFIER_MODE=computer`.
+- Leave `MODEL_URL` empty for anything you share. The app asks the `model-url` edge function for download links, so no token or private link is built into the APK.
 
 ### Debug APK
 
@@ -90,24 +89,20 @@ A debug APK loads its JS from Metro, so it needs `npm start` running and the pho
 
 ## Optional services
 
-### On-device classifiers
+### On-device model
 
-Pick one on the **Capture** tab; **Compare classifiers** there shows per-model timings.
+Sukoon uses one model, SmolVLM2, on the phone. Phones that cannot run it (under about 6 GB of memory, or a CPU the llama.cpp build does not support) sort videos with rules. Pick SmolVLM2 or Rules on the **Capture** tab; **Model results** there shows SmolVLM2's labels and timings.
 
 | Classifier | Runtime | Download |
 |---|---|---|
-| SmolVLM2 (default in onboarding) | llama.cpp, compiled into the app | Two GGUF files, about 2.8 GB. Set `SMOLVLM_LM_URL` and `SMOLVLM_MMPROJ_URL` in `.env` |
-| Gemma 3n | MediaPipe, already in the app | One `.task` file, about 3.1 GB. Set `MODEL_URL` and `GEMMA_DOWNLOAD_TOKEN` in `.env` |
+| SmolVLM2 (default in onboarding) | llama.cpp, compiled into the app | Two GGUF files, about 2.8 GB. Links come from the `model-url` edge function (Supabase secrets `SMOLVLM_LM_URL`, `SMOLVLM_MMPROJ_URL`) |
 | Rules | None | Nothing |
-
-For Gemma, accept the license on the [model page](https://huggingface.co/google/gemma-3n-E2B-it-litert-preview) and create a fine-grained token with read access to gated repos. The token is built into the app, so only use it in private test builds and revoke it afterwards.
 
 The first native build downloads a pinned copy of llama.cpp and compiles it, which takes several minutes.
 
-To serve Gemma over USB in development instead, set `MODEL_URL=http://localhost:8000/gemma-3n-e2b.task` and run:
+To serve the SmolVLM2 files over USB in development instead, put both GGUF files in `models/`, set `MODEL_URL=http://localhost:8000/` and run:
 
 ```bash
-npm run model:download
 npm run model:serve
 ```
 
