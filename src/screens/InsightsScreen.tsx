@@ -327,7 +327,7 @@ function NoticeCard({
     <Card>
       <View style={styles.notice}>
         {mascot ? null : <IconBadge icon={icon} fg={color.brassInk} bg={color.brassSoft} size={56} shape="circle" />}
-        <EmptyState mascot={mascot} title={title} body={body} actionLabel={actionLabel} onAction={onAction} />
+        <EmptyState mascot={mascot} pose="study" title={title} body={body} actionLabel={actionLabel} onAction={onAction} />
       </View>
     </Card>
   );

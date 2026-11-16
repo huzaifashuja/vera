@@ -26,22 +26,27 @@ import androidx.core.graphics.drawable.IconCompat
 object Suki {
   const val NAME = "Suki"
 
-  @Volatile private var faceCache: Bitmap? = null
+  private val faceCache = HashMap<Int, Bitmap>()
 
   /**
-   * Suki's face cropped to a circle with a thin brass ring, the same look as her avatar in the app.
-   * Used by the brainrot box, the notification icon and the chat avatar. Made once and kept.
+   * Suki cropped to a circle with a thin brass ring, the same look as her avatar in the app.
+   * [res] is a pose drawable (mascot_<mood>.png, transparent, from scripts/make-poses.mjs) or the
+   * default mascot. The circle is filled with a soft brass tint first so a transparent pose has a
+   * backdrop. Used by the brainrot box, the notification icon and the chat avatar. Made once per
+   * drawable and kept.
    */
-  fun face(ctx: Context): Bitmap = faceCache ?: synchronized(this) {
-    faceCache ?: run {
-      val src = BitmapFactory.decodeResource(ctx.resources, R.drawable.mascot)
+  fun face(ctx: Context, res: Int = R.drawable.mascot): Bitmap = synchronized(this) {
+    faceCache[res] ?: run {
+      val src = BitmapFactory.decodeResource(ctx.resources, res)
+        ?: BitmapFactory.decodeResource(ctx.resources, R.drawable.mascot)
       val size = minOf(src.width, src.height)
       val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
       val canvas = Canvas(out)
       val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+      paint.color = 0xFFF1E5D1.toInt() // brassSoft, as in src/theme.ts
       val r = size / 2f
       canvas.drawCircle(r, r, r, paint)
-      paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+      paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
       val left = (src.width - size) / 2
       val top = (src.height - size) / 2
       canvas.drawBitmap(src, Rect(left, top, left + size, top + size), Rect(0, 0, size, size), paint)
@@ -51,7 +56,7 @@ object Suki {
         color = 0xFFB4905A.toInt() // Brushed Brass
       }
       canvas.drawCircle(r, r, r - ring.strokeWidth / 2, ring)
-      out.also { faceCache = it }
+      out.also { faceCache[res] = it }
     }
   }
 

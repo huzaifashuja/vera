@@ -26,6 +26,8 @@ export const PORTABLE_KEYS = [
   'longSessionMin',
   'lateNightMin',
   'inBedMin',
+  'winddownMin',
+  'lyingDayMin',
   'limitsByUser',
   'planLimits',
   // The opt-in daily Quran verse: shown or not. Which verses were shown stays on the phone.
@@ -82,6 +84,8 @@ const CHECKS: Record<PortableKey, (v: unknown) => boolean> = {
   longSessionMin: isMinutesOrNull,
   lateNightMin: isMinutesOrNull,
   inBedMin: isMinutesOrNull,
+  winddownMin: isMinutesOrNull,
+  lyingDayMin: isMinutesOrNull,
   limitsByUser: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && (LIMIT_KEYS as string[]).includes(x)),
   faithVerse: (v) => typeof v === 'boolean',
   planLimits: (v) =>

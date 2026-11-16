@@ -235,7 +235,7 @@ export default function OasisBlocksGame({ round, onFinish, onProgress }: GamePro
           />
 
           <View style={[styles.suki, { width: side }]} accessibilityLiveRegion="polite">
-            <MascotImage size={space.xl} />
+            <MascotImage size={space.xl} pose="playful" variant="face" />
             <Text style={styles.message}>{message}</Text>
           </View>
 

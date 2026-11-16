@@ -179,7 +179,7 @@ export default function FindSukiGame({ round, onFinish, onProgress }: GameProps<
       </Animated.View>
 
       <View style={styles.suki} accessibilityLiveRegion="polite">
-        <MascotImage size={space.xl} />
+        <MascotImage size={space.xl} pose="playful" variant="face" />
         <Text style={styles.message}>{message}</Text>
       </View>
 

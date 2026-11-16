@@ -1,6 +1,7 @@
-import { clock, locate, positionOf, skip, SKIP_MS, trackFor, verseByKey } from '../player';
+import { arabicWords, clock, locate, positionOf, skip, SKIP_MS, trackFor, verseByKey, wordAt } from '../player';
 import { AYAH_AUDIO, BASMALA_AUDIO } from '../recitations';
 import { VERSES, type Verse } from '../verses';
+import { WORD_TIMINGS } from '../wordTimings';
 
 const verse = (over: Partial<Verse>): Verse => ({
   key: '2:153',
@@ -82,4 +83,47 @@ test('clock and verseByKey', () => {
   expect(clock(65000)).toBe('1:05');
   expect(verseByKey('103:1-3')?.surahName).toBeTruthy();
   expect(verseByKey('1:1')).toBeNull();
+});
+
+describe('word by word', () => {
+  const timings = [
+    [200, 900],
+    [900, 1500],
+    [1500, 2400],
+  ] as const;
+
+  test('wordAt picks the last word started, or -1 before the first', () => {
+    expect(wordAt(timings, 0)).toBe(-1);
+    expect(wordAt(timings, 199)).toBe(-1);
+    expect(wordAt(timings, 200)).toBe(0);
+    expect(wordAt(timings, 899)).toBe(0);
+    expect(wordAt(timings, 900)).toBe(1);
+    expect(wordAt(timings, 2000)).toBe(2);
+    expect(wordAt(timings, 99999)).toBe(2);
+    expect(wordAt([], 500)).toBe(-1);
+  });
+
+  test('arabicWords joins standalone marks and drops the ayah-end number', () => {
+    expect(arabicWords('أ ب ۚ ج')).toEqual(['أ', 'ب ۚ', 'ج']);
+    expect(arabicWords('۞ قُلْ يَـٰعِبَادِىَ')).toEqual(['۞ قُلْ', 'يَـٰعِبَادِىَ']);
+    expect(arabicWords('أ  ب ۝١٢')).toEqual(['أ', 'ب']);
+    expect(arabicWords('')).toEqual([]);
+  });
+
+  test('every timed ayah has one timing per word of its text, in order', () => {
+    const texts = new Map<string, string>();
+    for (const v of VERSES) v.arabic.forEach((a, i) => texts.set(`${v.surah}:${v.from + i}`, a));
+    expect(Object.keys(WORD_TIMINGS).length).toBeGreaterThan(0);
+    for (const [ref, pairs] of Object.entries(WORD_TIMINGS)) {
+      const text = texts.get(ref);
+      expect(text).toBeDefined();
+      expect(pairs).toHaveLength(arabicWords(text!).length);
+      for (let i = 1; i < pairs.length; i++) expect(pairs[i][0]).toBeGreaterThanOrEqual(pairs[i - 1][0]);
+      expect(pairs[pairs.length - 1][1]).toBeLessThanOrEqual(AYAH_AUDIO[ref].ms + 60);
+    }
+  });
+
+  test('words joined back with spaces are the verbatim text', () => {
+    for (const v of VERSES) for (const a of v.arabic) expect(arabicWords(a).join(' ')).toBe(a.trim().replace(/\s+/g, ' '));
+  });
 });

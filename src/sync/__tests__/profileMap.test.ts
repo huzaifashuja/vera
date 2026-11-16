@@ -22,9 +22,12 @@ const settings: Settings = {
   longSessionMin: null,
   lateNightMin: null,
   inBedMin: 7,
+  winddownMin: 12,
+  lyingDayMin: null,
   limitsByUser: ['in_bed_minutes'],
   planLimits: { daily_videos: 40 },
   faithVerse: true,
+  guideSeen: true,
 };
 
 describe('profileFromSettings', () => {
@@ -61,6 +64,16 @@ describe('profileFromSettings', () => {
     expect(settingsFromProfile({ ...after, settings: { ...after.settings, faithVerse: 'yes' } }).settings).not.toHaveProperty('faithVerse');
   });
 
+  it('never includes guideSeen, so a new phone shows the tab guide again', () => {
+    const row = profileFromSettings(settings);
+    expect(row.settings).not.toHaveProperty('guideSeen');
+    expect(row).not.toHaveProperty('guideSeen');
+    expect(JSON.stringify(row)).not.toMatch(/guide/i);
+    expect(PROFILE_KEYS).not.toContain('guideSeen');
+    const back = settingsFromProfile({ ...row, settings: { ...row.settings, guideSeen: true } as typeof row.settings });
+    expect(back.settings).not.toHaveProperty('guideSeen');
+  });
+
   it('round-trips through settingsFromProfile', () => {
     const back = settingsFromProfile(profileFromSettings(settings));
     expect(back.onboardingDone).toBe(true);
@@ -72,6 +85,16 @@ describe('profileFromSettings', () => {
       screenTimeDailyLimit: 90,
     });
     expect(back.settings.baseline?.capturedAt).toBe('2026-11-15');
+  });
+
+  it('carries the lying-down limits to a new phone', () => {
+    const row = profileFromSettings(settings);
+    expect(row.settings).toMatchObject({ winddownMin: 12, lyingDayMin: null });
+    const back = settingsFromProfile(row);
+    expect(back.settings.winddownMin).toBe(12);
+    expect(back.settings.lyingDayMin).toBeNull();
+    expect(PROFILE_KEYS).toEqual(expect.arrayContaining(['winddownMin', 'lyingDayMin']));
+    expect(settingsFromProfile({ settings: { winddownMin: -3, lyingDayMin: 'long' } }).settings).toEqual({});
   });
 });
 

@@ -13,13 +13,24 @@ export type LimitKey =
   | 'brainrot_minutes'
   | 'long_session_minutes'
   | 'late_night_minutes'
-  | 'in_bed_minutes';
+  | 'in_bed_minutes'
+  | 'winddown_minutes'
+  | 'lying_day_minutes';
 
 /**
  * Default in-bed limit: Kheirinejad and others 2022 (src/research/references.ts) found every 10 minutes
  * of phone use in bed went with about 9 more minutes awake that night.
  */
 export const IN_BED_DEFAULT_MIN = 10;
+
+/**
+ * Lying down in the hour before the usual bedtime, when that hour starts before 21:00. A product
+ * rule (the default box limit), not a study number.
+ */
+export const WINDDOWN_DEFAULT_MIN = 15;
+
+/** Lying down in the day before Suki suggests sitting up: a posture break, a product rule. */
+export const LYING_DAY_DEFAULT_MIN = 30;
 
 /** The latest plan's limits; older plans may lack the ones added later. */
 export type PlanLimits = Partial<Record<LimitKey, number>>;
@@ -31,6 +42,8 @@ export const LIMIT_KEYS: LimitKey[] = [
   'long_session_minutes',
   'late_night_minutes',
   'in_bed_minutes',
+  'winddown_minutes',
+  'lying_day_minutes',
 ];
 
 /** Same bounds as the server. 0 (off) is only possible when the user turns a daily limit off. */
@@ -41,6 +54,8 @@ export const LIMIT_BOUNDS: Record<LimitKey, { min: number; max: number }> = {
   long_session_minutes: { min: 10, max: 60 },
   late_night_minutes: { min: 5, max: 30 },
   in_bed_minutes: { min: 5, max: 20 },
+  winddown_minutes: { min: 5, max: 30 },
+  lying_day_minutes: { min: 15, max: 60 },
 };
 
 /** The settings field that holds each limit's value in use. */
@@ -51,6 +66,8 @@ export const LIMIT_FIELD = {
   long_session_minutes: 'longSessionMin',
   late_night_minutes: 'lateNightMin',
   in_bed_minutes: 'inBedMin',
+  winddown_minutes: 'winddownMin',
+  lying_day_minutes: 'lyingDayMin',
 } as const satisfies Record<LimitKey, keyof Settings>;
 
 type LimitSettings = Pick<Settings, (typeof LIMIT_FIELD)[LimitKey] | 'limitsByUser' | 'planLimits'>;
@@ -76,6 +93,10 @@ export function limitValue(s: LimitSettings, key: LimitKey): number {
       return s.lateNightMin ?? config.nudgeThresholds.late_night;
     case 'in_bed_minutes':
       return s.inBedMin ?? IN_BED_DEFAULT_MIN;
+    case 'winddown_minutes':
+      return s.winddownMin ?? WINDDOWN_DEFAULT_MIN;
+    case 'lying_day_minutes':
+      return s.lyingDayMin ?? LYING_DAY_DEFAULT_MIN;
   }
 }
 
@@ -90,7 +111,7 @@ export function limitSource(s: LimitSettings, key: LimitKey): 'user' | 'plan' | 
  * number. The plan's numbers are kept too, so the user can go back to them later.
  */
 /** Limits added after the first plans: a plan without them still applies the rest. */
-const LATER_KEYS: LimitKey[] = ['in_bed_minutes'];
+const LATER_KEYS: LimitKey[] = ['in_bed_minutes', 'winddown_minutes', 'lying_day_minutes'];
 
 export function applyPlanLimits(s: LimitSettings, raw: unknown): Partial<LimitSettings> | null {
   if (!raw || typeof raw !== 'object') return null;

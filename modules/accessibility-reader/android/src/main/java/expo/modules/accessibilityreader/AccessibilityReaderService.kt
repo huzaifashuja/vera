@@ -84,6 +84,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       if (leave) {
         frontMisses = 0
         BrainrotBox.hide(this@AccessibilityReaderService)
+        LyingBox.hide(this@AccessibilityReaderService)
         session.leave("foreground is ${front ?: "another app"}")
         return
       }
@@ -172,6 +173,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       // The brainrot box belongs to the feed: it closes when the user goes somewhere else.
       if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != packageName && !isIgnoredForLeave(pkg)) {
         BrainrotBox.hide(this)
+        LyingBox.hide(this)
       }
       if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && session.app != null && !isIgnoredForLeave(pkg)) {
         scheduleLeaveCheck(pkg)
@@ -232,6 +234,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     if (::badge.isInitialized) badge.hide()
     posture?.stop("service stopped")
     BrainrotBox.hide(this)
+    LyingBox.hide(this)
     ServicePrefs.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
     try {
       unregisterReceiver(screenReceiver)
@@ -327,11 +330,11 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   }
 
   /**
-   * A countable video counts as in bed when the phone was mostly held lying down during it and it
-   * started between 21:00 and 06:00 (PostureSensor, InBed). Both are our estimate. Main thread.
+   * A video counts as lying down when the phone was mostly held lying down during it, at any hour
+   * (PostureSensor, InBed; our estimate). It is in bed only when also started between 21:00 and
+   * 06:00 (LyingWindows.inBed). Main thread.
    */
-  private fun inBed(reel: FinishedReel): Boolean =
-    InBed.isBedtime(reel.startTs) && posture?.mostlyLying(reel.startTs, reel.endTs) == true
+  private fun lyingDown(reel: FinishedReel): Boolean = posture?.mostlyLying(reel.startTs, reel.endTs) == true
 
   override fun captureFrame(onResult: (FrameResult?) -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -527,17 +530,19 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   ) {
     if (!keepFrames) reel.frames.forEach { it.recycle() }
     val cls = withDistressNet(reel, result)
-    val lying = countable && inBed(reel)
-    if (lying) Diagnostics.log("in bed app=${reel.app} dwell=${reel.dwellMs}ms")
+    val lying = countable && lyingDown(reel)
+    // The stored "in_bed" daily flag stays night-only; lying at any hour feeds the lying-down check-ins.
+    val inBed = LyingWindows.inBed(lying, reel.startTs)
+    if (lying) Diagnostics.log("lying down app=${reel.app} dwell=${reel.dwellMs}ms inBed=$inBed")
     storeExecutor.execute {
       var id = -1L
       try {
-        id = NativeStore.get(this).insert(reel, cls, countable, inBed = lying)
+        id = NativeStore.get(this).insert(reel, cls, countable, inBed = inBed)
       } catch (e: Exception) {
         Diagnostics.log("store insert failed: ${e.message}")
       }
       try {
-        if (countable) WellbeingWatch.onReel(this, reel, cls.tone, cls.ai, inBed = lying)
+        if (countable) WellbeingWatch.onReel(this, reel, cls.tone, cls.ai, inBed = inBed, lying = lying)
       } catch (e: Exception) {
         Diagnostics.log("wellbeing watch failed: ${e.message}")
       }

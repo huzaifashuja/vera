@@ -73,7 +73,12 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
           stroke={12}
           accessibilityLabel={status ? t.setup.model.a11yProgress(pct) : t.setup.model.title}
         >
-          <MascotImage size={mascotSize} bob={downloading} style={{ borderRadius: mascotSize / 2 }} />
+          <MascotImage
+            size={mascotSize}
+            pose={state === 'ready' ? 'celebrate' : downloading ? 'study' : finished ? 'happy' : 'idea'}
+            bob={downloading}
+            style={{ borderRadius: mascotSize / 2 }}
+          />
           {showPercent ? (
             <Text style={styles.percent} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {pct}%

@@ -13,6 +13,8 @@ import {
   Newspaper,
   Repeat,
   Scale,
+  Sofa,
+  Sunset,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
@@ -49,15 +51,19 @@ const ALL_NUDGE_TYPES: ToneNudge[] = [
   'long_session',
   'late_night',
   'in_bed',
+  'winddown',
+  'lying_day',
 ];
 /** While only AI and brainrot are labelled, the other tone check-ins cannot fire, so they are hidden. */
-const NUDGE_TYPES: ToneNudge[] = config.focusTwoLabels ? ['brainrot', 'long_session', 'late_night', 'in_bed'] : ALL_NUDGE_TYPES;
+const NUDGE_TYPES: ToneNudge[] = config.focusTwoLabels ? ['brainrot', 'long_session', 'late_night', 'in_bed', 'winddown', 'lying_day'] : ALL_NUDGE_TYPES;
 
 /** The limit behind each check-in that has one, so the hint shows the number in use (plan or user). */
 const NUDGE_LIMIT: Partial<Record<ToneNudge, LimitKey>> = {
   long_session: 'long_session_minutes',
   late_night: 'late_night_minutes',
   in_bed: 'in_bed_minutes',
+  winddown: 'winddown_minutes',
+  lying_day: 'lying_day_minutes',
 };
 
 const NUDGE_ICON: Record<NudgeType, LucideIcon> = {
@@ -76,6 +82,8 @@ const NUDGE_ICON: Record<NudgeType, LucideIcon> = {
   screen_time_near: Hourglass,
   screen_time_over: Hourglass,
   in_bed: Moon,
+  winddown: Sunset,
+  lying_day: Sofa,
 };
 
 /**
@@ -90,7 +98,16 @@ const LIMIT_ROWS: LimitRowDef[] = [
   { key: 'brainrot_minutes', step: 1, min: 5, max: 20 },
   { key: 'long_session_minutes', step: 5, min: 10, max: 60 },
   { key: 'late_night_minutes', step: 5, min: 5, max: 30 },
+];
+
+/**
+ * Scrolling lying down, any videos (not only brainrot), by time of day: a box at night (21:00 to
+ * 06:00) and in the hour before the usual bedtime, a sit-up note by day. Bounds as in limits.ts.
+ */
+const LYING_ROWS: LimitRowDef[] = [
   { key: 'in_bed_minutes', step: 1, min: 5, max: 20 },
+  { key: 'winddown_minutes', step: 5, min: 5, max: 30 },
+  { key: 'lying_day_minutes', step: 5, min: 15, max: 60 },
 ];
 
 function LimitRow({ row }: { row: LimitRowDef }) {
@@ -106,14 +123,15 @@ function LimitRow({ row }: { row: LimitRowDef }) {
   const set = (v: number) => void apply(userSetsLimit(settings, row.key, v));
   const shown = value > 0 ? l.value[row.key](value) : t.reelLimit.off;
   const from = source === 'user' ? l.fromYou : source === 'plan' ? l.fromPlan : l.fromDefault;
+  const spoken = l.spoken[row.key] ?? l.label[row.key];
   return (
     <View style={styles.stepRow}>
       <Stepper
         label={l.label[row.key]}
         hint={`${l.hint[row.key](config.reelWarnPercent)} ${from}`}
         valueText={shown}
-        decrementLabel={l.fewer(l.label[row.key])}
-        incrementLabel={l.more(l.label[row.key])}
+        decrementLabel={l.fewer(spoken)}
+        incrementLabel={l.more(spoken)}
         canDecrement={value > row.min}
         canIncrement={value < row.max}
         onDecrement={() => set(Math.max(row.min, value - row.step))}
@@ -235,6 +253,17 @@ export default function FeedScreen() {
         {/* A plain card, not ListGroup: its dividers are inset for icon rows and these rows have none. */}
         <Card pad={0}>
           {LIMIT_ROWS.map((row, i) => (
+            <View key={row.key} style={i > 0 && styles.rowRule}>
+              <LimitRow row={row} />
+            </View>
+          ))}
+        </Card>
+        <View style={styles.sectionHead}>
+          <SectionHeader title={f.lyingDown} />
+          <Label>{f.lyingDownHint}</Label>
+        </View>
+        <Card pad={0}>
+          {LYING_ROWS.map((row, i) => (
             <View key={row.key} style={i > 0 && styles.rowRule}>
               <LimitRow row={row} />
             </View>

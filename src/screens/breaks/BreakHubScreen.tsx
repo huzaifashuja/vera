@@ -18,6 +18,7 @@ import { useApp } from '../../state/AppState';
 import { color, font, hitTarget, leading, radius, space, text, tracking } from '../../theme';
 import { Button, Chip, ErrorState, IconBadge, ListGroup, ListItem, NightCard, Reveal, Screen, SectionHeader, Skeleton } from '../../ui';
 import { MascotTip } from '../../ui/MascotTip';
+import type { MascotPose } from '../../ui/MascotImage';
 
 type Nav = NativeStackNavigationProp<RootParamList, 'Breaks'>;
 
@@ -27,6 +28,14 @@ type Nav = NativeStackNavigationProp<RootParamList, 'Breaks'>;
  * its reasons and the research behind it, the others sit below as rows. Starting a break replaces
  * this screen, so Done on the result returns to wherever the user came from.
  */
+/** Suki's pose for the suggested break: singing for Breathe, running for Stretch, playful for the games. */
+const HUB_POSE: Record<BreakId, MascotPose> = {
+  oasis_blocks: 'playful',
+  breathe: 'singing',
+  stretch: 'running',
+  find_suki: 'playful',
+};
+
 export default function BreakHubScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootParamList, 'Breaks'>>();
@@ -104,7 +113,7 @@ export default function BreakHubScreen({ embedded = false }: { embedded?: boolea
         ) : (
           <>
             <Reveal index={0}>
-              <MascotTip message={s.hub.suki[top.id]} />
+              <MascotTip message={s.hub.suki[top.id]} pose={HUB_POSE[top.id]} />
             </Reveal>
 
             <Reveal index={1}>

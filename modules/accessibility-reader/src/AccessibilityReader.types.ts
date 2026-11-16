@@ -59,7 +59,11 @@ export type NudgeType =
   | 'screen_time'
   | 'screen_time_over'
   /** Once a night, after the in-bed limit (default 10) of minutes watched lying down between 21:00 and 06:00 (an estimate). */
-  | 'in_bed';
+  | 'in_bed'
+  /** Once an evening, after the wind-down limit (default 15) of minutes lying down in the hour before the usual bedtime, when that hour starts before 21:00. */
+  | 'winddown'
+  /** Once a session, after the daytime limit (default 30) of minutes lying down outside the night and wind-down hours. */
+  | 'lying_day';
 
 /** The open scrolling session, for the live brainrot level. All zero when no session is open. */
 export type SessionStatus = { active: boolean; brainrotMinutes: number; sessionMinutes: number; lastVideoAt: number };
@@ -213,6 +217,11 @@ export type NativeConfig = {
   reelWarnPercent?: number;
   /** Minutes per day across the three apps. 0 = no limit. */
   screenTimeDailyLimit?: number;
+  /**
+   * The usual bedtime in minutes after midnight (Health Connect average, else the setup answer),
+   * for the wind-down check-in. -1: unknown, no wind-down window. Never leaves the phone.
+   */
+  bedtimeMin?: number;
 
   /** The user chose the daily Quran verse (src/faith). Off: the brainrot box is unchanged. */
   faithVerse?: boolean;
@@ -233,7 +242,11 @@ export type ModelStatus = {
   ramGb: number;
 };
 
-export type MascotMood = 'calm' | 'sleepy' | 'cheer';
+/**
+ * Suki's pose on a notification. Native shows drawable mascot_<mood> (cut by
+ * scripts/make-poses.mjs, close-ups; 'calm' is basic happy) and falls back to the default mascot.
+ */
+export type MascotMood = 'calm' | 'happy' | 'sleepy' | 'celebrate' | 'proud';
 
 export type StreakNotification = {
   /** Stable id, e.g. "reminder-2026-11-06". */

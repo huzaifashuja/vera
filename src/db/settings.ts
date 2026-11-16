@@ -80,12 +80,18 @@ export type Settings = {
   lateNightMin: number | null;
   /** Minutes of short videos in bed before the in-bed check-in, from the plan. Null: research default 10. */
   inBedMin: number | null;
+  /** Minutes lying down in the hour before the usual bedtime (when that starts before 21:00), from the plan. Null: default 15. */
+  winddownMin: number | null;
+  /** Minutes lying down in the day before the sit-up check-in, from the plan. Null: default 30. */
+  lyingDayMin: number | null;
   /** Limits the user changed themselves: new plans leave these alone (src/plan/limits.ts). */
   limitsByUser: LimitKey[];
   /** The latest plan's limits, so the user can go back to them. */
   planLimits: PlanLimits | null;
   /** Opt-in daily Quran verse (src/faith). A preference only: saved to the account once answered, never in notifications. */
   faithVerse: boolean;
+  /** The first-time tab guide was finished or skipped (src/ui/GuideTour.tsx). Phone-only, never synced. */
+  guideSeen: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -109,9 +115,12 @@ export const DEFAULT_SETTINGS: Settings = {
   longSessionMin: null,
   lateNightMin: null,
   inBedMin: null,
+  winddownMin: null,
+  lyingDayMin: null,
   limitsByUser: [],
   planLimits: null,
   faithVerse: false,
+  guideSeen: false,
 };
 
 export async function kvGet(key: string): Promise<string | null> {
@@ -158,9 +167,12 @@ export async function loadSettings(): Promise<Settings> {
     longSessionMin,
     lateNightMin,
     inBedMin,
+    winddownMin,
+    lyingDayMin,
     limitsByUser,
     planLimits,
     faithVerse,
+    guideSeen,
   ] = await Promise.all([
     kvGetJson<Behavior[]>('goals', d.goals),
     kvGetJson<BaselineAnswers | null>('baseline', d.baseline),
@@ -182,9 +194,12 @@ export async function loadSettings(): Promise<Settings> {
     kvGetJson<number | null>('long_session_min', d.longSessionMin),
     kvGetJson<number | null>('late_night_min', d.lateNightMin),
     kvGetJson<number | null>('in_bed_min', d.inBedMin),
+    kvGetJson<number | null>('winddown_min', d.winddownMin),
+    kvGetJson<number | null>('lying_day_min', d.lyingDayMin),
     kvGetJson<LimitKey[]>('limits_by_user', d.limitsByUser),
     kvGetJson<PlanLimits | null>('plan_limits', d.planLimits),
     kvGetJson<boolean>('faith_verse', d.faithVerse),
+    kvGetJson<boolean>('guide_seen', d.guideSeen),
   ]);
   return {
     goals,
@@ -207,9 +222,12 @@ export async function loadSettings(): Promise<Settings> {
     longSessionMin,
     lateNightMin,
     inBedMin,
+    winddownMin,
+    lyingDayMin,
     limitsByUser,
     planLimits,
     faithVerse: faithVerse === true,
+    guideSeen: guideSeen === true,
   };
 }
 
@@ -234,9 +252,12 @@ const KEYS: { [K in keyof Settings]: string } = {
   longSessionMin: 'long_session_min',
   lateNightMin: 'late_night_min',
   inBedMin: 'in_bed_min',
+  winddownMin: 'winddown_min',
+  lyingDayMin: 'lying_day_min',
   limitsByUser: 'limits_by_user',
   planLimits: 'plan_limits',
   faithVerse: 'faith_verse',
+  guideSeen: 'guide_seen',
 };
 
 export async function saveSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void> {

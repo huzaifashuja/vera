@@ -23,6 +23,7 @@ type Options<K extends keyof BaselineAnswers> = { value: NonNullable<BaselineAns
 
 import { breaks } from './breaks';
 import { faith } from './faith';
+import { guide } from './guide';
 
 export const en = {
   common: {
@@ -83,7 +84,7 @@ export const en = {
 
   nudges: {
     section: 'Scrolling check-ins',
-    hint: 'The brainrot one opens a box over the feed. The others are notifications.',
+    hint: 'Brainrot, and lying down at night or before bed, open a box over the feed. The others are notifications.',
     master: 'Check-ins while I scroll',
     masterHint: 'Turns every check-in on or off.',
     labels: {
@@ -95,7 +96,9 @@ export const en = {
       comparison: 'Comparison content',
       long_session: 'Long sessions',
       late_night: 'Late-night scrolling',
-      in_bed: 'Scrolling in bed',
+      in_bed: 'At night, lying down',
+      winddown: 'Before bed, lying down',
+      lying_day: 'Daytime, lying down',
     },
     hints: {
       brainrot: (m: number) => `After ${m} minutes of brainrot or AI-made clips in one session.`,
@@ -106,7 +109,10 @@ export const en = {
       comparison: (m: number) => `After ${m} minutes of content that invites comparing yourself to others.`,
       long_session: (m: number) => `After ${m} minutes in one session.`,
       late_night: (m: number) => `After ${m} minutes of scrolling after 23:00.`,
-      in_bed: (m: number) => `After ${m} minutes of short videos lying in bed, 21:00 to 06:00. Once a night.`,
+      in_bed: (m: number) => `After ${m} minutes of short videos lying down, 21:00 to 06:00. A box over the feed, once a night.`,
+      winddown: (m: number) =>
+        `After ${m} minutes lying down in the hour before your usual bedtime, if that hour starts before 21:00. A box, once an evening.`,
+      lying_day: (m: number) => `After ${m} minutes lying down at other times. A note to sit up and stretch, once a session.`,
     },
   },
 
@@ -159,8 +165,12 @@ export const en = {
       screen_time: 'Screen time limit reached',
       screen_time_near: 'Close to your screen time limit',
       screen_time_over: 'Past your screen time limit',
-      in_bed: 'Scrolling in bed',
+      in_bed: 'At night, lying down',
+      winddown: 'Before bed, lying down',
+      lying_day: 'Daytime, lying down',
     } as Record<string, string>,
+    lyingDown: 'Lying down',
+    lyingDownHint: 'Any short videos watched lying down, counted per session. Separate from brainrot.',
   },
 
   setup: {
@@ -495,7 +505,15 @@ export const en = {
       brainrot_minutes: 'Brainrot per session',
       long_session_minutes: 'Long session',
       late_night_minutes: 'Late-night scrolling',
-      in_bed_minutes: 'Scrolling in bed',
+      in_bed_minutes: 'Night',
+      winddown_minutes: 'Before bed',
+      lying_day_minutes: 'Daytime',
+    } as Record<string, string>,
+    /** Spoken names for the lying-down rows, whose short labels need their group to make sense. */
+    spoken: {
+      in_bed_minutes: 'At night, lying down',
+      winddown_minutes: 'Before bed, lying down',
+      lying_day_minutes: 'Daytime, lying down',
     } as Record<string, string>,
     value: {
       daily_videos: (n: number) => String(n),
@@ -504,6 +522,8 @@ export const en = {
       long_session_minutes: (m: number) => `${m} min`,
       late_night_minutes: (m: number) => `${m} min`,
       in_bed_minutes: (m: number) => `${m} min`,
+      winddown_minutes: (m: number) => `${m} min`,
+      lying_day_minutes: (m: number) => `${m} min`,
     } as Record<string, (n: number) => string>,
     hint: {
       daily_videos: (pct: number) => (pct > 0 ? `Heads-up at ${pct}%, then a note at the limit and past it.` : 'A note at the limit and past it.'),
@@ -511,7 +531,9 @@ export const en = {
       brainrot_minutes: () => 'Then the check-in box opens.',
       long_session_minutes: () => 'A note after this long in one session.',
       late_night_minutes: () => 'A note after this long scrolling after 23:00.',
-      in_bed_minutes: () => 'Suki checks in after this long on short videos while lying in bed in the evening.',
+      in_bed_minutes: () => '21:00 to 06:00. Suki opens a wind-down box after this long lying down.',
+      winddown_minutes: () => 'The hour before your usual bedtime, if it starts before 21:00. Then the same box.',
+      lying_day_minutes: () => 'Any other time. Then Suki suggests sitting up to stretch.',
     } as Record<string, (pct: number) => string>,
     fromPlan: 'Set by your plan today.',
     fromYou: 'Set by you.',
@@ -1054,6 +1076,8 @@ export const en = {
   breaks,
   /** The opt-in daily Quran verse (src/i18n/faith.ts; verse text is in src/faith/verses.ts). */
   faith,
+  /** The first-time guide, Suki shows each tab once (src/i18n/guide.ts). */
+  guide,
 } as const;
 
 export type Strings = typeof en;

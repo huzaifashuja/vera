@@ -87,14 +87,14 @@ export function buildNotifications(input: BuildInput): StreakNotification[] {
             id: `momentum-${day}`, type: 'reminder', day, minutes: momentumAt,
             title: t.notifications.momentumTitle(p.done, p.total),
             body: t.notifications.momentumBody(actionTitle, nextAction?.minutes ?? null),
-            mascotMood: 'cheer',
+            mascotMood: 'celebrate',
           });
         }
         push({
           id: `goal-${day}`, type: 'atRisk', day, minutes: AT_RISK_MIN,
           title: t.notifications.goalRiskTitle(p.done, p.total),
           body: t.notifications.goalRiskBody(actionTitle),
-          mascotMood: 'calm',
+          mascotMood: 'happy',
         });
       }
       continue;
@@ -124,14 +124,14 @@ export function buildNotifications(input: BuildInput): StreakNotification[] {
         id: `reminder-${day}`, type: 'reminder', day, minutes: reminderMin,
         title: t.common.days(n),
         body: nearMilestone ? t.notifications.milestoneAhead(n + 1, todayAction) : sleepy && todayAction ? t.notifications.sleepBody(todayAction) : todayAction ? t.notifications.reminderBody(todayAction) : t.notifications.reminderGeneric,
-        mascotMood: nearMilestone ? 'cheer' : mood,
+        mascotMood: nearMilestone ? 'proud' : mood,
       });
       if (n > 0) {
         push({
           id: `atrisk-${day}`, type: 'atRisk', day, minutes: AT_RISK_MIN,
           title: t.common.days(n),
           body: t.notifications.atRiskBody(todayAction),
-          mascotMood: 'calm',
+          mascotMood: 'happy',
         });
       }
       continue;
@@ -145,7 +145,7 @@ export function buildNotifications(input: BuildInput): StreakNotification[] {
         });
         push({
           id: `atrisk-${day}`, type: 'atRisk', day, minutes: AT_RISK_MIN,
-          title: t.common.days(n), body: t.notifications.atRiskBody(todayAction), mascotMood: 'calm',
+          title: t.common.days(n), body: t.notifications.atRiskBody(todayAction), mascotMood: 'happy',
         });
       } else if (state.status === 'paused') {
         push({

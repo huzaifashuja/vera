@@ -4,6 +4,7 @@ import {
   BedDouble,
   Bell,
   Clock,
+  Compass,
   Dumbbell,
   Eye,
   Flame,
@@ -188,6 +189,12 @@ export default function SettingsScreen() {
         .catch(() => {});
   };
 
+  // The tab guide shows whenever guideSeen is false (src/ui/GuideTour.tsx); start it from Today.
+  const showGuide = async () => {
+    await update('guideSeen', false);
+    navigationRef.navigate('Tabs', { screen: 'Today' });
+  };
+
   const setSource = async (key: 'capture' | 'usage' | 'health', on: boolean) => {
     await update('sources', { ...settings.sources, [key]: on });
     if (key === 'capture') {
@@ -340,6 +347,15 @@ export default function SettingsScreen() {
             title={s.captureRow}
             subtitle={s.captureRowHint}
             onPress={() => navigationRef.navigate('Capture')}
+            chevron
+          />
+          <ListItem
+            icon={Compass}
+            fg={color.brassInk}
+            bg={color.brassSoft}
+            title={t.guide.replay}
+            subtitle={t.guide.replayHint}
+            onPress={() => void showGuide()}
             chevron
           />
           {(['capture', 'usage', 'health'] as const).map((k) => (

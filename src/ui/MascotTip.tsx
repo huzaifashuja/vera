@@ -2,13 +2,15 @@ import { StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 
 import { color, font, leading, radius, shadow, space, text } from '../theme';
-import { MascotImage } from './MascotImage';
+import { MascotImage, type MascotPose } from './MascotImage';
 
 type Props = {
   message: string;
   /** Optional second line, smaller. */
   detail?: string;
   size?: number;
+  /** Suki's pose for this moment; happy by default. */
+  pose?: MascotPose;
   /** Gentle bob, for moments that celebrate. */
   bob?: boolean;
   tone?: 'surface' | 'rose';
@@ -18,7 +20,7 @@ type Props = {
  * The camel talking. It is the app's companion, not its logo: it appears where it has
  * something to say (a nudge on Today, a welcome, a milestone, an empty state, notifications).
  */
-export function MascotTip({ message, detail, size = 76, bob = false, tone = 'surface' }: Props) {
+export function MascotTip({ message, detail, size = 76, pose = 'happy', bob = false, tone = 'surface' }: Props) {
   const bg = tone === 'rose' ? color.roseSoft : color.surface;
   return (
     <View
@@ -27,7 +29,7 @@ export function MascotTip({ message, detail, size = 76, bob = false, tone = 'sur
       accessibilityRole="text"
       accessibilityLabel={`${t.mascot.name}: ${detail ? `${message} ${detail}` : message}`}
     >
-      <MascotImage size={size} bob={bob} style={[styles.mascot, { borderRadius: size / 2 }]} />
+      <MascotImage size={size} pose={pose} variant="face" bob={bob} style={[styles.mascot, { borderRadius: size / 2 }]} />
       <View style={[styles.bubble, { backgroundColor: bg }, tone === 'surface' && shadow.card]}>
         <View style={[styles.tail, { borderRightColor: bg }]} />
         <Text style={styles.name}>{t.mascot.name}</Text>
@@ -40,7 +42,7 @@ export function MascotTip({ message, detail, size = 76, bob = false, tone = 'sur
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  mascot: { borderWidth: 2, borderColor: color.brass },
+  mascot: { borderWidth: 2, borderColor: color.brass, backgroundColor: color.brassSoft },
   bubble: {
     flex: 1,
     borderRadius: radius.tile,

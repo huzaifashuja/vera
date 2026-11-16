@@ -8,6 +8,8 @@ const base = {
   longSessionMin: null as number | null,
   lateNightMin: null as number | null,
   inBedMin: null as number | null,
+  winddownMin: null as number | null,
+  lyingDayMin: null as number | null,
   limitsByUser: [] as LimitKey[],
   planLimits: null,
 };
@@ -48,6 +50,34 @@ describe('check-in limits', () => {
     expect(patch.inBedMin).toBeUndefined();
     const newer = applyPlanLimits(base, { ...plan, in_bed_minutes: 7 })!;
     expect(newer.inBedMin).toBe(7);
+  });
+
+  test('a plan without the lying-down limits still applies the rest, and keeps the defaults', () => {
+    const patch = applyPlanLimits(base, { ...plan, in_bed_minutes: 7 })!;
+    expect(patch.inBedMin).toBe(7);
+    expect(patch.winddownMin).toBeUndefined();
+    expect(patch.lyingDayMin).toBeUndefined();
+    expect(limitValue(base, 'winddown_minutes')).toBe(15);
+    expect(limitValue(base, 'lying_day_minutes')).toBe(30);
+  });
+
+  test('the lying-down limits clamp to their bounds', () => {
+    const low = applyPlanLimits(base, { ...plan, winddown_minutes: 1, lying_day_minutes: 3 })!;
+    expect(low.winddownMin).toBe(5);
+    expect(low.lyingDayMin).toBe(15);
+    const high = applyPlanLimits(base, { ...plan, winddown_minutes: 90, lying_day_minutes: 200 })!;
+    expect(high.winddownMin).toBe(30);
+    expect(high.lyingDayMin).toBe(60);
+    const mid = applyPlanLimits(base, { ...plan, winddown_minutes: 12.4, lying_day_minutes: 45 })!;
+    expect(mid.winddownMin).toBe(12);
+    expect(mid.lyingDayMin).toBe(45);
+  });
+
+  test("the user's own lying-down limit stays when a plan arrives", () => {
+    const s = { ...base, ...userSetsLimit(base, 'lying_day_minutes', 50) };
+    const patch = applyPlanLimits(s, { ...plan, lying_day_minutes: 20 })!;
+    expect(patch.lyingDayMin).toBeUndefined();
+    expect(limitSource({ ...s, ...patch }, 'lying_day_minutes')).toBe('user');
   });
 
   test('an incomplete or out-of-range answer is clamped or ignored', () => {

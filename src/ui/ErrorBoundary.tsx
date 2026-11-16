@@ -38,7 +38,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <View style={styles.page}>
         <ScrollView contentContainerStyle={styles.content}>
-          <MascotImage size={112} />
+          <MascotImage size={112} pose="confused" />
           <Heading level={2} style={styles.center}>
             {crash.title}
           </Heading>

@@ -4,6 +4,7 @@ export { Card } from './Card';
 export { ConfirmPanel } from './ConfirmPanel';
 export { IconBadge } from './IconBadge';
 export { MascotImage } from './MascotImage';
+export type { MascotPose } from './MascotImage';
 export { NightCard } from './NightCard';
 export { PageHeader } from './PageHeader';
 export { ProgressBar } from './ProgressBar';

@@ -207,8 +207,8 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
           weekday: now.toLocaleDateString('en', { weekday: 'long' }),
         },
       }),
-      // Gemini can take a while and the function tries a backup model, so allow longer here.
-      35000
+      // Gemini can take a while and the function tries backup models (40 s budget there), so allow 45 s.
+      45_000
     );
     // The server's own fallback is not better than ours, and caching it would block a real plan later today.
     if (error || !data?.plan?.actions?.length || data.model === 'fallback') {

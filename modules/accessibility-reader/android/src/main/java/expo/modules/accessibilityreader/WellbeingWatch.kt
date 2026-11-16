@@ -4,6 +4,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -25,6 +27,8 @@ object WellbeingWatch {
   private const val KEY_LAST_NUDGE = "nudge_last_ts"
   /** The night (InBed.nightOf) the in-bed check-in was last sent, so it goes out once a night. */
   private const val KEY_IN_BED_NIGHT = "nudge_in_bed_night"
+  /** The evening (day key) the wind-down box was last sent, so it goes out once an evening. */
+  private const val KEY_WINDDOWN_DAY = "nudge_winddown_day"
   /**
    * Default minutes in bed in one session before the in-bed check-in, when no plan or user value
    * was pushed (cfg.thresholds["in_bed"]). Kheirinejad and others 2022 (DOI 10.1007/s00779-022-01694-w):
@@ -40,8 +44,12 @@ object WellbeingWatch {
   private var sessionStart = 0L
   private var sessionMs = 0L
   private var lateNightMs = 0L
-  /** Minutes watched lying down at night (PostureSensor estimate) in this session. */
-  private var inBedMs = 0L
+  /**
+   * Minutes watched lying down (PostureSensor estimate) in this session, any videos, per
+   * LyingWindows window: NIGHT (the in-bed minutes), WINDDOWN and DAY. Separate from brainrot.
+   * Sitting up does not reset it; a new session does.
+   */
+  private val lyingMs = HashMap<String, Long>()
   private val toneMs = HashMap<String, Long>()
   /** Minutes of brainrot or AI-made videos (Labels.isRot): the brainrot level and its box. */
   private var rotMs = 0L
@@ -49,7 +57,14 @@ object WellbeingWatch {
   private val sentThisSession = HashSet<String>()
 
   @Synchronized
-  fun onReel(ctx: Context, reel: FinishedReel, tone: String, ai: Boolean? = null, inBed: Boolean = false) {
+  fun onReel(
+    ctx: Context,
+    reel: FinishedReel,
+    tone: String,
+    ai: Boolean? = null,
+    inBed: Boolean = false,
+    lying: Boolean = inBed
+  ) {
     if (lastEnd > 0 && reel.startTs - lastEnd > SESSION_GAP_MS) reset()
     if (sessionStart == 0L) sessionStart = reel.startTs
     lastEnd = maxOf(lastEnd, reel.endTs)
@@ -58,36 +73,106 @@ object WellbeingWatch {
     if (Labels.isRot(tone, ai)) rotMs += reel.dwellMs
     if (tone == "distress") distressReels += 1
     if (isLateNight(reel.startTs)) lateNightMs += reel.dwellMs
-    if (inBed) inBedMs += reel.dwellMs
 
     val cfg = ServicePrefs.nudgeConfig(ctx)
+    // Night minutes are the in-bed ones (lying, 21:00 to 06:00); the rest go to wind-down or day.
+    val window = LyingWindows.windowOf(reel.startTs, cfg.bedtimeMin)
+    if (window == LyingWindows.NIGHT) {
+      if (inBed) lyingMs[window] = (lyingMs[window] ?: 0L) + reel.dwellMs
+    } else if (lying) {
+      lyingMs[window] = (lyingMs[window] ?: 0L) + reel.dwellMs
+    }
     if (ServicePrefs.isPaused(ctx)) return
     // The daily video limit is the user's own number, so it works even with check-ins switched off.
     checkReelLimit(ctx, cfg, reel.endTs)
     checkScreenTime(ctx, cfg, reel.endTs)
-    checkDue(ctx, cfg, reel.endTs)
-    checkInBed(ctx, cfg, reel.endTs)
+    // Same video over both limits: at night and before bed the lying box goes first and brainrot
+    // waits; by day the brainrot box goes first and the day note waits until it closes.
+    if (LyingWindows.lyingFirst(window)) {
+      checkLying(ctx, cfg, window, reel.endTs)
+      checkDue(ctx, cfg, reel.endTs)
+    } else {
+      checkDue(ctx, cfg, reel.endTs)
+      checkLying(ctx, cfg, window, reel.endTs)
+    }
   }
 
   /**
-   * One check-in a night once the in-bed limit (the plan's or the user's, cfg.thresholds["in_bed"])
-   * of this session was watched lying down at night. 0 turns it off. Its own guard (once a night)
-   * instead of the cooldown and daily cap, like the daily limits.
+   * The lying-down check-in for the window this video is in (LyingWindows), once this session's
+   * lying-down minutes in that window reach its limit (cfg.thresholds: in_bed, winddown, lying_day;
+   * 0 turns it off). Each window has its own switch in cfg.off.
+   *  - Night: the box, once a night (this is the in-bed check-in; the notification is the fallback).
+   *  - Wind-down: the same box, once an evening.
+   *  - Day: a notification to sit up and stretch, once a session, within the daily cap.
+   * A box waits while another box is on screen or closed less than 10 minutes ago (BoxGate), and is
+   * tried again on the next video. The day note only waits while a box is on screen.
    */
-  private fun checkInBed(ctx: Context, cfg: ServicePrefs.NudgeConfig, now: Long) {
-    if (!cfg.enabled || "in_bed" in cfg.off || "in_bed" in sentThisSession) return
-    val limit = cfg.thresholds["in_bed"] ?: IN_BED_DEFAULT_MIN
-    val minutes = inBedMs / 60_000.0
-    if (limit <= 0 || minutes < limit) return
-    sentThisSession.add("in_bed")
+  private fun checkLying(ctx: Context, cfg: ServicePrefs.NudgeConfig, window: String, now: Long) {
     val prefs = ServicePrefs.prefs(ctx)
-    val night = InBed.nightOf(now)
-    if (prefs.getString(KEY_IN_BED_NIGHT, null) == night) return
-    prefs.edit().putString(KEY_IN_BED_NIGHT, night).putLong(KEY_LAST_NUDGE, now).apply()
-    NativeStore.get(ctx).logNudge(now, "in_bed", minutes)
-    Diagnostics.log("nudge in_bed after ${minutes.roundToInt()} min")
-    post(ctx, "in_bed", minutes.roundToInt())
+    val limit = cfg.thresholds[window] ?: LyingWindows.DEFAULT_MIN[window] ?: IN_BED_DEFAULT_MIN
+    val minutes = (lyingMs[window] ?: 0L) / 60_000.0
+    val sentKeyPref = when (window) {
+      LyingWindows.NIGHT -> KEY_IN_BED_NIGHT
+      LyingWindows.WINDDOWN -> KEY_WINDDOWN_DAY
+      else -> null
+    }
+    val store = NativeStore.get(ctx)
+    val capReached = window == LyingWindows.DAY && limit > 0 && minutes >= limit &&
+      capCount(store.nudgeCounts(DayKeys.of(now))) >= cfg.maxPerDay
+    val outcome = LyingWindows.decide(
+      window = window,
+      minutes = minutes,
+      limit = limit,
+      enabled = cfg.enabled,
+      switchedOff = window in cfg.off,
+      sentThisSession = window in sentThisSession,
+      now = now,
+      sentKey = sentKeyPref?.let { prefs.getString(it, null) },
+      capReached = capReached,
+      boxCanOpen = BoxGate.canOpen(now),
+      boxOnScreen = BoxGate.onScreen
+    )
+    when (outcome) {
+      LyingWindows.Outcome.WAIT -> {
+        if (cfg.enabled && limit > 0 && minutes >= limit && window !in sentThisSession && window !in cfg.off) {
+          Diagnostics.log("lying $window waits at ${minutes.roundToInt()} min (box gate or daily cap)")
+        }
+        return
+      }
+      LyingWindows.Outcome.ALREADY_SENT -> {
+        sentThisSession.add(window)
+        return
+      }
+      LyingWindows.Outcome.FIRE -> Unit
+    }
+    // Claim the screen before anything is recorded, so a box that may not open stays due.
+    if (LyingWindows.isBox(window) && !BoxGate.reserve(window, now)) return
+    sentThisSession.add(window)
+    val edit = prefs.edit().putLong(KEY_LAST_NUDGE, now)
+    val once = LyingWindows.onceKey(window, now)
+    if (sentKeyPref != null && once != null) edit.putString(sentKeyPref, once)
+    store.logNudge(now, window, minutes)
+    Diagnostics.log("nudge $window after ${minutes.roundToInt()} min lying down")
+    val n = minutes.roundToInt()
+    edit.apply()
+    if (LyingWindows.isBox(window)) {
+      val shown = LyingBox.show(ctx, window, n, limit.roundToInt(), onFailed = {
+        BoxGate.release(window)
+        post(ctx, window, n)
+      })
+      if (shown) {
+        AccessibilityReaderModule.emitNudge(window, n)
+        return
+      }
+      // No target app in front: the notification instead, and the screen stays free.
+      BoxGate.release(window)
+    }
+    post(ctx, window, n)
   }
+
+  /** Check-ins that count toward the daily cap (the brainrot box, distress and the video limit do not). */
+  private fun capCount(counts: Map<String, Int>): Int =
+    counts.filterKeys { it != "distress" && it != "brainrot" && !it.startsWith("reel_limit") }.values.sum()
 
   /**
    * The model labels a video a little after it was stored. Its minutes move to the new tone, so
@@ -137,9 +222,14 @@ object WellbeingWatch {
 
   private fun checkDue(ctx: Context, cfg: ServicePrefs.NudgeConfig, now: Long) {
     if (!cfg.enabled) return
+    // The brainrot box waits while another box is on screen or closed less than 10 minutes ago
+    // (BoxGate); it is tried again on the next video, still once per session.
+    val boxWaits = !BoxGate.canOpen(now)
     val due = ORDER.firstOrNull { type ->
       val threshold = cfg.thresholds[type] ?: 0.0
-      threshold > 0 && type !in cfg.off && type !in sentThisSession && value(type) >= threshold
+      val crossed = threshold > 0 && type !in cfg.off && type !in sentThisSession && value(type) >= threshold
+      if (crossed && type == "brainrot" && boxWaits) Diagnostics.log("brainrot box waits for the box gate")
+      crossed && !(type == "brainrot" && boxWaits)
     } ?: return
 
     val store = NativeStore.get(ctx)
@@ -164,9 +254,16 @@ object WellbeingWatch {
     store.logNudge(now, due, minutes)
     Diagnostics.log("nudge $due after ${minutes.roundToInt()} min")
     val limit = cfg.thresholds["brainrot"]?.roundToInt() ?: 0
-    if (due == "brainrot" && BrainrotBox.show(ctx, minutes.roundToInt(), limit, onFailed = { post(ctx, due, minutes.roundToInt()) })) {
-      AccessibilityReaderModule.emitNudge(due, minutes.roundToInt())
-      return
+    if (due == "brainrot" && BoxGate.reserve("brainrot", now)) {
+      val shown = BrainrotBox.show(ctx, minutes.roundToInt(), limit, onFailed = {
+        BoxGate.release("brainrot")
+        post(ctx, due, minutes.roundToInt())
+      })
+      if (shown) {
+        AccessibilityReaderModule.emitNudge(due, minutes.roundToInt())
+        return
+      }
+      BoxGate.release("brainrot")
     }
     post(ctx, due, minutes.roundToInt())
   }
@@ -260,7 +357,7 @@ object WellbeingWatch {
     sessionMs = 0
     rotMs = 0
     lateNightMs = 0
-    inBedMs = 0
+    lyingMs.clear()
     distressReels = 0
     toneMs.clear()
     sentThisSession.clear()
@@ -296,8 +393,14 @@ object WellbeingWatch {
     "late_night" -> "It is getting late" to
       "$n minutes of videos after 23:00. Putting the phone down now makes tomorrow easier."
     // The paper's ratio, worded as approximate and as a link it found, not a promise.
-    "in_bed" -> "Scrolling in bed" to
-      "About $n minutes in bed on short videos. In a study, every 10 minutes of phone use in bed went with about 9 more minutes awake that night."
+    // The night and wind-down notes are the fallback when their box cannot open.
+    "in_bed" -> LyingBox.title(LyingWindows.NIGHT) to
+      "About $n minutes of videos lying down tonight. In a study, every 10 minutes of phone use in bed went with about 9 more minutes awake that night."
+    "winddown" -> LyingBox.title(LyingWindows.WINDDOWN) to
+      "About $n minutes of videos lying down, and your usual bedtime is in under an hour. A few calm minutes can help you settle."
+    // Day: a posture break only, no sleep claim and no study.
+    "lying_day" -> LYING_DAY_TITLE to
+      "Suki here. About $n minutes of videos lying down in this session. A short stretch sitting up makes a nice change."
     else -> "$n minutes of scrolling" to
       "A good moment to stretch or drink some water. Your streak counts small steps like that."
   }
@@ -320,7 +423,11 @@ object WellbeingWatch {
     val notificationId = NOTIFICATION_BASE + type.hashCode().mod(1000)
     val notification = Suki.builder(ctx, CHANNEL_ID, title, body)
       // Opens Suki's break hub, where she picks a short break for this moment.
-      .addAction(Suki.breakAction(ctx, "Take a break", notificationId))
+      // The day lying note opens Stretch directly; the others the break hub.
+      .addAction(
+        if (type == LyingWindows.DAY) stretchAction(ctx, notificationId)
+        else Suki.breakAction(ctx, "Take a break", notificationId)
+      )
       .addAction(Suki.action(ctx, "Keep going", SukiActionReceiver.ACTION_OK, notificationId))
       .build()
     try {
@@ -332,4 +439,29 @@ object WellbeingWatch {
   }
 
   private const val NOTIFICATION_BASE = 7300
+  const val LYING_DAY_TITLE = "Time to sit up and stretch?"
+
+  /** Debug (EvalReceiver, adb only): the day note as it would go out, without logging or guards. */
+  fun debugLyingDay(ctx: Context, minutes: Int) = post(ctx, LyingWindows.DAY, minutes)
+
+  /**
+   * "Take a break" on the day lying note opens Stretch directly (sukoon://break/stretch), or the
+   * break hub (sukoon://breaks) when nothing in the app takes that link.
+   */
+  private fun stretchAction(ctx: Context, notificationId: Int): NotificationCompat.Action {
+    val direct = Intent(Intent.ACTION_VIEW, Uri.parse("sukoon://break/stretch?trigger=notification"))
+      .setPackage(ctx.packageName)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    if (direct.resolveActivity(ctx.packageManager) == null) {
+      Diagnostics.log("lying_day: stretch link not handled, using the break hub")
+      return Suki.breakAction(ctx, "Take a break", notificationId)
+    }
+    val pending = PendingIntent.getActivity(
+      ctx,
+      ("stretch" + notificationId).hashCode(),
+      direct,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    return NotificationCompat.Action.Builder(R.drawable.ic_stat_sukoon, "Take a break", pending).build()
+  }
 }

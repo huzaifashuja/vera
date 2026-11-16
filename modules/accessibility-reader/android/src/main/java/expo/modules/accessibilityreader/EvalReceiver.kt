@@ -38,6 +38,27 @@ class EvalReceiver : BroadcastReceiver() {
       Diagnostics.log("debug box: ${if (ok) "shown" else "service not running"}")
       return
     }
+    //   --es mode lying --es window night|winddown|day
+    //                                      night or winddown: opens the lying-down box now, over
+    //                                      whatever is on screen; day: posts the sit-up note.
+    //                                      Layout check only: no guards, nothing logged as sent.
+    if (mode == "lying") {
+      val window = when (intent.getStringExtra("window")) {
+        "winddown" -> LyingWindows.WINDDOWN
+        "day" -> LyingWindows.DAY
+        else -> LyingWindows.NIGHT
+      }
+      val limit = (ServicePrefs.nudgeConfig(ctx).thresholds[window] ?: LyingWindows.DEFAULT_MIN[window] ?: 10.0).toInt()
+      if (window == LyingWindows.DAY) {
+        WellbeingWatch.debugLyingDay(ctx, limit)
+        Diagnostics.log("debug lying: day note posted")
+        return
+      }
+      val svc = AccessibilityReaderService.running?.get()
+      val ok = svc != null && LyingBox.show(svc, window, limit, limit, force = true)
+      Diagnostics.log("debug lying $window box: ${if (ok) "shown" else "service not running"}")
+      return
+    }
     if (mode == "brainrot_limit") {
       val min = intent.getFloatExtra("min", 10f)
       ServicePrefs.prefs(ctx).edit().putFloat("nudge_min_brainrot", min).commit()
@@ -62,7 +83,7 @@ class EvalReceiver : BroadcastReceiver() {
       Thread({ runCases(ctx, modelId, out, done) }, "eval-cases").start()
       return
     }
-    Diagnostics.log("eval: unknown mode ${mode ?: "(none)"}; use cases, box, brainrot_limit or seed")
+    Diagnostics.log("eval: unknown mode ${mode ?: "(none)"}; use cases, box, lying, brainrot_limit or seed")
   }
 
   /**

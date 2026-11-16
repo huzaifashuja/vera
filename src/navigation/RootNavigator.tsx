@@ -25,6 +25,9 @@ import ReadinessScreen from '../screens/setup/ReadinessScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import TodayScreen from '../screens/TodayScreen';
 import WelcomeScreen from '../screens/setup/WelcomeScreen';
+import { useApp } from '../state/AppState';
+import { GuideTour } from '../ui/GuideTour';
+import { TAB_BAR_BASE } from '../ui/guideLayout';
 import { color, font, hitTarget, leading, radius, shadow, space, text } from '../theme';
 import type { AuthParamList, RootParamList, SetupParamList, TabParamList } from './types';
 
@@ -74,60 +77,68 @@ function BreaksTab() {
 function TabNavigator() {
   // Room for the system navigation bar (3-button or gesture), which differs per phone.
   const insets = useSafeAreaInsets();
+  // While the first-time guide is up, screen readers only see the guide (Android has no
+  // accessibilityViewIsModal, so the tabs behind it are hidden instead).
+  const touring = !useApp().settings.guideSeen;
   return (
-    <Tabs.Navigator
-      screenOptions={({ route }) => {
-        const Icon = ICONS[route.name];
-        return {
-          headerShown: false,
-          tabBarActiveTintColor: color.brassInk,
-          tabBarInactiveTintColor: color.muted,
-          tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: text.xs, lineHeight: leading.xs, marginTop: space['3xs'] },
-          tabBarItemStyle: { paddingTop: space['3xs'] },
-          tabBarStyle: {
-            backgroundColor: color.surface,
-            borderTopWidth: 0,
-            borderTopLeftRadius: radius.card,
-            borderTopRightRadius: radius.card,
-            height: 68 + insets.bottom,
-            paddingTop: space.xs,
-            paddingBottom: Math.max(insets.bottom, space.xs),
-            ...shadow.lift,
-          },
-          tabBarIcon: ({ focused }) => (
-            <View style={[styles.iconPill, focused && styles.iconPillOn]}>
-              <Icon size={20} color={focused ? color.brassInk : color.muted} strokeWidth={focused ? 2.4 : 2} />
-            </View>
-          ),
-        };
-      }}
-    >
-      <Tabs.Screen
-        name="Today"
-        component={TodayScreen}
-        options={{ title: t.tabs.today, tabBarAccessibilityLabel: t.tabs.today }}
-      />
-      <Tabs.Screen
-        name="Insights"
-        component={InsightsScreen}
-        options={{ title: t.tabs.insights, tabBarAccessibilityLabel: t.tabs.insights }}
-      />
-      <Tabs.Screen
-        name="Feed"
-        component={FeedScreen}
-        options={{ title: t.tabs.feed, tabBarAccessibilityLabel: t.tabs.feed }}
-      />
-      <Tabs.Screen
-        name="BreaksTab"
-        component={BreaksTab}
-        options={{ title: t.tabs.breaks, tabBarAccessibilityLabel: t.tabs.breaks }}
-      />
-      <Tabs.Screen
-        name="Settings"
-        component={SettingsScreen}
-        options={{ title: t.tabs.settings, tabBarAccessibilityLabel: t.tabs.settings }}
-      />
-    </Tabs.Navigator>
+    <View style={styles.fill}>
+      <View style={styles.fill} importantForAccessibility={touring ? 'no-hide-descendants' : 'auto'}>
+        <Tabs.Navigator
+          screenOptions={({ route }) => {
+            const Icon = ICONS[route.name];
+            return {
+              headerShown: false,
+              tabBarActiveTintColor: color.brassInk,
+              tabBarInactiveTintColor: color.muted,
+              tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: text.xs, lineHeight: leading.xs, marginTop: space['3xs'] },
+              tabBarItemStyle: { paddingTop: space['3xs'] },
+              tabBarStyle: {
+                backgroundColor: color.surface,
+                borderTopWidth: 0,
+                borderTopLeftRadius: radius.card,
+                borderTopRightRadius: radius.card,
+                height: TAB_BAR_BASE + insets.bottom,
+                paddingTop: space.xs,
+                paddingBottom: Math.max(insets.bottom, space.xs),
+                ...shadow.lift,
+              },
+              tabBarIcon: ({ focused }) => (
+                <View style={[styles.iconPill, focused && styles.iconPillOn]}>
+                  <Icon size={20} color={focused ? color.brassInk : color.muted} strokeWidth={focused ? 2.4 : 2} />
+                </View>
+              ),
+            };
+          }}
+        >
+          <Tabs.Screen
+            name="Today"
+            component={TodayScreen}
+            options={{ title: t.tabs.today, tabBarAccessibilityLabel: t.tabs.today }}
+          />
+          <Tabs.Screen
+            name="Insights"
+            component={InsightsScreen}
+            options={{ title: t.tabs.insights, tabBarAccessibilityLabel: t.tabs.insights }}
+          />
+          <Tabs.Screen
+            name="Feed"
+            component={FeedScreen}
+            options={{ title: t.tabs.feed, tabBarAccessibilityLabel: t.tabs.feed }}
+          />
+          <Tabs.Screen
+            name="BreaksTab"
+            component={BreaksTab}
+            options={{ title: t.tabs.breaks, tabBarAccessibilityLabel: t.tabs.breaks }}
+          />
+          <Tabs.Screen
+            name="Settings"
+            component={SettingsScreen}
+            options={{ title: t.tabs.settings, tabBarAccessibilityLabel: t.tabs.settings }}
+          />
+        </Tabs.Navigator>
+      </View>
+      <GuideTour />
+    </View>
   );
 }
 
@@ -165,4 +176,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconPillOn: { backgroundColor: color.brassSoft },
+  fill: { flex: 1 },
 });

@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { TriangleAlert } from 'lucide-react-native';
 
-import { color, space } from '../theme';
+import { space } from '../theme';
 import { Button } from './Button';
-import { MascotImage } from './MascotImage';
+import { MascotImage, type MascotPose } from './MascotImage';
 import { Body, Heading } from './Text';
 
 type EmptyProps = {
@@ -13,14 +12,16 @@ type EmptyProps = {
   actionLabel?: string;
   onAction?: () => void;
   mascot?: boolean;
+  /** Suki's pose when `mascot` is on; happy by default. */
+  pose?: MascotPose;
   children?: ReactNode;
 };
 
 /** What belongs here, why, and the one action that fills it. */
-export function EmptyState({ title, body, actionLabel, onAction, mascot, children }: EmptyProps) {
+export function EmptyState({ title, body, actionLabel, onAction, mascot, pose = 'happy', children }: EmptyProps) {
   return (
     <View style={styles.wrap}>
-      {mascot ? <MascotImage size={112} /> : null}
+      {mascot ? <MascotImage size={112} pose={pose} /> : null}
       <Heading level={3}>{title}</Heading>
       <Body tone="ink2" style={styles.center}>
         {body}
@@ -33,11 +34,11 @@ export function EmptyState({ title, body, actionLabel, onAction, mascot, childre
 
 type ErrorProps = { title: string; body: string; retryLabel: string; onRetry: () => void };
 
-/** What broke and what to do about it. */
+/** What broke and what to do about it, with a puzzled (never sad) Suki. */
 export function ErrorState({ title, body, retryLabel, onRetry }: ErrorProps) {
   return (
     <View style={styles.wrap} accessibilityRole="alert">
-      <TriangleAlert size={28} color={color.warnInk} />
+      <MascotImage size={96} pose="confused" />
       <Heading level={3}>{title}</Heading>
       <Body tone="ink2" style={styles.center}>
         {body}

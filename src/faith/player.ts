@@ -87,3 +87,42 @@ export function clock(ms: number): string {
 export function verseByKey(key: string, verses: readonly Verse[] = VERSES): Verse | null {
   return verses.find((v) => v.key === key) ?? null;
 }
+
+const MARK_ONLY = /^[ۖ-ۭ]+$/;
+const AYAH_END = /^[۝٠-٩۰-۹0-9]+$/;
+
+/**
+ * An ayah's Uthmani text as words, matching the word positions of src/faith/wordTimings.ts (the
+ * same split as scripts/make-word-timings.mjs). Split on spaces; a standalone Quranic mark
+ * (U+06D6 to U+06ED: small high letters and pause marks) joins the word before it, or the word
+ * after it when it leads the ayah (the rub el hizb); an ayah-end number glyph is left out.
+ */
+export function arabicWords(text: string): string[] {
+  const out: string[] = [];
+  let lead = '';
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    if (AYAH_END.test(tok)) continue;
+    if (MARK_ONLY.test(tok)) {
+      if (out.length > 0) out[out.length - 1] += ` ${tok}`;
+      else lead += `${tok} `;
+    } else {
+      out.push(lead + tok);
+      lead = '';
+    }
+  }
+  if (lead && out.length === 0) out.push(lead.trim());
+  return out;
+}
+
+/**
+ * The index of the word being recited at offsetMs into the ayah: the last word whose start is at
+ * or before it, or -1 before the first word starts.
+ */
+export function wordAt(timings: readonly (readonly [number, number])[], offsetMs: number): number {
+  let found = -1;
+  for (let i = 0; i < timings.length; i++) {
+    if (timings[i][0] <= offsetMs) found = i;
+    else break;
+  }
+  return found;
+}

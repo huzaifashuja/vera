@@ -8,6 +8,7 @@ object ServicePrefs {
   const val NAME = "sukoon_prefs"
   const val KEY_PAUSED = "paused"
   private const val ENABLED_PREFIX = "enabled_"
+  private const val KEY_BEDTIME_MIN = "bedtime_min"
 
   val APPS = listOf("instagram", "youtube", "tiktok")
 
@@ -75,7 +76,12 @@ object ServicePrefs {
     /** Percent of the limit for the early heads-up. 0 turns the heads-up off. */
     val reelWarnPercent: Int,
     /** Minutes per day across the target apps. 0 turns the limit off. */
-    val screenTimeDailyLimit: Int
+    val screenTimeDailyLimit: Int,
+    /**
+     * The usual bedtime in minutes after midnight, from JS (Health Connect average, else the setup
+     * answer), for the wind-down window (LyingWindows). Null: unknown, no wind-down window.
+     */
+    val bedtimeMin: Int? = null
   )
 
   val NUDGE_DEFAULTS = linkedMapOf(
@@ -89,7 +95,10 @@ object ServicePrefs {
     "long_session" to 15.0,
     "late_night" to 5.0,
     // 10: Kheirinejad et al. 2022, every 10 min of phone use in bed went with about 9 min more awake.
-    "in_bed" to 10.0
+    "in_bed" to 10.0,
+    // Lying down before the usual bedtime and in the day (LyingWindows): product rules, no study.
+    "winddown" to 15.0,
+    "lying_day" to 30.0
   )
 
   fun nudgeConfig(ctx: Context): NudgeConfig {
@@ -102,7 +111,8 @@ object ServicePrefs {
       off = p.getStringSet("nudges_off", emptySet())?.toSet() ?: emptySet(),
       reelDailyLimit = p.getInt("reel_daily_limit", 0),
       reelWarnPercent = p.getInt("reel_warn_percent", 80),
-      screenTimeDailyLimit = p.getInt("screen_time_daily_limit", 0)
+      screenTimeDailyLimit = p.getInt("screen_time_daily_limit", 0),
+      bedtimeMin = p.getInt(KEY_BEDTIME_MIN, -1).takeIf { it in 0 until 24 * 60 }
     )
   }
 
@@ -117,6 +127,11 @@ object ServicePrefs {
     (values["reelDailyLimit"] as? Number)?.let { e.putInt("reel_daily_limit", it.toInt().coerceAtLeast(0)) }
     (values["reelWarnPercent"] as? Number)?.let { e.putInt("reel_warn_percent", it.toInt().coerceIn(0, 99)) }
     (values["screenTimeDailyLimit"] as? Number)?.let { e.putInt("screen_time_daily_limit", it.toInt().coerceAtLeast(0)) }
+    // -1 (or anything out of range) clears it: no wind-down window. Stays on the phone.
+    (values["bedtimeMin"] as? Number)?.let {
+      val m = it.toInt()
+      if (m in 0 until 24 * 60) e.putInt(KEY_BEDTIME_MIN, m) else e.remove(KEY_BEDTIME_MIN)
+    }
     (values["nudgesOff"] as? List<*>)?.let { list -> e.putStringSet("nudges_off", list.filterIsInstance<String>().toSet()) }
     // Opt-in daily verse (src/faith in JS): an on/off flag and the line for the brainrot box.
     (values["faithVerse"] as? Boolean)?.let { e.putBoolean("faith_verse", it) }

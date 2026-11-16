@@ -1,7 +1,7 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { setAudioModeAsync, useAudioPlaylist, useAudioPlaylistStatus } from 'expo-audio';
 import { Pause, Play, RotateCcw, RotateCw, X } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   Pressable,
@@ -17,10 +17,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AccessibilityReader from '../../modules/accessibility-reader';
 import { reference } from '../faith/pick';
-import { clock, locate, positionOf, skip, SKIP_MS, trackFor, verseByKey, type Track } from '../faith/player';
+import {
+  arabicWords,
+  clock,
+  locate,
+  positionOf,
+  skip,
+  SKIP_MS,
+  trackFor,
+  verseByKey,
+  wordAt,
+  type Track,
+} from '../faith/player';
 import { RECITER } from '../faith/recitations';
 import { NightSky } from '../faith/ui/NightSky';
 import type { Verse } from '../faith/verses';
+import { WORD_TIMINGS } from '../faith/wordTimings';
 import { t } from '../i18n';
 import type { RootParamList } from '../navigation/types';
 import { color, font, hitTarget, leading, radius, space, text } from '../theme';
@@ -33,7 +45,9 @@ const arabicNumber = (n: number) => String(n).replace(/\d/g, (d) => ARABIC_DIGIT
  * One verse, full screen, on a night sky, with its recitation by Mishary Rashid Alafasy (bundled,
  * src/faith/recitations.ts). Opened by tapping the verse card on Today or after a break. The
  * recitation starts on its own unless the phone is on silent or vibrate; it stops when the screen
- * closes and pauses when the app goes to the background. The ayah being recited is highlighted.
+ * closes and pauses when the app goes to the background. The ayah being recited is highlighted and,
+ * while it plays, each of its words lights up in turn (src/faith/wordTimings.ts). The highlight only
+ * changes colour, never size, weight or position, so it needs no motion and nothing jumps.
  * Nothing about the verse leaves the phone.
  */
 export default function VerseScreen() {
@@ -77,8 +91,20 @@ export default function VerseScreen() {
   );
 }
 
-/** The verse, with the ayah being recited at full brightness and the others softer. */
-function VerseText({ verse, current }: { verse: Verse; current: number | 'basmala' | null }) {
+/**
+ * The verse, with the ayah being recited at full brightness and the others softer. With `word`
+ * (the index of the word being recited in the current ayah, -1 before its first word), that ayah is
+ * drawn word by word: recited words full, the current one on a soft brass highlight, the rest soft.
+ */
+const VerseText = memo(function VerseText({
+  verse,
+  current,
+  word = null,
+}: {
+  verse: Verse;
+  current: number | 'basmala' | null;
+  word?: number | null;
+}) {
   const lit = (i: number) => current == null || current === i;
   return (
     <ScrollView contentContainerStyle={styles.text} showsVerticalScrollIndicator={false}>
@@ -88,12 +114,16 @@ function VerseText({ verse, current }: { verse: Verse; current: number | 'basmal
         </Text>
       ) : null}
       <Text style={styles.arabic} accessibilityLanguage="ar">
-        {verse.arabic.map((a, i) => (
-          <Text key={i} style={!lit(i) && styles.dim}>
-            {`${a} ۝${arabicNumber(verse.from + i)}`}
-            {i < verse.arabic.length - 1 ? ' ' : ''}
-          </Text>
-        ))}
+        {verse.arabic.map((a, i) =>
+          word != null && current === i ? (
+            <AyahWords key={i} text={a} ayah={verse.from + i} word={word} last={i === verse.arabic.length - 1} />
+          ) : (
+            <Text key={i} style={!lit(i) && styles.dim}>
+              {`${a} ۝${arabicNumber(verse.from + i)}`}
+              {i < verse.arabic.length - 1 ? ' ' : ''}
+            </Text>
+          ),
+        )}
       </Text>
       <Text style={styles.english}>
         {verse.english.map((e, i) => (
@@ -109,13 +139,30 @@ function VerseText({ verse, current }: { verse: Verse; current: number | 'basmal
       </Text>
     </ScrollView>
   );
+});
+
+/** One ayah as words inside the verse's RTL Text, so lines still wrap naturally. */
+function AyahWords({ text: ayahText, ayah, word, last }: { text: string; ayah: number; word: number; last: boolean }) {
+  const words = useMemo(() => arabicWords(ayahText), [ayahText]);
+  return (
+    <Text>
+      {words.map((w, j) => (
+        <Text key={j}>
+          <Text style={j === word ? styles.word : j > word && styles.dim}>{w}</Text>{' '}
+        </Text>
+      ))}
+      <Text style={word < words.length - 1 && styles.dim}>{`۝${arabicNumber(ayah)}`}</Text>
+      {last ? '' : ' '}
+    </Text>
+  );
 }
 
 /** The verse and its player: one playlist of ayah files, shown as one track. */
 function Recitation({ verse, track, bottomInset }: { verse: Verse; track: Track; bottomInset: number }) {
   const s = t.faith.screen;
   const sources = useMemo(() => track.segments.map((seg) => seg.file), [track]);
-  const playlist = useAudioPlaylist({ sources, updateInterval: 200 });
+  // 100 ms: often enough for the word highlight; VerseText is memoised, so it redraws per word, not per update.
+  const playlist = useAudioPlaylist({ sources, updateInterval: 100 });
   const status = useAudioPlaylistStatus(playlist);
   const [silent, setSilent] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -183,11 +230,14 @@ function Recitation({ verse, track, bottomInset }: { verse: Verse; track: Track;
 
   const seg = track.segments[index];
   const current = ended || (!status.playing && position === 0) ? null : seg.ayah == null ? ('basmala' as const) : seg.ayah;
+  // The word being recited, only while playing an ayah that has word timings (paused shows the ayah).
+  const timings = seg.ayah != null && status.playing && !ended ? WORD_TIMINGS[seg.id] : undefined;
+  const word = timings ? wordAt(timings, (status.currentTime ?? 0) * 1000) : null;
   const PlayIcon = status.playing ? Pause : Play;
 
   return (
     <>
-      <VerseText verse={verse} current={current} />
+      <VerseText verse={verse} current={current} word={word} />
       <View style={[styles.player, { paddingBottom: bottomInset + space.md }]}>
         {silent ? <Text style={[styles.note, styles.center]}>{s.silent}</Text> : null}
         <Progress
@@ -329,6 +379,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   dim: { color: color.onNightMuted, opacity: 0.55 },
+  // The word being recited: same font, size and weight as the rest, only a soft brass highlight behind it.
+  // The word being recited: brass-gold text, no box behind it.
+  word: { color: color.brassGlow },
   ref: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow, textAlign: 'center' },
   note: { fontFamily: font.body, fontSize: text.xs, lineHeight: leading.xs, color: color.onNightMuted, textAlign: 'center' },
   center: { paddingHorizontal: space.lg },

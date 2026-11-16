@@ -7,11 +7,14 @@ import { syncHealth } from '../health';
 import { pushRecentActions } from '../sync/actions';
 import { pushRecentBreaks } from '../sync/breaks';
 import { DEFAULT_SETTINGS, loadSettings, saveSetting, type Settings } from '../db/settings';
+import { getDailyHealth } from '../db/health';
 import { recomputeStreak } from '../db/streak';
 import { boxLine } from '../faith/pick';
 import { autoCompleteActions } from '../plan/autoComplete';
+import { usualBedtimeMin } from '../plan/bedtime';
 import { clampBrainrotLimit } from '../plan/brainrot';
 import { applyPlanLimits, limitValue } from '../plan/limits';
+import { addDays, dayKey, minutesOfDay } from '../streak/dayKey';
 import { rescheduleNotifications } from '../streak/notifications';
 import { pushProfile } from '../sync/profile';
 import { PROFILE_KEYS } from '../sync/profileMap';
@@ -31,9 +34,25 @@ type AppContextValue = {
   lastSync: SyncResult | null;
 };
 
+/**
+ * The usual bedtime for the wind-down check-in: the average Health Connect sleep start of the past
+ * two weeks, else the setup answer, else none (-1). Stays on the phone (src/plan/bedtime.ts).
+ */
+async function bedtimeForNative(s: Settings): Promise<number> {
+  let starts: number[] = [];
+  try {
+    const today = dayKey(new Date());
+    const rows = await getDailyHealth(addDays(today, -14), today);
+    starts = rows.filter((r) => r.sleep_start != null).map((r) => minutesOfDay(r.sleep_start as number));
+  } catch {
+    // No health data yet; the setup answer is used.
+  }
+  return usualBedtimeMin(starts, s.baseline) ?? -1;
+}
+
 function pushNudgeConfig(s: Settings) {
   try {
-    void Promise.resolve(
+    void bedtimeForNative(s).then((bedtimeMin) =>
       AccessibilityReader.setConfig({
         nudgesEnabled: s.nudgesEnabled,
         nudgesOff: s.nudgesOff,
@@ -45,7 +64,11 @@ function pushNudgeConfig(s: Settings) {
           long_session: limitValue(s, 'long_session_minutes'),
           late_night: limitValue(s, 'late_night_minutes'),
           in_bed: limitValue(s, 'in_bed_minutes'),
+          winddown: limitValue(s, 'winddown_minutes'),
+          lying_day: limitValue(s, 'lying_day_minutes'),
         },
+        // Minutes after midnight, -1 when unknown (then there is no wind-down window).
+        bedtimeMin,
         // Opt-in verse line for the brainrot box (src/faith). Empty when off, so the box is unchanged.
         faithVerse: s.faithVerse,
         faithVerseLine: s.faithVerse ? boxLine() : '',
@@ -115,6 +138,9 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
         key === 'longSessionMin' ||
         key === 'lateNightMin' ||
         key === 'inBedMin' ||
+        key === 'winddownMin' ||
+        key === 'lyingDayMin' ||
+        key === 'baseline' ||
         key === 'faithVerse'
       )
         pushNudgeConfig(next);
@@ -172,6 +198,9 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
         const next = { ...s, ...patch };
         setSettings(next);
         pushNudgeConfig(next);
+      } else {
+        // New sleep data can move the usual bedtime behind the wind-down check-in.
+        pushNudgeConfig(s);
       }
       await recomputeStreak();
       await rescheduleNotifications();

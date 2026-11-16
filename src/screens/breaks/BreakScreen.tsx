@@ -246,12 +246,14 @@ function Result({
   const line = resultLine(id, record.completed, round.seed);
   const score = record.completed ? scoreLine(round, record.score) : null;
   const info = BREAKS[id];
+  // Dance when the level went up, love and joy for a break finished, plain happy otherwise.
+  const pose = !record.completed ? 'happy' : change === 'harder' || change === 'longer' ? 'dance' : 'love';
 
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={[styles.result, { paddingTop: insets.top + space.xl }]}>
         <Animated.View entering={reduce ? undefined : FadeInDown.duration(dur.long)} style={styles.suki}>
-          <MascotImage size={MASCOT} bob={!reduce && record.completed} style={styles.mascot} />
+          <MascotImage size={MASCOT} pose={pose} bob={!reduce && record.completed} style={styles.mascot} />
           <Text style={styles.name}>{t.mascot.name}</Text>
           <Text style={styles.line} accessibilityRole="header">
             {line}
@@ -296,7 +298,7 @@ const styles = StyleSheet.create({
 
   result: { paddingHorizontal: space.md, paddingBottom: space.lg, gap: space.lg },
   suki: { alignItems: 'center', gap: space.xs },
-  mascot: { borderRadius: MASCOT / 2, borderWidth: 2, borderColor: color.brass },
+  mascot: { borderRadius: MASCOT / 2, borderWidth: 2, borderColor: color.brass, backgroundColor: color.brassSoft },
   name: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk, marginTop: space.xs },
   line: {
     fontFamily: font.display,

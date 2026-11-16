@@ -63,7 +63,7 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Aut
 
         <View style={styles.lower}>
           <Reveal index={2}>
-            <MascotTip message={w.mascotHello} detail={w.mascotDetail} size={64} />
+            <MascotTip message={w.mascotHello} detail={w.mascotDetail} size={64} pose="happy" />
           </Reveal>
           <View style={styles.features}>
             {w.features.map((f, i) => (

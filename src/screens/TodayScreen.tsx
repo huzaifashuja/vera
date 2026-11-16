@@ -35,6 +35,7 @@ import { color, font, goalTint, hitTarget, leading, space, text, tracking, type 
 import { Body, EmptyState, ErrorState, Label, Screen, Skeleton } from '../ui';
 import { LogoMark } from '../ui/Logo';
 import { MascotTip } from '../ui/MascotTip';
+import type { MascotPose } from '../ui/MascotImage';
 import { loadBrainrotToday, type BrainrotToday } from '../plan/brainrotToday';
 import { limitValue } from '../plan/limits';
 import { Reveal } from '../ui/Atmosphere';
@@ -277,13 +278,17 @@ function Ready({
   const milestone = state.milestoneToday;
   let tip: string | null = null;
   let tipDetail: string | undefined;
+  // Gentle poses only: nothing that reads as guilt.
+  let tipPose: MascotPose = 'happy';
   if (paused) {
     tip = m.repair(state.pausedStreak);
     tipDetail = untilDay ? t.today.repairUntil(untilDay) : undefined;
   } else if (restored != null) {
     tip = t.today.restored(restored);
+    tipPose = 'joy';
   } else if (milestone) {
     tip = t.today.milestoneBody[milestone] ?? t.today.milestoneTitle(milestone);
+    tipPose = 'celebrate';
   } else if (actions.length > 0) {
     tip =
       doneCount === actions.length
@@ -294,6 +299,14 @@ function Ready({
             ? m.keep(state.current)
             : m.start;
     tipDetail = doneCount === 0 && late ? m.lateDetail : undefined;
+    tipPose =
+      doneCount === actions.length
+        ? 'celebrate'
+        : doneCount === 0 && late
+          ? 'sleepy'
+          : state.current >= 3
+            ? 'proud'
+            : 'happy';
   }
   const hasCapture = reels != null;
   const rotOver = rot.session.active && rot.session.brainrotMinutes >= brainrotLimit;
@@ -310,6 +323,7 @@ function Ready({
           <MascotTip
             message={tip}
             detail={tipDetail}
+            pose={tipPose}
             tone={paused || restored != null ? 'rose' : 'surface'}
             bob={!paused && restored == null && !!milestone}
           />

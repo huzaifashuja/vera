@@ -62,7 +62,10 @@ object BrainrotBox {
     // force: the adb debug command, which opens it over whatever is on screen.
     if (Diagnostics.sessionApp == null && !force) return false
     main.post {
-      if (shown != null) return@post
+      if (shown != null) {
+        BoxGate.release("brainrot")
+        return@post
+      }
       try {
         val view = build(service, minutes, limit)
         val params = WindowManager.LayoutParams(
@@ -88,6 +91,7 @@ object BrainrotBox {
     main.post {
       val v = shown ?: return@post
       shown = null
+      BoxGate.closed("brainrot")
       try {
         ctx.getSystemService(WindowManager::class.java).removeView(v)
       } catch (_: Exception) {
@@ -109,7 +113,7 @@ object BrainrotBox {
 
     val camel = ImageView(service).apply {
       // Round, with a brass ring, like Suki's avatar in the app.
-      setImageBitmap(Suki.face(service))
+      setImageBitmap(Suki.face(service, R.drawable.mascot_bored))
       scaleType = ImageView.ScaleType.FIT_CENTER
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -143,6 +147,8 @@ object BrainrotBox {
     lateinit var root: FrameLayout
     val close = {
       if (shown === root) shown = null
+      // The 10 minute gap before any other box starts now (BoxGate).
+      BoxGate.closed("brainrot")
       try {
         service.getSystemService(WindowManager::class.java).removeView(root)
       } catch (_: Exception) {
