@@ -377,7 +377,55 @@ export const en = {
     progressDone: 'Day complete',
     progressOpen: 'One action keeps it going',
     longestChip: (n: number) => `Best ${n}`,
-    freezeChip: (n: number) => `${n} ${plural(n, 'freeze', 'freezes')}`,
+    freezeChip: (n: number, max: number) => `${n} of ${max} ${plural(max, 'freeze', 'freezes')}`,
+    freezeChipA11y: (n: number, max: number) =>
+      `${n} of ${max} ${plural(max, 'freeze', 'freezes')} saved. Opens how your streak works`,
+    /** The "How your streak works" sheet on the streak card. Numbers come from the streak engine. */
+    streakInfo: {
+      open: 'How your streak works',
+      learnMore: 'Learn more',
+      learnMoreA11y: 'Learn more about how your streak works',
+      openHint: 'Opens an explanation of streaks, freezes and missed days',
+      title: 'How your streak works',
+      close: 'Got it',
+      closeA11y: 'Close the explanation',
+      youTitle: 'Your streak now',
+      you: {
+        start: 'Finish one task today to start your streak.',
+        freezes: (n: number, max: number) => `You have ${n} of ${max} ${plural(max, 'freeze', 'freezes')}.`,
+        nextIn: (n: number) => `${n} more ${plural(n, 'day', 'days')} in a row ${plural(n, 'earns', 'earn')} your next one.`,
+        full: 'That is the most you can hold.',
+        paused: (days: number, by: string) =>
+          `Your ${days}-day streak is paused. Finish one task ${by} to bring it back.`,
+        byToday: 'today',
+        byDay: (weekday: string) => `by the end of ${weekday}`,
+      },
+      rules: {
+        dayTitle: 'One task keeps the day',
+        day: 'Finish at least one task and the day counts. Your streak is how many days in a row have counted. More tasks are great, but one is enough for the streak.',
+        freezeTitle: 'Freezes protect a missed day',
+        freeze: (every: number, max: number) =>
+          `Every ${every} days in a row earns a freeze, and you can hold ${max}. If you miss a day, a freeze covers it by itself and your streak stays the same.`,
+        pauseTitle: 'Missed a day with no freeze?',
+        pause: (days: number) =>
+          `Your streak pauses. It is not lost. You have ${days} days to come back: finish one task and your streak returns, with the missed day marked as repaired.`,
+        resetTitle: 'Starting again',
+        reset: (days: number) =>
+          `If ${days} days pass with nothing done, the streak starts again from 0. Your best streak and every active day are kept.`,
+      },
+      exampleTitle: 'For example',
+      example:
+        'On a 10-day streak with one freeze, missing Monday uses the freeze and you stay at 10. Missing Tuesday as well pauses the streak, and one task on Wednesday or Thursday brings it back.',
+      circlesTitle: 'The circles',
+      circles: {
+        done: 'Every task done',
+        part: 'Some tasks done, one segment each',
+        today: 'Today, marked with a dot below',
+        freeze: 'A freeze covered the day',
+        repaired: 'Missed, then brought back',
+        none: 'Nothing done',
+      },
+    },
     mascot: {
       start: 'Let us start small. Pick any one action below.',
       keep: (n: number) => `Your ${n} ${plural(n, 'day', 'days')} are waiting. One small action keeps them.`,

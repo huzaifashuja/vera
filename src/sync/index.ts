@@ -2,7 +2,7 @@ import AccessibilityReader, { type DailyAggregate } from '../../modules/accessib
 import { countDoneByFinishDay, getActionsForDay, getCompletedDays, getPlanDays, replaceDayActions } from '../db/actions';
 import { getDailyHealth, type DailyHealth } from '../db/health';
 import { getLatestPlan, getPlanForDay, savePlan, type Plan } from '../db/plans';
-import { loadSettings, type Behavior } from '../db/settings';
+import { kvGet, kvSet, loadSettings, type Behavior } from '../db/settings';
 import { t } from '../i18n';
 import { baselineForPlan } from '../plan/baseline';
 import { usageForPlan } from '../plan/limits';
@@ -12,6 +12,9 @@ import { computeStreak } from '../streak/streakEngine';
 import { config } from '../config';
 import { devLog } from '../utils/devLog';
 import { ensureSession, getSupabase } from './client';
+import { nextRetry, readRetry, shouldAsk } from './planRetry';
+
+const PLAN_RETRY_KEY = 'plan_retry';
 
 /**
  * Cloud sync and plan fetching. Only daily totals leave the phone: minutes per category,
@@ -145,7 +148,7 @@ export async function ensureTodayActions(now = new Date()): Promise<void> {
  * Upserts the last two days of totals, then asks the generate-plan function for today's plan.
  * Any failure falls back to the cached plan or the starter plan. Never throws.
  */
-export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
+export async function syncAndPlan(now = new Date(), { force = false }: { force?: boolean } = {}): Promise<SyncResult> {
   const day = dayKey(now);
   const fallback = async (): Promise<SyncResult> => {
     await ensureTodayActions(now);
@@ -188,6 +191,13 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
       return { source: 'plan', note: cached?.plan.note ?? '', online: true, brainrotLimitMin: cached?.plan.brainrotLimitMin, limits: cached?.plan.limits };
     }
 
+    // After Gemini could not write today's plan, wait a while before asking again (planRetry.ts);
+    // pull to refresh asks at once.
+    const retry = readRetry(await kvGet(PLAN_RETRY_KEY));
+    if (!shouldAsk(retry, day, now.getTime(), force)) {
+      return await offline('waiting before asking Gemini again', false);
+    }
+
     const { previousDay, history } = await planHistory(day);
     // Recent videos and minutes per day, for the planner's check-in limits (numbers only, not stored).
     const recent = await AccessibilityReader.getDailyAggregates(addDays(day, -7), day).catch(() => [] as DailyAggregate[]);
@@ -212,7 +222,12 @@ export async function syncAndPlan(now = new Date()): Promise<SyncResult> {
     );
     // The server's own fallback is not better than ours, and caching it would block a real plan later today.
     if (error || !data?.plan?.actions?.length || data.model === 'fallback') {
-      return await offline(error ? `plan request failed: ${String(error.message ?? error)}` : `no usable plan (model ${data?.model ?? 'none'})`);
+      // Gemini was busy or failed: keep today's starter (or last) plan and ask again later.
+      await kvSet(PLAN_RETRY_KEY, JSON.stringify(nextRetry(day, now.getTime()))).catch(() => {});
+      return await offline(
+        (error ? `plan request failed: ${String(error.message ?? error)}` : `no usable plan (model ${data?.model ?? 'none'})`) +
+          '; asking again in 30 minutes or on pull to refresh',
+      );
     }
     devLog(`[sync] plan from ${data.model}${data.cached ? ' (cached)' : ''}`);
 

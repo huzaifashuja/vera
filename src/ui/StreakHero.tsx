@@ -1,78 +1,33 @@
-import { Check, Flame, Snowflake, Trophy } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { ChevronRight, Flame, Snowflake, Trophy } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../i18n';
-import type { StreakState, StripDay } from '../streak/streakEngine';
-import { color, font, leading, radius, space, text } from '../theme';
+import { dayKey } from '../streak/dayKey';
+import { MAX_FREEZES, type StreakState, type StripDay } from '../streak/streakEngine';
+import { color, font, hitTarget, leading, radius, space, text } from '../theme';
 import { NightCard } from './NightCard';
 import { ProgressRing } from './ProgressRing';
+import { StreakDot, TodayMark, type DayProgress } from './StreakDot';
+import { StreakInfoSheet } from './StreakInfoSheet';
 import { Chip } from './Widgets';
 
 function weekday(key: string, style: 'narrow' | 'long'): string {
   const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: style });
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    weekday: style,
+  });
 }
 
-/** Actions planned and done on one day. */
-export type DayProgress = { done: number; planned: number };
-
-/**
- * One segment per planned action, brass for each one done, so a day with 1 or 2 of 3 done reads
- * as part done. Sizes are measured numbers (percent sizes render wrong in react-native-svg here).
- */
-function Segments({ done, planned }: DayProgress) {
-  const stroke = 3;
-  const r = (DOT - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const step = c / planned;
-  const gap = planned > 1 ? 3 : 0;
-  return (
-    <Svg width={DOT} height={DOT} style={StyleSheet.absoluteFill}>
-      {Array.from({ length: planned }, (_, i) => (
-        <Circle
-          key={i}
-          cx={DOT / 2}
-          cy={DOT / 2}
-          r={r}
-          fill="none"
-          stroke={i < done ? color.brass : color.nightLine}
-          strokeWidth={stroke}
-          strokeDasharray={`${step - gap} ${c}`}
-          strokeDashoffset={-i * step}
-          strokeLinecap="butt"
-          transform={`rotate(-90 ${DOT / 2} ${DOT / 2})`}
-        />
-      ))}
-    </Svg>
-  );
-}
+export type { DayProgress } from './StreakDot';
 
 function DayDot({ day, progress }: { day: StripDay; progress?: DayProgress }) {
-  const s = day.status;
-  const isToday = s === 'today';
-  // A full tick only when every planned action is done; a day with some done shows segments.
-  const all = progress && progress.planned > 0 ? progress.done >= progress.planned : true;
-  const filled = (s === 'done' || (isToday && day.done)) && all;
-  const partial = !filled && progress != null && progress.planned > 1 && progress.done > 0 && progress.done < progress.planned;
+  const isToday = day.status === 'today';
   return (
     <View style={styles.dayCell}>
       <Text style={[styles.dayLetter, isToday && styles.dayLetterToday]}>{weekday(day.day, 'narrow')}</Text>
-      <View
-        style={[
-          styles.dot,
-          filled && styles.dotDone,
-          s === 'freeze' && styles.dotFreeze,
-          s === 'repaired' && styles.dotRepaired,
-          isToday && !day.done && styles.dotToday,
-          (s === 'future' || s === 'before') && styles.dotFuture,
-          partial && styles.dotPartial,
-        ]}
-      >
-        {partial ? <Segments done={progress!.done} planned={progress!.planned} /> : null}
-        {filled ? <Check size={14} color={color.night} strokeWidth={3} /> : null}
-        {s === 'freeze' ? <Snowflake size={13} color={color.night} strokeWidth={2.5} /> : null}
-      </View>
+      <StreakDot day={day} progress={progress} />
+      <TodayMark on={isToday} />
     </View>
   );
 }
@@ -86,8 +41,12 @@ type Props = {
   progress?: Record<string, DayProgress>;
 };
 
-/** The streak card: Deep Oud with a brass glow, the count, today's ring and the last 7 days. */
+/**
+ * The streak card: Deep Oud with a brass glow, the count, today's ring, the last 7 days, the
+ * freezes held and an info button that explains the streak (StreakInfoSheet).
+ */
 export function StreakHero({ state, strip, done, total, progress: days = {} }: Props) {
+  const [info, setInfo] = useState(false);
   const todayIdx = Math.max(
     0,
     strip.findIndex((d) => d.status === 'today'),
@@ -106,6 +65,34 @@ export function StreakHero({ state, strip, done, total, progress: days = {} }: P
 
   return (
     <NightCard>
+      {/* Freezes on the left, always shown so the user knows what protects a missed day; on the right,
+          Learn more opens how the streak works. Both open the same sheet. */}
+      <View style={styles.head}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.today.freezeChipA11y(state.freezes, MAX_FREEZES)}
+          onPress={() => setInfo(true)}
+          style={styles.headButton}
+        >
+          <Chip
+            icon={Snowflake}
+            label={t.today.freezeChip(state.freezes, MAX_FREEZES)}
+            fg={color.onNight}
+            bg={state.freezes > 0 ? color.night2 : color.nightLine}
+          />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t.today.streakInfo.learnMoreA11y}
+          accessibilityHint={t.today.streakInfo.openHint}
+          onPress={() => setInfo(true)}
+          style={({ pressed }) => [styles.headButton, styles.learn, pressed && styles.learnPressed]}
+        >
+          <Text style={styles.learnText}>{t.today.streakInfo.learnMore}</Text>
+          <ChevronRight size={16} color={color.brassGlow} strokeWidth={2.4} />
+        </Pressable>
+      </View>
+
       <View style={styles.top}>
         <View
           style={styles.count}
@@ -143,21 +130,22 @@ export function StreakHero({ state, strip, done, total, progress: days = {} }: P
       </View>
 
       {/* The best run only adds news when it beats the current one. */}
-      {showBest || state.freezes > 0 ? (
+      {showBest ? (
         <View style={styles.chips}>
-          {showBest ? (
-            <Chip icon={Trophy} label={t.today.longestChip(state.longest)} fg={color.onNight} bg={color.nightLine} />
-          ) : null}
-          {state.freezes > 0 ? (
-            <Chip icon={Snowflake} label={t.today.freezeChip(state.freezes)} fg={color.onNight} bg={color.nightLine} />
-          ) : null}
+          <Chip icon={Trophy} label={t.today.longestChip(state.longest)} fg={color.onNight} bg={color.nightLine} />
         </View>
       ) : null}
+
+      <StreakInfoSheet
+        visible={info}
+        onClose={() => setInfo(false)}
+        state={state}
+        today={strip.find((d) => d.status === 'today')?.day ?? dayKey(new Date())}
+      />
     </NightCard>
   );
 }
 
-const DOT = 34;
 const RING = 84;
 const FLAME = 48;
 
@@ -213,32 +201,31 @@ const styles = StyleSheet.create({
     color: color.onNightMuted,
   },
   dayLetterToday: { color: color.onNight },
-  dot: {
-    width: DOT,
-    height: DOT,
-    borderRadius: DOT / 2,
-    backgroundColor: color.night2,
+  head: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    marginTop: -space.xs,
+    marginBottom: -space.xs,
   },
-  dotDone: { backgroundColor: color.brass },
-  dotFreeze: { backgroundColor: color.rose },
-  dotRepaired: {
-    backgroundColor: color.night2,
-    borderWidth: 2,
-    borderColor: color.rose,
+  // 48dp tall tap areas around the chip and the link.
+  headButton: { minHeight: hitTarget, justifyContent: 'center' },
+  learn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space['3xs'],
+    paddingStart: space.sm,
+    paddingEnd: space.xs,
+    borderRadius: radius.pill,
+    marginEnd: -space.xs,
   },
-  dotToday: {
-    backgroundColor: color.night2,
-    borderWidth: 2,
-    borderColor: color.brass,
+  learnPressed: { backgroundColor: color.nightLine },
+  learnText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow },
+  chips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    flexWrap: 'wrap',
   },
-  // Segments draw the edge; no border underneath.
-  dotPartial: { backgroundColor: color.night2, borderWidth: 0 },
-  dotFuture: {
-    backgroundColor: color.night,
-    borderWidth: 1,
-    borderColor: color.nightLine,
-  },
-  chips: { flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' },
 });

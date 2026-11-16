@@ -43,3 +43,9 @@ export function minutesOfDay(ms: number): number {
   const d = new Date(ms);
   return d.getHours() * 60 + d.getMinutes();
 }
+
+/** The weekday's full name for a day key, in the phone's language ("Thursday"). */
+export function weekdayLong(key: DayKey): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long' });
+}

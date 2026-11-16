@@ -175,7 +175,8 @@ export default function TodayScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await runCycle();
+    // Pull to refresh asks for today's plan at once, even while waiting after a busy Gemini.
+    await runCycle({ force: true });
     setRefreshing(false);
   };
 

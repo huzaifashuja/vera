@@ -30,7 +30,8 @@ type AppContextValue = {
   dataVersion: number;
   bumpData: () => void;
   /** Health read, cloud sync, plan, streak and notifications. Safe to call on every foreground. */
-  runCycle: () => Promise<SyncResult | null>;
+  /** One sync cycle. [force] asks for today's plan even while waiting after a busy Gemini (pull to refresh). */
+  runCycle: (opts?: { force?: boolean }) => Promise<SyncResult | null>;
   lastSync: SyncResult | null;
 };
 
@@ -154,7 +155,7 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
     }
   }, []);
 
-  const runCycle = useCallback(async () => {
+  const runCycle = useCallback(async ({ force = false }: { force?: boolean } = {}) => {
     if (running.current) return null;
     running.current = true;
     try {
@@ -176,7 +177,7 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
         // Auto-completion is optional; carry on.
       }
       await ensureTodayActions();
-      const result = await syncAndPlan();
+      const result = await syncAndPlan(new Date(), { force });
       // The new plan's own measurable tasks can already be met (steps walked this morning).
       try {
         await autoCompleteActions(s);

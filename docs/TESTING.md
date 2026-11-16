@@ -89,6 +89,11 @@ adb logcat -s SukoonA11y        # native log
 - After Breathe or Stretch, tap the verse: the same screen, and back returns to the result.
 - `node scripts/make-recitations.mjs --check` passes.
 
+**Streak card:**
+- It always shows "N of 2 freezes". "Learn more" (top right) and the freeze chip (top left) both open "How your streak works".
+- The sheet's "Your streak now" matches the card: with no streak, start today; when running, the freezes and days to the next one; when paused (a missed day, no freeze), by which day one task brings it back.
+- Android back, the dimmed area and Got it each close it.
+
 **Breaks:**
 - Every break opens its intro first: steps to play, this round's goal and the studies. Not now stores nothing; Start starts the clock.
 - Find Suki: every hidden thing has a dark outline and can be spotted on the sand and in the sky.
@@ -138,7 +143,7 @@ Known limits:
 
 ## 6. Automated tests
 
-- `npx tsc --noEmit`, then `npx jest` (229 tests).
+- `npx tsc --noEmit`, then `npx jest` (280 tests).
 - `cd android && ./gradlew :accessibility-reader:testDebugUnitTest` (112 tests):
   - `VideoTextTest`: short-video markers per app, Instagram Lite, ads, interface text.
   - `ReelKeysTest`: reel keys, boundaries after swipes, a caption still loading, rewatch window, the recent list surviving a restart.

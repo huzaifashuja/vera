@@ -31,13 +31,13 @@ flowchart TD
     Box["Brainrot box<br/>over the feed"]
     App["Sukoon app<br/>5 tabs: Today, Insights, Feed, Breaks, Settings"]
     Breaks["Breaks hub<br/>4 games, Suki's pick"]
-    Verse["Daily verse<br/>opt-in, phone only"]
+    Verse["Daily verse<br/>opt-in, with recitation"]
     Guest["Guest mode<br/>anonymous user"]
     HC["Health Connect<br/>steps, sleep, exercise"]
     Usage["Usage stats<br/>minutes and opens per app"]
   end
   subgraph Cloud["Cloud"]
-    Supa[("Supabase<br/>daily_aggregates, plans")]
+    Supa[("Supabase<br/>daily_aggregates, plans, profiles,<br/>user_actions, break_sessions")]
     Fn["Edge Function generate-plan"]
     Gemini["Gemini (free tier)"]
     ModelUrl["Edge Function model-url<br/>SmolVLM2 download links"]
@@ -58,7 +58,7 @@ flowchart TD
   Store --> App
   HC --> App
   Usage --> App
-  App -- "daily totals only" --> Supa
+  App -- "daily totals, profile, tasks, breaks<br/>(no captions or images)" --> Supa
   Supa --> Fn --> Gemini --> Fn --> Supa --> App
   Watch -- "Take a break" --> Breaks
   Notify -- "Take a break" --> Breaks
@@ -79,13 +79,13 @@ The cloud has three Edge Functions: `generate-plan` (the daily plan), `model-url
 |---|---|
 | Welcome | Create account, I have an account, or Continue as a guest (section 6) |
 | Setup | Goals, Baseline, Readiness, an optional verse step (section 5b), Permissions, Model (SmolVLM2 download), Apps. Every Baseline and Readiness question must be answered; there is no skip. An account restored on a new phone with unanswered questions goes through them again. Permissions come before the download so it can keep running in the background |
-| Today | The daily plan, a week strip with part-done segments, the verse card (opt-in), "Breaks with Suki" (section 5a), the user's goals as a row of chips under it (a check once a goal has a done action), one status message and compact tiles. A measurable task shows its progress, such as "3,200 of 5,000 steps", and a "Done automatically" chip once the app ticks it |
-| Insights | One brainrot section: minutes of brainrot or AI-made videos per day this week, the session limit (and whether the plan set it) and how many brainrot boxes opened |
+| Today | The streak card (the count, today's ring and the last 7 days, section 5), Suki's message, the verse card (opt-in), the daily plan with the user's goals as a row of chips (a check once a goal has a done action) and "Breaks with Suki" (section 5a). Done tasks stay raised white cards, with a check, a struck-through title and, when the app ticked it, a "Done automatically" chip. A measurable task shows its progress, such as "3,200 of 5,000 steps". Compact tiles (videos, video app time, brainrot, steps) share one height per row; with no app sharing steps with Health Connect, the Steps tile says so and opens Health Connect |
+| Insights | The week: minutes and opens per app, the brainrot section (minutes of brainrot or AI-made videos per day, the session limit and whether the plan set it, brainrot boxes opened) and health (steps, sleep, active minutes, resting heart rate). When step access is given but no app shares steps, a card explains how to allow it in Health Connect |
 | Feed | All six limits (section 4) and the check-in switches that apply in focus mode |
-| Breaks | The Breaks hub: Suki's pick and the four games (section 5a) |
+| Breaks | The Breaks hub: Suki's pick in a dark card with its reasons, the research and its Start button inside, then the other three games and recent breaks (section 5a) |
 | Settings | An Account section (guest or email), the verse switch with its sources, reminders, data and privacy. A crash screen offers Try again. **Capture and model** opens the Capture screen: capture status, the classifier picker and recent captures. Its **Model results** row opens the Evals screen |
 
-The look follows `CLAUDE.md`: the logo is the word سكون with a brass sukūn ring and a rose curve, and dark hero cards use soft brass and rose light with fine dune lines (`Aurora` in `ui/Atmosphere.tsx`) instead of the old star tile pattern.
+The look follows `CLAUDE.md`. The logo is the team's mark, a dark swoosh holding rose flame leaves and a bronze sphere. Its source is `assets/brand/sukoon-logo.svg` (a VTracer trace): `scripts/make-mark.mjs` cleans it into `assets/brand/sukoon-mark.json` (background and edge specks dropped, shapes kept in their stacking order, one dark and one rose colour, the sphere as a true circle with a bronze gradient), which `ui/Logo.tsx` draws in the app and `scripts/make-brand.mjs` renders into the launcher, adaptive and monochrome icons, the splash and the notification icon. To change the logo, replace the SVG and run both scripts. Dark hero cards use soft brass and rose light with fine dune lines (`Aurora` in `ui/Atmosphere.tsx`).
 
 ## 2. One video, step by step
 
@@ -445,11 +445,15 @@ Setup answers also go in the plan request. The function checks them against an a
 
 Never sent: captions, OCR text, screenshots, app content, account names, or anything about heavy-topic (distress) videos.
 
+Separately from the plan request, the account keeps the profile, every daily task with its done state and every break, so they come back after logging out or on a new phone (section 6). None of it goes to Gemini beyond the last plan's results and 7-day counts listed below.
+
 **How the plan is made** (`supabase/functions/generate-plan`):
 1. The function averages the user's last 14 days into a small set of features (averages, recent trend, days since the last action, bedtime consistency, feed tone).
 2. It calls Gemini with the system prompt below, the user's goals, their setup answers if given, how the last plan went (see below), the local time, recent plan titles (to avoid repeats) and those features as JSON.
 3. Gemini must answer in a fixed JSON schema: 3 to 5 actions, each with title, goal, minutes, a "why" tied to a real number, a concrete "how", a behaviour-change method and an optional measurable target. It also returns the six check-in limits (below).
-4. The answer is checked (no shaming words, minutes 2 to 30, titles 60 characters, targets on the right goal and in range, every limit inside its range). Models are tried in order `gemini-3.5-flash`, `gemini-3.8-flash`, `gemini-2.5-flash-lite`. If all fail, a fixed fallback plan is used, and the app keeps its offline starter plan.
+4. The answer is checked (no shaming words, minutes 2 to 30, titles 60 characters, targets on the right goal and in range, every limit inside its range). Models are tried in order (`models.ts`): `GEMINI_MODEL` (default `gemini-3.5-flash`), `gemini-3.5-flash-lite`, `gemini-3.8-flash`, and last the `gemini-flash-lite-latest` alias, which follows Google's current model so a retirement cannot break the chain. All of them share a 40 s budget (the app waits 45 s): each model gets up to 20 s while the budget lasts, and no model starts with under 4 s left. Timeouts, overload (503) and retired models (404) move on to the next model; only a bad key stops at once. If all fail, a fixed fallback plan is saved with `model: "fallback"` (not final), and the app keeps its offline starter plan.
+
+**When the plan is asked for.** There is no server schedule; the app's sync cycle asks (app start, each return to the app at most every 15 s, pull to refresh, end of setup or log in, connection back). The day is the phone's local date. A day whose tasks already came from a real plan sends no request, and the server returns a saved real plan without calling Gemini, so Gemini is called at most once per day when it works. After a fallback the app waits 30 minutes before asking again (`src/sync/planRetry.ts`), so a busy Gemini does not make every return to the app wait for it; pull to refresh on Today asks at once.
 
 ### The day-to-day planning loop
 
@@ -577,6 +581,36 @@ flowchart TD
   I -- no --> C
   B --> K[User leaves the app: session ends after 10 min away]
 ```
+
+### The streak
+
+The streak is replayed from scratch every time the app runs, from the days that have at least one finished task (`src/streak/streakEngine.ts`, pure and unit tested). It does not matter whether the app was opened on a day: a day with no task done, or with no tasks at all, counts the same.
+
+| Rule | Value |
+|---|---|
+| A day counts | At least one task done that day. Finishing all of them adds nothing extra |
+| The streak | Counted days in a row |
+| A freeze | Earned for every 7 counted days in a row; at most 2 held. The streak card always shows "N of 2 freezes" |
+| A missed day, with a freeze | The freeze covers it automatically; the streak is kept. That day shows a rose circle with a snowflake. No repair window opens |
+| A missed day, with no freeze | The streak pauses. The next 2 calendar days are the repair window: one task in it brings the streak back, the missed days count as repaired and the comeback day adds one. Suki says "Do one small action today to bring back your N days" |
+| The window closes with nothing done | The streak goes to 0 on the next day. The longest streak and total active days are kept |
+
+Example: a 10-day streak on Sunday with one freeze. Missing Monday uses the freeze (still 10). Missing Tuesday too pauses it, with Wednesday and Thursday to repair. With nothing done by the end of Thursday, it is 0 on Friday. A task on Tuesday instead gives 11.
+
+Tasks are never created for a day the app was not opened, so no data (steps walked that day) can tick one. Notifications are scheduled 6 days ahead, so the reminders and repair notes still come without opening the app.
+
+**Explaining it in the app.** The streak card has a "Learn more" button at the top right, and the freeze chip at the top left opens the same sheet: "How your streak works" (`ui/StreakInfoSheet.tsx`, a bottom sheet from `ui/InfoSheet.tsx`). It says what the user's own streak is doing now (`src/streak/streakInfo.ts`, unit tested): the freezes held and how many more days in a row earn the next one, or, while paused, by which day one task brings it back. Then the four rules in plain words, a short example and what each circle means. Every number in it comes from the engine's constants (`FREEZE_EVERY`, `MAX_FREEZES`, `REPAIR_WINDOW_DAYS`), so the explanation cannot drift from the code.
+
+**The week row on the streak card** (`ui/StreakHero.tsx`, circles drawn by `ui/StreakDot.tsx`):
+
+| Day | Circle |
+|---|---|
+| All tasks done | Solid brass with a tick |
+| Some done | One segment per task, brass for each done |
+| Today | Always its segments, all faint until a task is done, and a small brass dot below to mark today. Brass only ever means done |
+| Nothing done, before the user started, or in the future | An empty, see-through circle |
+| Freeze used | Solid rose with a snowflake |
+| Repaired | An empty circle with a rose ring |
 
 ### Streak notifications
 
@@ -716,6 +750,8 @@ Sukoon needs a way in before setup. There are two: an account with **email and p
 | Encrypted session store | Phone (`src/auth/secureStorage.ts`) | The session is encrypted with a random AES key; the key is in the Android Keystore (`expo-secure-store`), the encrypted session in AsyncStorage |
 | `AuthProvider` | Phone (`src/auth/AuthProvider.tsx`) | One source of truth for signed in or out: continue as guest, sign up, log in, log out, change password, finish a sign-up from a link, resend the email, delete account |
 | `AuthLinkHandler` and `src/auth/callback.ts` | Phone (`App.tsx`) | Catches a confirmation link `sukoon://auth/callback` and finishes the sign-in. Idle while Confirm email is off |
+| Task and break sync | Phone (`src/sync/actions.ts`, `src/sync/breaks.ts`) | Saves tasks (done or not) and breaks to `user_actions` and `break_sessions`; restores them after logging in |
+| Phone memory and phone steps | Phone (`src/auth/phoneMemory.ts`, `src/auth/phoneSteps.ts`) | Keeps this phone's own settings per account through a log out; shows only the setup steps that still need the user |
 | Row-level security | Supabase Postgres | Every table only returns or accepts rows where `user_id = auth.uid()` |
 | Edge functions | Supabase | `generate-plan`, `model-url` and `delete-account` check the access token and act only for that user. Guests have a token too |
 
@@ -815,9 +851,12 @@ The `profiles` row (owner-only) holds what follows the user to a new phone. The 
 | Goals, setup answers, language | Data sources (capture, usage, health) |
 | Reminder time, quiet hours, notification types | Health Connect choices |
 | All six limits, the plan's numbers and which limits the user set (section 4), check-in switches | The selected model, downloads, Wi-Fi only |
-| Whether setup was finished | The Quran verse switch (phone only, section 5b) |
+| Whether setup was finished | The verses already shown (no-repeat history) |
+| The Quran verse preference, once answered (section 5b) | |
 
-The app saves the profile 1.5 seconds after any of these settings changes (`AppState.update`), which includes finishing setup. It reads the profile back after log in. Values read back are checked one by one, and anything malformed is skipped. Plans and daily totals were already stored per user, so they need nothing extra.
+The app saves the profile 1.5 seconds after any of these settings changes (`AppState.update`), which includes finishing setup. It reads the profile back after log in. Values read back are checked one by one, and anything malformed is skipped. The verse preference is left out until the question is answered, so a default "off" is never saved as an answer.
+
+Besides the profile, the account holds the user's plans and daily totals, every daily task with its done state (`user_actions`, `src/sync/actions.ts`) and every break (`break_sessions`, `src/sync/breaks.ts`). The "Stays on the phone" column is kept per account in the local `phone_memory` table through a log out (`src/auth/phoneMemory.ts`), so logging back in on the same phone needs no setup again.
 
 ### Every request after sign-in
 
@@ -831,7 +870,7 @@ The app saves the profile 1.5 seconds after any of these settings changes (`AppS
 | Action | What happens |
 |---|---|
 | Change password | `updateUser({ password })` while signed in |
-| Log out | Saves the last 4 days of tasks to the account and remembers this phone's own settings for the account first (when the save fails, for example offline, it stays signed in and says so; a guest is not held back). Then clears this phone's personal data (tasks, plans, streak, settings, captured videos, Evals rows, thumbnails, pending notifications), signs out, back to Welcome. The downloaded models stay |
+| Log out | Saves the last 4 days of tasks and the last 7 days of breaks to the account and remembers this phone's own settings for the account first (when the save fails, for example offline, it stays signed in and says so; a guest is not held back). Then clears this phone's personal data (tasks, plans, streak, settings, captured videos, Evals rows, thumbnails, pending notifications), signs out, back to Welcome. The downloaded models stay |
 | Delete account | `delete-account` deletes the user on the server first, and every row they own goes with it (`on delete cascade`). Only then is the phone wiped, models included. If the server call fails, nothing is deleted |
 
 `delete-account` (`supabase/functions/delete-account`) reads who is calling from their own access token and deletes only that user, with the service role key from the function's environment. The key never reaches the app.
@@ -860,7 +899,7 @@ Anonymous sign-ins let anyone with the public anon key create a user. Supabase r
 | Item | Where |
 |---|---|
 | Edge Functions `generate-plan`, `model-url`, `delete-account` | `supabase functions deploy <name>` |
-| Migrations in `supabase/migrations` (tables, profile restore, tightened grants, `user_actions`) | `supabase db push` |
+| Migrations in `supabase/migrations` (tables, profile restore, tightened grants, `user_actions`, `break_sessions`) | `supabase db push --remote` |
 | Secrets `GEMINI_API_KEY`, `GEMINI_MODEL` (generate-plan), `SMOLVLM_LM_URL`, `SMOLVLM_MMPROJ_URL` (model-url) | Dashboard (Edge Functions, then Secrets) or `supabase secrets set`. Secrets belong to the project, so every function can read them |
 
 ## 7. Privacy in one table
