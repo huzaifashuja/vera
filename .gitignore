@@ -58,6 +58,11 @@ supabase/functions/.env
 # editor
 .idea/
 
+# Promo video (video/): dependencies, renders and recorded clips stay local
+video/node_modules/
+video/out/
+video/public/clips/
+
 # Model eval: screenshots and captions captured from real feeds stay local
 tools/model-eval/data/
 tools/model-eval/results/
