@@ -7,24 +7,26 @@ Hackathon app for sustaining healthy behaviours. It grew out of a POC that check
 1. The service only receives events from the target apps (a `packageNames` filter in `accessibility_service_config.xml` and `onServiceConnected`), so banking and other apps never reach it. Leaving a target app is noticed by `FrontCheck`: while a session runs, the service checks the window in front about once a second and ends the session after 2 s elsewhere.
 2. While a target app is in front, `CaptureSession` ticks every 1s: it reads the a11y text and takes a screenshot (kept in memory, 512px; the first 0.6s into a reel, at least 1 and at most 3 kept per reel), runs ML Kit OCR, and groups the results per reel. Ticking pauses after 4s idle and stops when the user leaves. A reel left and returned to within 15s continues as one reel.
    - Watch threshold: under `WATCH_MIN_SECONDS` (1s) a reel is skimmed; from 1s it can go to the model.
-3. When a reel is finished it gets an instant rules label, and SmolVLM2 on the phone refines it when it is downloaded and can run. It is stored in `NativeStore` (SQLite `sukoon.db`) and emitted to JS if JS is alive. Captures survive the app being swiped away.
+3. When a reel is finished it gets an instant rules label, and Gemini Nano on the phone (Firebase AI Logic, `ONLY_ON_DEVICE`, `NanoClassifier.kt`) refines it when the phone has Nano. Never the cloud: what someone watches stays on the phone. Nano only runs while Sukoon is in front, so reels captured in other apps stay `queued` and are labelled from their text when Sukoon opens (screenshots are never kept for that). It is stored in `NativeStore` (SQLite `sukoon.db`) and emitted to JS if JS is alive. Captures survive the app being swiped away.
 4. Each app has a switch and there is a pause, both in SharedPreferences `sukoon_prefs`. A mascot overlay badge (`TYPE_ACCESSIBILITY_OVERLAY`) shows while capturing. There is a status notification but no foreground service.
 5. Debugging: `adb logcat -s SukoonA11y`. The JS `getDiagnostics()` returns screenshot error codes.
 
 ## Scope (build order)
-POC bug fixes, then screen time (UsageStats), the app shell and setup screen, streaks with Duolingo-style notifications, Health Connect, Supabase plus Gemini plan generation, and the SmolVLM2 on-device model. Only aggregates go to Supabase, plus the user's own `profiles` row (goals, setup answers, portable settings including the verse preference once answered), `user_actions` (daily tasks and whether they were done) and `break_sessions` (break levels and history) for restoring after a log out or on a new phone; never raw text or images. Phone-only settings (data sources, Health Connect types, the verse history) are kept per account in the local `phone_memory` through a log out, and the setup's phone steps show only what still needs the user (`src/auth/phoneSteps.ts`). No iOS code yet.
+POC bug fixes, then screen time (UsageStats), the app shell and setup screen, streaks with Duolingo-style notifications, Health Connect, Firebase plus Gemini plan generation, and Gemini Nano on the phone. Only aggregates go to Firestore, plus the user's own `profiles` row (goals, setup answers, portable settings including the verse preference once answered), `user_actions` (daily tasks and whether they were done) and `break_sessions` (break levels and history) for restoring after a log out or on a new phone; never raw text or images. Phone-only settings (data sources, Health Connect types, the verse history) are kept per account in the local `phone_memory` through a log out, and the setup's phone steps show only what still needs the user (`src/auth/phoneSteps.ts`). No iOS code yet.
 
-## Accounts and Supabase
-- Supabase Auth (`src/auth`): email and password accounts, plus guest mode (an anonymous user that can add an email later and keep the same user id). Welcome offers Create account, I have an account, or Continue as a guest.
-- Hosted settings: Confirm email off (accounts work at once), Anonymous sign-ins on, minimum password length 8. The confirmation-link code (`sukoon://auth/callback`) stays in place in case Confirm email is turned back on. `supabase/config.toml` matches.
-- Edge functions: `generate-plan` (daily plan and limits), `model-url` (SmolVLM2 download links from the `SMOLVLM_LM_URL` and `SMOLVLM_MMPROJ_URL` secrets, so no private link ships in the APK), `delete-account`. Deploy and secrets: `supabase/README.md`; how it works: `docs/ARCHITECTURE.md` section 6.
+## Accounts and Firebase (branch `firebase-hybrid`, for #BuildHybridAI)
+- Firebase Auth (`src/auth`): email and password accounts, plus guest mode (anonymous sign-in, linked to an email later with the same uid). Welcome offers Create account, I have an account, or Continue as a guest. No email confirmation. The app asks for 8-character passwords.
+- Firestore (`src/sync`): `users/{uid}` (profile) with `daily_aggregates`, `plans`, `user_actions`, `break_sessions` below it; `firestore.rules` lets each user reach only their own. Delete account runs in the app.
+- Firebase AI Logic, two calls only: Gemini Nano on the phone for videos (`ONLY_ON_DEVICE`, Nano 4 via `OnDeviceModelOption.PREVIEW`, needs the AICore developer preview), and cloud Gemini for the daily plan (`src/plan/ai/generatePlan.ts`, `ONLY_IN_CLOUD` in effect, totals only). Never add a cloud fallback for video content.
+- App Check (`src/firebase/init.ts`): Play Integrity, or the debug provider in development and for the judges' APK (`APP_CHECK_DEBUG`, `APP_CHECK_DEBUG_TOKEN`; never commit the token).
+- `google-services.json` is gitignored: each developer adds their own. Firebase libraries are built with Kotlin 2.4, so `plugins/withKotlinMetadataSkip.js` skips the metadata check.
 
 ## Config and testing
 - Every URL, model and default lives in `.env` (template `.env.example`). `app.config.ts` copies only the app-safe keys into `extra`, `src/config.ts` reads them, and the classifier settings are pushed to native with `setConfig`.
-- One model: SmolVLM2 on the phone (llama.cpp, `SmolVlmClassifier.kt`), picked on the Capture screen. Rules is the fallback on phones that cannot run it. There is no other model.
-- Scripts: `npm run model:serve` (serves the SmolVLM2 files in `models/` with Range plus adb reverse; set `MODEL_URL=http://localhost:8000/`), `npm run functions:serve`.
-- Windows builds need long paths turned on plus CMake 3.31 or newer (see `docs/TESTING.md`).
+- Video labels: Gemini Nano on the phone, picked on the Capture screen; Rules on phones without it. AICore owns the Nano download (no pause or delete).
+- Windows builds need long paths turned on (see `docs/TESTING.md`).
 - Prebuild with `--no-clean`.
+- APKs are arm64 only (`plugins/withArm64Only.js`, about 79 MB). For the x86_64 emulator: `./gradlew assembleRelease -PreactNativeArchitectures=x86_64`.
 
 ## Package names
 - TikTok: com.zhiliaoapp.musically (TikTok Lite: com.zhiliaoapp.musically.go)
@@ -61,4 +63,4 @@ Tone (`Tones.kt`): brainrot, low_mood, distress, rage_bait, doom_news, compariso
 - Breaks (`src/breaks`): four short games (Oasis Blocks, Breathe with Suki, Stretch break, Find Suki). Each opens with an intro (how to play, this round's goal, the studies) before Start. `engine.ts` suggests one from the user's own data (session brainrot, session length, time of day, goals, break history), sets an adaptive level from past rounds, and builds a fresh seeded round each time. History is in the `break_sessions` table. Entry points: the brainrot box and Suki's "Take a break" open `sukoon://breaks`, and Today has a row.
 
 ## Stack
-React Native, Expo SDK 58, Kotlin, ML Kit text-recognition, expo-file-system, expo-sharing
+React Native, Expo SDK 58, Kotlin, ML Kit text-recognition, Firebase (AI Logic, Auth, Firestore, App Check, React Native Firebase 27), expo-file-system, expo-sharing

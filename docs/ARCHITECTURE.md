@@ -2,16 +2,16 @@
 
 Sukoon helps people keep small healthy habits. It notices what they watch on Instagram Reels, YouTube Shorts and TikTok, keeps a Duolingo-style daily streak of small actions, and nudges gently when scrolling turns heavy or endless. Everything about the videos themselves stays on the phone. Only daily totals go to the cloud, where Gemini writes the next day's plan.
 
-AI is used in two places with very different jobs:
+AI is used in two places with very different jobs, and both run through Firebase AI Logic:
 
-| | On-device classifier (SmolVLM2) | Gemini (in the cloud) |
+| | On-device classifier (Gemini Nano) | Gemini (in the cloud) |
 |---|---|---|
 | Job | Label each video: brainrot and AI-generated | Write today's 3 to 5 small actions |
-| Runs | On the phone, after each video that needs it | In a Supabase Edge Function, once a day |
-| Sees | One video's text and up to 3 screenshots | Daily numbers and setup answers |
-| Never sees | Anything from other apps | Captions, screenshots, app content, accounts |
+| Runs | On the phone, in `ONLY_ON_DEVICE` mode, for each video that needs it. Android only allows it while Sukoon is in front | From the app, once a day, through Firebase AI Logic (`GoogleAIBackend`) |
+| Sees | One video's text and one screenshot | Daily numbers and setup answers |
+| Never sees | Anything from other apps. It cannot reach the cloud at all | Captions, screenshots, app content, accounts |
 
-Sukoon uses one on-device model, SmolVLM2. On the Capture screen (Settings, then **Capture and model**) the user picks SmolVLM2 or keyword Rules with no model; Rules is also the fallback on phones that cannot run SmolVLM2. Section 3 explains both from input to output.
+Sukoon uses one on-device model, Gemini Nano. On the Capture screen (Settings, then **Capture and model**) the user picks Gemini Nano or keyword Rules with no model; Rules is also the fallback on phones that do not have Nano. Videos are never sent to cloud Gemini, on purpose. Section 3 explains the on-device path from input to output.
 
 ## 1. The whole system
 
@@ -23,7 +23,7 @@ flowchart TD
     Shot["Screenshot, 512 px, in memory<br/>+ ML Kit OCR"]
     Filter{"Is it a video or a picture post?<br/>(not a login, menu, onboarding)"}
     Route{"Triage and the<br/>selected classifier"}
-    Smol["SmolVLM2<br/>llama.cpp"]
+    Nano["Gemini Nano<br/>Firebase AI Logic, on-device only"]
     Rules["Instant signals only"]
     Store[("SQLite sukoon.db<br/>per video + daily totals")]
     Watch["Wellbeing watch<br/>session minutes, video count"]
@@ -37,48 +37,44 @@ flowchart TD
     Usage["Usage stats<br/>minutes and opens per app"]
   end
   subgraph Cloud["Cloud"]
-    Supa[("Supabase<br/>daily_aggregates, plans, profiles,<br/>user_actions, break_sessions")]
-    Fn["Edge Function generate-plan"]
-    Gemini["Gemini (free tier)"]
-    ModelUrl["Edge Function model-url<br/>SmolVLM2 download links"]
-    Del["Edge Function delete-account"]
-    Auth["Supabase Auth<br/>email, password, guests"]
-    Drive["Private Drive links<br/>SmolVLM2, held as secrets"]
+    Fire[("Firestore<br/>users/uid: profile, daily_aggregates,<br/>plans, user_actions, break_sessions")]
+    AILogic["Firebase AI Logic<br/>cloud Gemini, daily plan"]
+    Auth["Firebase Auth<br/>email, password, guests"]
+    AppCheck["App Check<br/>Play Integrity or debug token"]
   end
 
   A11y --> Session --> Shot --> Filter
   Filter -- no --> Drop["Dropped, not counted"]
   Filter -- yes --> Route
-  Route -- "SmolVLM2 selected and needed" --> Smol
+  Route -- "Gemini Nano selected and needed" --> Nano
   Route -- otherwise --> Rules
-  Smol --> Store
+  Nano --> Store
   Rules --> Store
   Store --> Watch --> Notify
   Watch --> Box
   Store --> App
   HC --> App
   Usage --> App
-  App -- "daily totals, profile, tasks, breaks<br/>(no captions or images)" --> Supa
-  Supa --> Fn --> Gemini --> Fn --> Supa --> App
+  App -- "daily totals, profile, tasks, breaks<br/>(no captions or images)" --> Fire
+  App -- "daily totals and setup answers only" --> AILogic
+  AILogic -- "plan" --> App
+  AppCheck -. "guards every call" .-> AILogic
   Watch -- "Take a break" --> Breaks
   Notify -- "Take a break" --> Breaks
   App --- Breaks
   App --- Verse
   Guest --> Auth
-  App -- "sign in, sign up" --> Auth
-  App -- "ask for a model link" --> ModelUrl
-  ModelUrl --> Drive
-  App -- "Delete account" --> Del
+  App -- "sign in, sign up, delete account" --> Auth
 ```
 
-The cloud has three Edge Functions: `generate-plan` (the daily plan), `model-url` (a download link for one model file, section 3.10) and `delete-account` (section 6). Each checks the caller's sign-in token, guests included.
+The cloud side is Firebase only: Auth, Firestore (rules in `firestore.rules`, so each user reaches only `users/{their uid}`), Firebase AI Logic and App Check. There are no server functions of our own. The plan is made in the app (`src/plan/ai/generatePlan.ts`) and deleting an account runs on the phone (section 6). Gemini Nano is downloaded and stored by Android, not by the app (section 3.10).
 
 ### The app at a glance
 
 | Place | What it shows |
 |---|---|
 | Welcome | Create account, I have an account, or Continue as a guest (section 6) |
-| Setup | Goals, Baseline, Readiness, an optional verse step (section 5b), Permissions, Model (SmolVLM2 download), Apps. Every Baseline and Readiness question must be answered; there is no skip. An account restored on a new phone with unanswered questions goes through them again. Permissions come before the download so it can keep running in the background |
+| Setup | Goals, Baseline, Readiness, an optional verse step (section 5b), Permissions, Model (asks Android to download Gemini Nano), Apps. Every Baseline and Readiness question must be answered; there is no skip. An account restored on a new phone with unanswered questions goes through them again. Permissions come before the download so it can keep running in the background |
 | Today | The streak card (the count, today's ring and the last 7 days, section 5), Suki's message, the verse card (opt-in), the daily plan with the user's goals as a row of chips (a check once a goal has a done action) and "Breaks with Suki" (section 5a). Done tasks stay raised white cards, with a check, a struck-through title and, when the app ticked it, a "Done automatically" chip. A measurable task shows its progress, such as "3,200 of 5,000 steps". Compact tiles (videos, video app time, brainrot, steps) share one height per row; with no app sharing steps with Health Connect, the Steps tile says so and opens Health Connect |
 | Insights | The week: minutes and opens per app, the brainrot section (minutes of brainrot or AI-made videos per day, the session limit and whether the plan set it, brainrot boxes opened) and health (steps, sleep, active minutes, resting heart rate). When step access is given but no app shares steps, a card explains how to allow it in Health Connect |
 | Feed | All six limits (section 4) and the check-in switches that apply in focus mode |
@@ -110,11 +106,12 @@ sequenceDiagram
   S->>D: store instant label, add minutes to daily totals
   S->>W: update session minutes and today's video count
   opt Triage says the model is needed
-    S->>G: text + up to 3 screenshots
+    S->>G: text + one screenshot
     G-->>S: brainrot and AI-generated flags
     S->>D: update the label and daily totals
     S->>S: frames deleted from memory
   end
+  Note over S,G: Not in front: the row stays queued until Sukoon opens
   W-->>U: brainrot box, check-in or limit notification if a limit is crossed
 ```
 
@@ -127,7 +124,7 @@ sequenceDiagram
 - **The first screenshot is due 0.6 s in.** A tick is scheduled for that moment rather than the next whole second. If the video closes while that screenshot is still being read, its row waits for it (up to 2.5 s), so every video watched for 1 second or more reaches the model with at least one screenshot.
 - Each screenshot is shrunk to **512 px wide** and kept **in memory only**. OCR reads the text burned into the video.
 - Each frame gets a score (`FramePick.kt`): more detail scores higher, on-screen text adds points, and blank frames (black, white, a fade) score lowest. Near-duplicates are skipped by image hash. A video keeps its **3 best distinct frames** across its whole time on screen, and they are sorted best first. Scoring took about 3 ms per frame on a Realme RMX3930.
-- When the user moves to the next video, up to 3 best frames can go to the selected model together with the text. **Right after labelling they are deleted.** No screenshot is ever written to storage or uploaded.
+- When the user moves to the next video, the best frame goes to Gemini Nano together with the text. **Right after labelling, or after the first try when Gemini Nano cannot run yet, they are deleted.** No screenshot is ever written to storage or uploaded.
 
 ## 3. On-device classification
 
@@ -135,18 +132,19 @@ This section follows one finished video from input to stored label. If you read 
 
 ### 3.1 The two modes
 
-The user picks one mode on the Capture screen. The choice is stored in `sukoon_prefs`, so it keeps working when the app is closed. Onboarding selects SmolVLM2 if the user downloads the model, and Rules if they skip. SmolVLM2 is the only on-device model; Rules is the fallback on phones that cannot run it.
+The user picks one mode on the Capture screen. The choice is stored in `sukoon_prefs`, so it keeps working when the app is closed. Onboarding selects Gemini Nano if the phone has it and the user downloads it, and Rules if they skip. Gemini Nano is the only on-device model; Rules is the fallback on phones that do not have it.
 
-| | SmolVLM2-2.2B | Rules |
+| | Gemini Nano | Rules |
 |---|---|---|
-| Runtime | llama.cpp with its `mtmd` vision library, compiled into the app and called through JNI | None |
-| Model files | Language model `SmolVLM2-2.2B-Instruct-Q8_0.gguf` (1.93 GB) and vision model `SmolVLM2-2.2B-Instruct-mmproj-F16.gguf` (0.87 GB) | None |
-| Sees the screenshot | Yes, up to `MODEL_FRAMES` (1 to 3), best first | No |
-| Reads the text | Yes, up to 240 characters | Fixed word lists |
-| Questions asked | 2 by default (brainrot, AI-made) | None |
-| Raw output | Probability of each candidate first word | Matched signals |
-| Runs on | CPU only | CPU, instantly |
-| Needs | 64-bit ARM with dot-product and half-precision instructions (ARMv8.2), about 5.2 GB RAM or more | Nothing |
+| Runtime | Android AICore, called through Firebase AI Logic (`FirebaseAIOnDevice`, `InferenceMode.ONLY_ON_DEVICE`) in `NanoClassifier.kt` | None |
+| Model files | None in the app. Android downloads and stores the model, shared by every app on the phone | None |
+| Which Nano | Gemini Nano 4 (`OnDeviceModelOption.PREVIEW`) by default, which needs the phone enrolled in the AICore developer preview. The stable option (Nano v2 or v3) is used when the `nano_preview` setting is off | None |
+| Sees the screenshot | Yes, one: the best frame `CaptureSession` kept | No |
+| Reads the text | Yes, up to 600 characters of caption, hashtags and on-screen text | Fixed word lists |
+| Questions asked | 2 in one prompt (brainrot, AI-made) | None |
+| Raw output | Two short lines, `BRAINROT: yes or no` and `AI: yes or no` | Matched signals |
+| Runs only | While Sukoon is in front (an AICore rule) | Always, instantly |
+| Needs | A phone with Gemini Nano, and battery at 20 % or more or charging | Nothing |
 
 ### 3.2 What is classified: two labels only
 
@@ -161,7 +159,7 @@ A video that is brainrot **or** AI-generated counts toward the brainrot level (`
 
 **The model is not asked about food, sleep, fitness or any other topic.** The `category` field is always `other`, and `confidence` stays at a fixed 0.5 that carries no meaning in this mode. The other tones (low mood, outrage, hard news and so on) are off too.
 
-Setting `FOCUS_TWO_LABELS` to `false` brings back the keyword categories and tones. SmolVLM2 only answers the two flags, so categories and other tones would then come from the keyword rules alone.
+Setting `FOCUS_TWO_LABELS` to `false` brings back the keyword categories and tones. Gemini Nano only answers the two flags, so categories and other tones would then come from the keyword rules alone.
 
 ### 3.3 The full path of one video
 
@@ -174,9 +172,12 @@ flowchart TD
   Gates["Triage gates<br/>skimmed, seen before, clear signals"]
   Decided["Stored with an instant label"]
   Ask{"Worth asking, and is the<br/>selected model ready?"}
+  Front{"Is Sukoon in front?"}
+  Deferred["Row stays queued with its<br/>instant label, screenshots freed"]
+  Open["User opens Sukoon"]
   Instant["Stored with an instant label<br/>row marked queued"]
   Queue["Model queue<br/>longest-watched first, at most 20"]
-  Smol["SmolVLM2<br/>llama.cpp"]
+  Nano["Gemini Nano<br/>ON_DEVICE only"]
   Flags["Brainrot and AI flags"]
   Relabel["Row and daily totals updated<br/>screenshots freed"]
   Log["Evals row"]
@@ -188,7 +189,10 @@ flowchart TD
   Gates -- unknown --> Ask
   Ask -- no --> Decided
   Ask -- yes --> Instant --> Queue
-  Queue -- SmolVLM2 selected --> Smol --> Flags
+  Queue --> Front
+  Front -- yes --> Nano --> Flags
+  Front -- no --> Deferred --> Open
+  Open -- "text-only pass" --> Nano
   Flags --> Relabel --> Log
 ```
 
@@ -200,10 +204,10 @@ flowchart TD
 |---|---|---|
 | App text | Accessibility tree: caption, hashtags, song, creator | App buttons and duplicates removed by `VideoText.content` |
 | On-screen text | ML Kit OCR of the screenshots | Same clean-up |
-| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 0.6 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. SmolVLM2 gets the first `MODEL_FRAMES` (at least 1, at most 3; default 3) |
+| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 0.6 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. Gemini Nano takes a single image, so it gets the best one |
 | Watch time, swipes, visual cuts | Capture session | Used by the triage gates, not sent to a model |
 
-The text the model gets comes from `SmolVlmClassifier.flagsText`: cleaned text with lines joined by ` / `, cut to 240 characters, or `(no text)` when empty.
+The text the model gets comes from `NanoPrompt.text`: cleaned text with lines joined by ` / `, cut to 600 characters, or `(no text)` when empty.
 
 ### 3.5 Triage: most videos never reach a model
 
@@ -229,96 +233,47 @@ Models are slow, so `AccessibilityReaderService` and `Triage.kt` apply these che
 | More text appears around the same caption without a swipe (the comments open) | Same video |
 | The user leaves (Home, the shade, screen off) and comes back to the same video within 15 s | The video continues; the time away is left out |
 
-The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-watched first. When it is full, the shortest-watched video is dropped and keeps its instant label.
+The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-watched first. When it is full, the shortest-watched video is dropped and keeps its instant label. When Gemini Nano cannot run because Sukoon is not in front, the video being tried and every video behind it keep their instant label and stay marked `queued` (section 3.9).
 
-### 3.6 SmolVLM2: inputs, processing, outputs
+### 3.6 Gemini Nano: inputs, processing, outputs
 
-**Input to the model**
+**Input to the model** (`NanoClassifier.kt`)
 
-- Up to 3 screenshots, each scaled to 384 px on its longest side and passed as raw RGB bytes. Encoded once, then reused for every question.
-- The question text, once per question.
+- One screenshot, the best kept frame, scaled to 512 px on its longest side. A video recovered later has none.
+- One prompt (`NanoPrompt.build`) that holds the video's text and asks both questions at once.
 
-**Questions (`SmolScoring.kt`).** By default there are 2 yes-or-no questions. `SMOLVLM_QUESTIONS=two` is the default because these are the questions the repo's earlier accuracy runs used, and the app needs the AI answer.
+**The prompt.** It tells the model it labels one short video from a social media feed, adds "The image is a screenshot of the video" when there is one, quotes the caption and on-screen text (double quotes in the text are swapped for single quotes), and asks:
 
-| Feature | Question | Candidate words |
+| Flag | Question | Answer line |
 |---|---|---|
-| `brainrot` | Is this absurd meme content made only to keep people scrolling: Italian brainrot, skibidi, nonsense talking animals or sped-up edits? Answer yes or no. | yes, no |
-| `ai` | Does this look AI-generated (made by an AI image or video tool) rather than filmed? Answer yes or no. | yes, no |
+| `brainrot` | Is it brainrot: low-effort, overstimulating content made only to keep people scrolling (random meme edits, nonsense trends, split-screen gameplay under unrelated audio, AI slop)? Tutorials, news, music, sport, comedy sketches and personal stories are not brainrot | `BRAINROT: yes or no` |
+| `ai` | Is it made with AI (AI-generated images, video or voice)? | `AI: yes or no` |
 
-`SMOLVLM_QUESTIONS=six` is slower and asks 5 questions instead: the `ai` question above plus these four from `VISION.md`. In this mode the brainrot score is the average of meme and clickbait, and overlay text and faces are only recorded.
+The model is told to reply with exactly those two lines. Settings: `maxOutputTokens` 24, temperature 0, and a call is cut off after 30 s.
 
-| Feature | Question | Candidate words |
-|---|---|---|
-| `v_meme` | Is this a meme or a real scene? Answer with one word. | meme, real |
-| `v_clickbait` | Is this clickbait or informative? Answer with one word. | clickbait, informative |
-| `v_overlay_text` | Is there large text overlaid on this image? Answer yes or no. | yes, no |
-| `v_faces` | Does this show a human face prominently? Answer yes or no. | yes, no |
-
-**Prompt sent for each question**
-
-```text
-<|im_start|>User:<image><image><image>{question}
-
-On-screen text: {text}<end_of_utterance>
-Assistant:
-```
-
-One `<image>` marker per screenshot. With no screenshot (a video recovered after a restart), the start becomes `User: ` and there is no image. On-screen text is never treated as model control tokens, so a caption cannot break out of its place in the prompt.
-
-**Processing (`SmolVlmClassifier.kt`, `src/main/cpp/smol_core.cpp`)**
+**Processing**
 
 ```mermaid
 sequenceDiagram
   participant T as Triage queue
-  participant K as SmolVlmClassifier (Kotlin)
-  participant C as smol_core (C++)
-  participant L as llama.cpp and mtmd
-  T->>K: video, up to 3 screenshots, text
-  opt Model not in memory
-    K->>C: nativeLoad(both GGUF files)
-    C->>L: load language and vision models
-  end
-  K->>K: scale screenshots to 384 px, convert to RGB
-  K->>C: nativeScore(RGBs, questions)
-  C->>L: encode the screenshots once
-  loop For each question
-    C->>L: rewind to just after the images, decode the question
-    L-->>C: scores for the next token
-    C->>C: keep the 20 most likely first tokens
-  end
-  C-->>K: JSON with timings and top tokens
-  K->>K: compute P(yes), decide flags
-  K-->>T: brainrot, ai, probabilities, timings
+  participant K as NanoClassifier (Kotlin)
+  participant F as Firebase AI Logic
+  participant A as AICore (Gemini Nano)
+  T->>K: video, best screenshot, text
+  K->>F: generateContent(image, prompt), ONLY_ON_DEVICE
+  F->>A: run on the phone
+  A-->>F: two answer lines
+  F-->>K: response and inferenceSource
+  K->>K: reject unless inferenceSource is ON_DEVICE
+  K->>K: read the two lines
+  K-->>T: brainrot, ai, timings
 ```
 
-Runtime settings:
+**Never the cloud.** The model is built in `ONLY_ON_DEVICE` mode, which has no cloud fallback. As a second guard, every response's `inferenceSource` is checked, and an answer that did not come from the device is thrown away and the video keeps its instant label. Phones without Gemini Nano use Rules instead. The model name passed to Firebase is only used by cloud modes and is never called.
 
-| Setting | Value |
-|---|---|
-| llama.cpp source | Pinned commit, downloaded and compiled during the first native build. Always optimised, even in debug builds |
-| Device | CPU, arm64-v8a only |
-| Threads | `SMOLVLM_THREADS`, default 6, at slightly lowered priority so scrolling stays smooth |
-| Context size | 2048 tokens |
-| Image token limit | 48. Without this limit llama.cpp splits the screenshot into many tiles, and a call takes minutes |
-| Image tokens in practice | 162 on a 384 by 293 px test image |
+**Output.** The model writes its two lines and the code reads them with two patterns (`NanoPrompt.parse`). Unlike a model that returns probabilities, there are no scores here: each flag is yes, no or unknown (when a line is missing). The earlier probability cut-offs (0.35 for brainrot, 0.45 for AI-made) therefore no longer apply to this model.
 
-**Output.** The model does not write an answer. The code reads the probabilities for its first token, so one call per question is enough and the format cannot go wrong.
-
-`nativeScore` returns JSON:
-
-```json
-{"encodeMs": 12611, "imageTokens": 162, "answers": [
-  {"ms": 1321, "top": [[" No", -0.165], [" Yes", -2.118], [" The", -4.898]]}
-]}
-```
-
-These numbers are from a real test on a computer, not a phone. `SmolScoring.candidateProb` then:
-
-1. Finds the best token matching each candidate word, ignoring case and spaces. A first token like `Me` counts for `meme`.
-2. Compares only those two: P(yes) = yes / (yes + no). In the example, P(yes) is 0.12.
-3. Sets brainrot to yes at P(yes) 0.35 or above, and AI-made at 0.45 or above. These cut-offs are below 0.5 on purpose, since missing brainrot costs more than a false alarm. They are set by `SMOLVLM_BRAINROT_THRESHOLD` and `SMOLVLM_AI_THRESHOLD` in `.env`.
-
-The result stored as the model's answer looks like `brainrot=0.12 ai=0.31`.
+The result stored as the model's answer is the raw two lines, cut to 120 characters.
 
 If no image was seen and the model says AI-made while the text never mentions AI, the answer is treated as `no`, because it could only have been a guess (`ModelAnswer.checkedAi`).
 
@@ -328,7 +283,7 @@ No model and no download. The instant step is all that runs: the word lists and 
 
 ### 3.8 How the answer becomes the stored label
 
-SmolVLM2 returns its result to `Triage.pump`, which applies it to the row already stored:
+Gemini Nano returns its result to `Triage.pump`, which applies it to the row already stored:
 
 | Model says | Stored `tone` |
 |---|---|
@@ -340,7 +295,7 @@ SmolVLM2 returns its result to `Triage.pump`, which applies it to the row alread
 |---|---|
 | `ai_generated` | The AI flag, checked as described at the end of 3.6 |
 | `triage` | `model`, or `model_failed` when there was no usable answer |
-| `model` | `smolvlm2` |
+| `model` | `gemini-nano` |
 | `model_raw` | The raw answer, up to 300 characters |
 | `model_ms` | Total time for the call |
 
@@ -350,64 +305,40 @@ Daily totals are corrected in the same database transaction, including the `rot`
 
 | Rule | Detail |
 |---|---|
-| Unload when the queue empties | SmolVLM2 leaves memory as soon as no video is waiting for it, which makes Android far less likely to kill the service. While the user scrolls, videos usually arrive faster than the model labels them, so this rarely causes extra reloads. A 60 s idle timer is the backup |
-| Switching to Rules | Videos waiting in the queue keep their instant label; a video being processed finishes, and the model then unloads because its queue is empty |
-| Phone support | SmolVLM2 is only offered when every CPU core reports the dot-product and half-precision features llama.cpp is built for (`CpuFeatures.kt`). Older cores would crash on the first calculation, so llama.cpp is never even loaded on them |
+| Only while Sukoon is in front | Android lets on-device inference run only while the app making the call is in the foreground. Videos are captured while Instagram, YouTube or TikTok is in front, so a call made then fails. `NanoClassifier` tells that apart from a real failure by checking whether Sukoon's process is in the foreground and its screen is showing (`AppVisibility`) |
+| Deferred, not failed | A call that fails because Sukoon is not in front comes back `deferred`. `Triage` then empties its in-memory queue: the video and every video behind it keep their instant rules label and stay marked `queued` in the store (`deferRow`), and their screenshots are freed. They are not marked failed |
+| Labelled when Sukoon opens | When Sukoon comes to the foreground (`OnActivityEntersForeground` in the module), the service runs `recoverModelQueue`: videos waiting for the model are queued again from their stored text and labelled by Gemini Nano. Screenshots are never kept, so this pass has text only, no image |
+| A real failure | A failed call while Sukoon is in front, or a response not from the device, keeps the instant label and the row is marked `model_failed` |
+| Memory | AICore owns the model's memory and frees it itself. `unload` does nothing for Gemini Nano |
+| Switching to Rules | Videos waiting in the queue keep their instant label |
+| Phone support | Gemini Nano is available only when Android reports it as available or downloadable. Otherwise the phone is in Rules mode (the setup step says "Rules mode on this phone") |
 | Battery | The model only runs at 20 % battery or more, or while charging. Otherwise videos keep their instant label |
-| Model not ready | While SmolVLM2 is downloading or missing, videos use the instant label |
-| Restart | See "When Android restarts the service" in section 8. Recovered videos have text only, because screenshots are never saved |
+| Model not ready | While Gemini Nano is downloading or missing, videos use the instant label |
+| Restart | See "When Android restarts the service" in section 8 |
 
-### 3.10 Getting the model files
+### 3.10 Getting Gemini Nano
 
-`ModelManager.kt` downloads the two SmolVLM2 files when SmolVLM2 is selected, into the app's private `files/models` folder. The links come from the `model-url` Edge Function (`supabase/functions/model-url`). No private link is built into the APK.
+The app does not download model files. `NanoModel` (in `NanoClassifier.kt`) asks Android's AICore: `FirebaseAIOnDevice.checkStatus()` for the state, and `FirebaseAIOnDevice.download()` to start the download, with progress shown on the Capture screen and in setup. AICore stores the model and shares it with every app on the phone, so Sukoon has nothing to pause, resume or delete, and deleting the account or logging out does not touch it.
 
-```mermaid
-sequenceDiagram
-  participant A as App (ModelManager)
-  participant F as model-url
-  participant D as Drive or another file host
-  A->>F: model (smolvlm_lm or smolvlm_mmproj) with the sign-in token
-  F-->>A: link from a secret, with expiresAt when it is a signed link
-  A->>D: GET with Range requests, resume after a break
-  D-->>A: 403, 410 or 400 when a signed link expires
-  A->>F: ask for a fresh link, then resume with Range
-```
-
-| | SmolVLM2 |
+| State on the Capture screen | Meaning |
 |---|---|
-| Link source | Private Google Drive links held as Supabase secrets `SMOLVLM_LM_URL` and `SMOLVLM_MMPROJ_URL` |
-| Expiry | A link with `expiresAt` is dropped 2 minutes before it and asked for again; one without is reused for up to 6 hours. If a link stops working mid-download (403, 410 or 400), one fresh link is requested and the file resumes |
-| Who can ask | Any signed-in user, guests included |
-| Checked on finish | Exact size, `GGUF` file header, SHA-256 when set (`SMOLVLM_*_SHA256` in `.env`) |
+| `ready` | Available now |
+| `downloading` | AICore is downloading it |
+| `absent` | Downloadable, not on the phone yet |
+| `error` | The status check or the download failed |
+| `unsupported` | This phone has no Gemini Nano: Rules mode |
 
-If the sign-in has expired, the download waits until the app has a fresh token. The function never logs a link or a token. `MODEL_URL` in `.env` still works for the USB dev server only. Model files left by earlier builds are deleted when the app or the service starts.
-
-#### Who can download
-
-| Rule | Value | Applies to |
-|---|---|---|
-| RAM | At least 5.2 GB reported (a "6 GB" phone reports about 5.5) | SmolVLM2 |
-| CPU | arm64-v8a, and the flags `asimddp`, `fphp` and `asimdhp` on every core (`CpuFeatures.kt`) | SmolVLM2 |
-| Network | Wi-Fi only by default (`MODEL_WIFI_ONLY=true`). The download waits and resumes when Wi-Fi returns | Download |
-| Space | Free space is checked first ("Free up about X GB") | Download |
-| Battery | The model runs only at 20% battery or more, or while charging (`Battery.kt`) | Classifying |
-| Otherwise | "Rules mode on this phone": videos are sorted with rules and no model is used | A phone that fails a rule |
-
-Downloads resume after a break, and web pages sent in place of the file are rejected. While a download runs, the app holds a partial wake lock and a Wi-Fi lock (`DownloadLocks.kt`, 2 hours at most), so it keeps going with the screen off or another app in front.
-
-For USB development, `npm run model:serve` serves the `SmolVLM2-*.gguf` files in `models/` at `http://localhost:8000/<file name>` over `adb reverse`. Set `MODEL_URL=http://localhost:8000/` and rebuild.
-
-Deleting the model on the Capture screen, or **Delete account** in Settings, removes the files. Log out keeps them. Uninstalling the app removes them too.
+Gemini Nano 4 (`PREVIEW`) is asked for by default and needs the phone enrolled in the AICore developer preview. Android decides how the download runs.
 
 ### 3.11 Model results: Evals screen (temporary)
 
-**Model results** on the Capture screen opens the Evals screen. It shows how SmolVLM2 labelled each video and how long it took, with videos sorted in Rules mode next to them. Each processed video adds one row to `classifier_evals` (`EvalLog.kt`), holding numbers and the short model answer, never captions or images.
+**Model results** on the Capture screen opens the Evals screen. It shows how Gemini Nano labelled each video and how long it took, with videos sorted in Rules mode next to them. Each processed video adds one row to `classifier_evals` (`EvalLog.kt`), holding numbers and the short model answer, never captions or images.
 
 | Time | Meaning |
 |---|---|
 | Waited | Video finished until the model started |
-| Model load | Loading the model. 0 when it was already in memory |
-| Screenshot encode | Encoding the screenshots |
+| Model load | Not measured for Gemini Nano, so 0 |
+| Screenshot encode | Not measured separately for Gemini Nano |
 | Classification | Inference time |
 | Total | Load, encode and classification together |
 
@@ -418,17 +349,17 @@ Summaries count only real model calls, so instant decisions cannot make the mode
 `EvalReceiver` only accepts broadcasts from adb (it needs the `DUMP` permission):
 
 ```bash
-adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.EvalReceiver --es mode cases --es model smolvlm
+adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.EvalReceiver --es mode cases --es model nano
 ```
 
 | `--es mode` | What it does |
 |---|---|
-| `cases` | Scores `files/eval_cases.jsonl` with SmolVLM2 (`--es model smolvlm`, the default), through the same call live capture uses, and writes `files/eval.jsonl` |
+| `cases` | Scores `files/eval_cases.jsonl` with Gemini Nano (`--es model nano`, the default and only model), through the same call live capture uses, and writes `files/eval.jsonl` |
 | `box` | Opens the brainrot box now, over whatever is on screen |
 | `brainrot_limit` | Sets the session brainrot limit (`--ef min 1`) and resets the session. The app sets it back from `.env` the next time it opens |
 | `seed` | Adds made-up videos to the past days (`--ei days 6`), to try Insights and plans on an emulator |
 
-## 4. The cloud model (Gemini)
+## 4. The cloud model (Gemini, through Firebase AI Logic)
 
 **What leaves the phone**, once a day, as numbers only:
 
@@ -441,19 +372,19 @@ adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.Eva
 | Habit | actions done, streak, check-ins sent (no `distress`) |
 | Setup answers, for the user's current goals (self-reported, fixed choices only) | screen time band, control over stopping, steps band, sleep hours, bedtime, sleep quality, cigarettes per day, fruit and vegetable servings, stage of change, motivation type, confidence |
 
-Setup answers also go in the plan request. The function checks them against an allowlist and passes them to Gemini, and does not log them. They are stored separately in the user's own profile (section 6).
+Setup answers also go in the plan request. The app checks them against an allowlist (`sanitizeBaseline`) and passes only those to Gemini. They are stored separately in the user's own profile (section 6).
 
 Never sent: captions, OCR text, screenshots, app content, account names, or anything about heavy-topic (distress) videos.
 
 Separately from the plan request, the account keeps the profile, every daily task with its done state and every break, so they come back after logging out or on a new phone (section 6). None of it goes to Gemini beyond the last plan's results and 7-day counts listed below.
 
-**How the plan is made** (`supabase/functions/generate-plan`):
-1. The function averages the user's last 14 days into a small set of features (averages, recent trend, days since the last action, bedtime consistency, feed tone).
-2. It calls Gemini with the system prompt below, the user's goals, their setup answers if given, how the last plan went (see below), the local time, recent plan titles (to avoid repeats) and those features as JSON.
+**How the plan is made** (`src/plan/ai/generatePlan.ts`, which calls Gemini through `@react-native-firebase/ai` with `GoogleAIBackend`; the Gemini key stays inside Firebase and App Check guards the call). This logic used to be a server function and moved into the app unchanged, apart from the model call:
+1. The app reads the last 14 days of `daily_aggregates` and the last 3 plans from Firestore and averages the user's last 14 days into a small set of features (averages, recent trend, days since the last action, bedtime consistency, feed tone).
+2. It calls cloud Gemini with the system prompt below, the user's goals, their setup answers if given, how the last plan went (see below), the local time, recent plan titles (to avoid repeats) and those features as JSON.
 3. Gemini must answer in a fixed JSON schema: 3 to 5 actions, each with title, goal, minutes, a "why" tied to a real number, a concrete "how", a behaviour-change method and an optional measurable target. It also returns the six check-in limits (below).
-4. The answer is checked (no shaming words, minutes 2 to 30, titles 60 characters, targets on the right goal and in range, every limit inside its range). Models are tried in order (`models.ts`): `GEMINI_MODEL` (default `gemini-3.5-flash`), `gemini-3.5-flash-lite`, `gemini-3.8-flash`, and last the `gemini-flash-lite-latest` alias, which follows Google's current model so a retirement cannot break the chain. All of them share a 40 s budget (the app waits 45 s): each model gets up to 20 s while the budget lasts, and no model starts with under 4 s left. Timeouts, overload (503) and retired models (404) move on to the next model; only a bad key stops at once. If all fail, a fixed fallback plan is saved with `model: "fallback"` (not final), and the app keeps its offline starter plan.
+4. The answer is checked (no shaming words, minutes 2 to 30, titles 60 characters, targets on the right goal and in range, every limit inside its range). Models are tried in order (`src/plan/ai/models.ts`): `GEMINI_MODEL` (default `gemini-3.5-flash`), `gemini-3.5-flash-lite`, `gemini-3.8-flash`, and last the `gemini-flash-lite-latest` alias, which follows Google's current model so a retirement cannot break the chain. All of them share a 40 s budget (the app waits 45 s): each model gets up to 20 s while the budget lasts, and no model starts with under 4 s left. Timeouts, overload (503) and retired models (404) move on to the next model; only a bad key stops at once. If all fail, a fixed fallback plan is saved with `model: "fallback"` (not final), and the app keeps its offline starter plan.
 
-**When the plan is asked for.** There is no server schedule; the app's sync cycle asks (app start, each return to the app at most every 15 s, pull to refresh, end of setup or log in, connection back). The day is the phone's local date. A day whose tasks already came from a real plan sends no request, and the server returns a saved real plan without calling Gemini, so Gemini is called at most once per day when it works. After a fallback the app waits 30 minutes before asking again (`src/sync/planRetry.ts`), so a busy Gemini does not make every return to the app wait for it; pull to refresh on Today asks at once.
+**When the plan is asked for.** There is no server schedule; the app's sync cycle asks (app start, each return to the app at most every 15 s, pull to refresh, end of setup or log in, connection back). The day is the phone's local date. A day whose tasks already came from a real plan sends no request, and the app uses the real plan already saved in the account (`plans/{day}`) without calling Gemini, so Gemini is called at most once per day when it works. After a fallback the app waits 30 minutes before asking again (`src/sync/planRetry.ts`), so a busy Gemini does not make every return to the app wait for it; pull to refresh on Today asks at once.
 
 ### The day-to-day planning loop
 
@@ -463,7 +394,7 @@ flowchart TD
   Health["Sync Health Connect"]
   Settle["Settle earlier days<br/>measure each measurable task"]
   Send["Send goals, setup answers,<br/>last plan with results, 7-day history"]
-  Server["generate-plan<br/>progression and suggested targets"]
+  Server["generatePlan.ts<br/>progression and suggested targets"]
   Gemini["Gemini writes today's plan<br/>and the brainrot limit"]
   Today["Today's tasks<br/>live progress, auto ticks"]
 
@@ -497,7 +428,7 @@ Under a measurable task, Today shows its progress from today's readings: "150 of
 | `previousDay` | The most recent earlier plan day: each task's title, goal, done or not, ticked automatically or not, its target and the measured number |
 | `history` | Up to 7 days of planned and done counts |
 
-From these the function works out in code:
+From these the planner works out in code (`src/plan/ai/progression.ts`):
 - **Progression:** `step_up` when every task of the last plan was done, `ease` when not, `start` with no earlier plan.
 - **Suggested targets:** a met target gets about 10 % harder and a missed one about 10 % easier, rounded (steps to 500, minutes to 5) and kept in range.
 
@@ -505,7 +436,7 @@ From these the function works out in code:
 
 **The brainrot limit** comes from the plan. Gemini starts from 10 minutes, goes down to 5 when brainrot or AI-made minutes are high or the box opened often, and up to 20 only when they are already low. The app stores it and pushes it to the native service. Without a cloud plan, `NUDGE_BRAINROT_MIN` from `.env` is used.
 
-**The six plan-set limits.** The plan sets all six check-in limits each day (`src/plan/limits.ts` in the app and `supabase/functions/generate-plan/limits.ts` on the server hold the same ranges). Gemini returns them as `daily_video_limit`, `daily_screen_minutes_limit`, `brainrot_limit_minutes`, `long_session_minutes`, `late_night_minutes` and `in_bed_minutes`. The function clamps every one to its range.
+**The six plan-set limits.** The plan sets all six check-in limits each day (`src/plan/limits.ts` for the app's own use and `src/plan/ai/limits.ts` for the planner hold the same ranges). Gemini returns them as `daily_video_limit`, `daily_screen_minutes_limit`, `brainrot_limit_minutes`, `long_session_minutes`, `late_night_minutes` and `in_bed_minutes`. The planner clamps every one to its range.
 
 | Limit | Range | Default | What happens at the limit | Plan rule |
 |---|---|---|---|---|
@@ -643,7 +574,7 @@ Every notification speaks as Suki, with action buttons.
 
 The card shows the session's brainrot or AI-made minutes, the limit, and why 10 minutes is the starting point: in Chiossi et al. (CHI 2023, 60 adults), 10 minutes of TikTok lowered how often people remembered a planned task from 80 % to 49 %, and a review of 71 studies (Nguyen et al., Psychological Bulletin 2025) links heavy short-video use with weaker attention and self-control. It is an accessibility overlay, so it needs no extra permission. It closes when the user goes to another app or the service stops. If it cannot open, for example because no target app is in front, a notification is sent instead.
 
-A video counts toward the level when it is brainrot or AI-made (`Labels.isRot`). Minutes count when a video is stored and again when a model relabels it later (`WellbeingWatch.onRelabel`), so brainrot or AI found by SmolVLM2 also counts toward the session level and can open the box. A session ends after a 10 minute gap.
+A video counts toward the level when it is brainrot or AI-made (`Labels.isRot`). Minutes count when a video is stored and again when a model relabels it later (`WellbeingWatch.onRelabel`), so brainrot or AI found by Gemini Nano also counts toward the session level and can open the box. A session ends after a 10 minute gap.
 
 All thresholds have a default in `.env`.
 
@@ -697,7 +628,7 @@ Each game has a level from 1 to 10, starting at 2. The level is a staircase over
 
 ### History
 
-Every round is saved on the phone in the `break_sessions` table, and copied to the account's `break_sessions` table in Supabase (owner-only, `src/sync/breaks.ts`): after each break, in every sync cycle (the last 7 days) and before logging out. Logging in restores the last 180 days, so the levels and "Your recent breaks" carry over to a new phone. Only the game, times, level, score and what opened it are stored.
+Every round is saved on the phone in the `break_sessions` table, and copied to the account's `break_sessions` collection in Firestore (owner-only, `src/sync/breaks.ts`): after each break, in every sync cycle (the last 7 days) and before logging out. Logging in restores the last 180 days, so the levels and "Your recent breaks" carry over to a new phone. Only the game, times, level, score and what opened it are stored.
 
 | Column | Meaning |
 |---|---|
@@ -739,39 +670,48 @@ An optional verse for Muslim users. It is off by default.
 
 ## 6. Accounts and sign-in
 
-Sukoon needs a way in before setup. There are two: an account with **email and password** through Supabase Auth, or **guest mode**, an anonymous Supabase user. **Confirm email** is off, so an account works as soon as it is created and Supabase sends no email. The app can still finish a sign-up from a confirmation link, in case the switch is turned back on (see "If Confirm email is turned on"). There is no social sign-in and no password reset in the app yet. A user who forgets their password can be helped from the dashboard (Authentication, then Users). Builds without cloud keys (development) have no accounts and go straight to setup.
+Sukoon needs a way in before setup. There are two: an account with **email and password** through Firebase Auth, or **guest mode**, an anonymous Firebase user. An account works as soon as it is created: there is no email confirmation step and no confirmation link. There is no social sign-in and no password reset in the app yet. Builds without a `google-services.json` (development) have no accounts and go straight to setup.
 
 ### Pieces and where they run
 
 | Piece | Where | Job |
 |---|---|---|
-| Supabase Auth (GoTrue) | Supabase cloud | Stores accounts and password hashes, issues access tokens (1 hour) and refresh tokens |
-| `supabase-js` client | Phone (`src/sync/client.ts`) | Signs in, keeps the session and refreshes it before it expires |
-| Encrypted session store | Phone (`src/auth/secureStorage.ts`) | The session is encrypted with a random AES key; the key is in the Android Keystore (`expo-secure-store`), the encrypted session in AsyncStorage |
-| `AuthProvider` | Phone (`src/auth/AuthProvider.tsx`) | One source of truth for signed in or out: continue as guest, sign up, log in, log out, change password, finish a sign-up from a link, resend the email, delete account |
-| `AuthLinkHandler` and `src/auth/callback.ts` | Phone (`App.tsx`) | Catches a confirmation link `sukoon://auth/callback` and finishes the sign-in. Idle while Confirm email is off |
+| Firebase Auth | Firebase cloud | Stores accounts and password hashes, issues the sign-in tokens |
+| `@react-native-firebase/auth` | Phone | Signs in, keeps the saved session on the phone and refreshes it when it can, so the app opens offline too |
+| `AuthProvider` | Phone (`src/auth/AuthProvider.tsx`) | One source of truth for signed in or out: continue as guest, sign up, log in, log out, change password, delete account |
+| Firestore | Firebase cloud | Holds each user's data under `users/{uid}` (below) |
 | Task and break sync | Phone (`src/sync/actions.ts`, `src/sync/breaks.ts`) | Saves tasks (done or not) and breaks to `user_actions` and `break_sessions`; restores them after logging in |
 | Phone memory and phone steps | Phone (`src/auth/phoneMemory.ts`, `src/auth/phoneSteps.ts`) | Keeps this phone's own settings per account through a log out; shows only the setup steps that still need the user |
-| Row-level security | Supabase Postgres | Every table only returns or accepts rows where `user_id = auth.uid()` |
-| Edge functions | Supabase | `generate-plan`, `model-url` and `delete-account` check the access token and act only for that user. Guests have a token too |
+| Firestore rules | Firebase (`firestore.rules`) | A signed-in user (a guest too) can read and write only `users/{their uid}` and what is under it. Everything else is closed |
+| App Check | Phone and Firebase (`src/firebase/init.ts`) | Proves the calls come from the real app: Play Integrity for builds from Google Play, the debug provider for development and for a sideloaded APK (`APP_CHECK_DEBUG` and `APP_CHECK_DEBUG_TOKEN`, registered in the Firebase console) |
+
+### Where the data lives in Firestore
+
+| Path | Holds |
+|---|---|
+| `users/{uid}` | The profile (below) |
+| `users/{uid}/daily_aggregates/{day}` | Daily totals |
+| `users/{uid}/plans/{day}` | The day's plan and the model that wrote it |
+| `users/{uid}/user_actions/{id}` | Daily tasks and their done state |
+| `users/{uid}/break_sessions/{id}` | Breaks |
 
 ### Where the app starts
 
 | State | First screen |
 |---|---|
-| No cloud keys in this build | Welcome, then setup without accounts (Today once set up) |
+| No `google-services.json` in this build | Welcome, then setup without accounts (Today once set up) |
 | Signed out | Welcome: Create account, I have an account, or Continue as a guest |
 | Signed in (or guest), setup done on this phone | Today |
 | Signed in (or guest), setup not done | Setup from the goals |
 
 ### Guest mode
 
-**Continue as a guest** calls `signInAnonymously`. The guest is a real Supabase user with its own user id, so plans, daily totals and sync all work. The guest's session is encrypted on the phone like any other.
+**Continue as a guest** calls `signInAnonymously`. The guest is a real Firebase user with its own user id, so plans, daily totals and sync all work.
 
 | Step | What happens |
 |---|---|
-| Save your progress | In Settings, Account. The guest adds an email and password. The app calls `updateUser`, so the account **keeps the same user id** and every plan and total stays |
-| Becomes a full account | At once: with Confirm email off, Supabase confirms the address straight away. The app sees the email on the user, refreshes the session and the guest is now an email account |
+| Save your progress | In Settings, Account. The guest adds an email and password. The app calls `linkWithCredential`, so the account **keeps the same user id** and every plan and total stays |
+| Becomes a full account | At once. The app reloads the user and the guest is now an email account |
 | Create account on Welcome | Same upgrade if a guest session already exists |
 | A failed upgrade | A typo, a dropped connection or a refused address never signs the guest out. The guest stays signed in and sees the reason |
 
@@ -781,16 +721,15 @@ Sukoon needs a way in before setup. There are two: an account with **email and p
 sequenceDiagram
   participant U as User
   participant A as App (AuthProvider)
-  participant S as Supabase Auth
-  participant DB as Postgres (row-level security)
+  participant S as Firebase Auth
+  participant DB as Firestore (rules)
   U->>A: email and password
-  A->>S: signUp (or updateUser for a guest)
-  S-->>A: session at once (access and refresh token, user id)
-  A->>A: store the session encrypted
+  A->>S: createUserWithEmailAndPassword (or linkWithCredential for a guest)
+  S-->>A: signed in at once, user id
   A->>DB: save my profile
 ```
 
-Log in uses `signInWithPassword` and reads the profile back instead.
+Log in uses `signInWithEmailAndPassword` and reads the profile back instead.
 
 ```mermaid
 flowchart TD
@@ -806,51 +745,42 @@ flowchart TD
   L --> M[Today, with every tick as it was]
 ```
 
-**If Confirm email is turned on.** The code for this stays in place, so only the Supabase switch changes. `signUp`, or `updateUser` for a guest, then returns no session (`confirm_email`) and Supabase emails a link. The guest stays signed in as a guest until the link is opened. The Supabase client uses the PKCE flow (`flowType: 'pkce'`), and every request carries the redirect `sukoon://auth/callback`, which must then be on Supabase's allowed redirect list. React Navigation ignores the link (`linking.filter` in `App.tsx`) and `AuthLinkHandler` takes it instead. `parseAuthCallback` (`src/auth/callback.ts`) reads it as one of: a `code` (PKCE, exchanged with `exchangeCodeForSession`), a pair of tokens (an older implicit link, set with `setSession`), or an error. Each link is handled once. On success `routeAfterAuth` runs. On a bad or expired link, someone signed out goes back to Welcome, and a guest stays where they are and can send a new link from Settings. Supabase's built-in mailer sends only a few emails an hour, so a real email service (SMTP) is needed before turning it on for many users.
-
 After sign-in, `routeAfterAuth` (`src/auth/afterAuth.ts`) decides where to go:
 - **Setup already finished on this phone:** straight to Today. A guest who saves their progress keeps their plans and totals, because the user id does not change.
 - **Log in with a finished profile** (a new phone, a reinstall, or after logging out):
-  - Goals, answers and portable settings come back from `profiles`.
+  - Goals, answers and portable settings come back from the profile (`users/{uid}`).
   - The last 90 days of tasks, each with its done state, and their plans come back from `user_actions` and `plans` (`pullActions` in `src/sync/actions.ts`), then the streak is replayed from them.
   - The breaks of the last 180 days come back from `break_sessions` (`pullBreaks`), so levels carry over.
   - The verse preference comes back with the profile when it was answered on any phone.
   - This phone's own settings come back from its memory of this account (`src/auth/phoneMemory.ts`): data sources, Health Connect types, Wi-Fi only and the verse history (plus the verse preference for an account whose profile does not have it yet). They never leave the phone. With no memory (a new phone), the Health Connect types are read from the grants Health Connect still holds.
-  - Then only the phone steps that still need the user are shown (`src/auth/phoneSteps.ts`): the verse step until it is answered, Permissions until every permission is allowed, Model until SmolVLM2 is on the phone (or the phone cannot run it), Apps only when an app is switched off. With none left, the user lands on Today.
+  - Then only the phone steps that still need the user are shown (`src/auth/phoneSteps.ts`): the verse step until it is answered, Permissions until every permission is allowed, Model until Gemini Nano is on the phone (or the phone cannot run it), Apps only when an app is switched off. With none left, the user lands on Today.
 - **First setup:** the same phone steps, except Apps is always shown so the user picks their apps.
 - **Otherwise:** setup from the goals.
 
-Checks before sending (`src/auth/validate.ts`): an email that looks like an address, and a password of at least 8 characters on sign up. Supabase errors become plain messages:
+Checks before sending (`src/auth/validate.ts`): an email that looks like an address, and a password of at least 8 characters on sign up. Firebase errors become plain messages:
 
 | Case | When |
 |---|---|
 | Wrong email or password | Log in fails |
 | Already registered | Sign up with an address that has an account |
-| Invalid email | Supabase refuses the address |
-| Weak password, same password | Too weak, or unchanged on a password change |
-| Too many tries | Any rate limit or HTTP 429 |
-| Sign-ups off, guests off | The switch is off in Supabase. Guests see "Guest mode is switched off right now" |
+| Invalid email | Firebase refuses the address |
+| Weak password | Firebase refuses the password |
+| Too many tries | Firebase's `too-many-requests` |
+| Sign-ups off, guests off | The provider is off in Firebase Authentication. Guests see "Guest mode is switched off right now" |
+| Log in again | Deleting the account needs a recent login (`requires-recent-login`) |
 | No connection | Network error |
-
-Three more cases only happen while Confirm email is on:
-
-| Case | When |
-|---|---|
-| Confirm email | The account is waiting for its link. The user sees "Check your inbox" |
-| Link expired | The link was used already or is old. Send a new one and open it on this phone |
-| Email limit | Supabase's built-in mailer sends only a few emails an hour (`over_email_send_rate_limit`). The message says to try again in an hour or keep going as a guest |
 
 A guest never loses their session to one of these errors.
 
 ### The profile
 
-The `profiles` row (owner-only) holds what follows the user to a new phone. The mapping is in `src/sync/profileMap.ts`.
+The profile is the `users/{uid}` document (owner-only). It holds what follows the user to a new phone. The mapping is in `src/sync/profileMap.ts`.
 
 | Saved to the profile | Stays on the phone |
 |---|---|
 | Goals, setup answers, language | Data sources (capture, usage, health) |
 | Reminder time, quiet hours, notification types | Health Connect choices |
-| All six limits, the plan's numbers and which limits the user set (section 4), check-in switches | The selected model, downloads, Wi-Fi only |
+| All six limits, the plan's numbers and which limits the user set (section 4), check-in switches | The selected model, Wi-Fi only |
 | Whether setup was finished | The verses already shown (no-repeat history) |
 | The Quran verse preference, once answered (section 5b) | |
 
@@ -860,47 +790,36 @@ Besides the profile, the account holds the user's plans and daily totals, every 
 
 ### Every request after sign-in
 
-- The client sends the access token with every database and function call.
-- Row-level security and the functions' `verify_jwt` turn it into `auth.uid()`, so no request can read or change another user's rows.
-- The anon key in the app only names the project. It is not a secret and grants nothing beyond what row-level security allows.
-- The client refreshes the token by itself while the app is in use. Offline, the stored session still opens the app, and the sync waits.
+- Firebase attaches the signed-in user to every Firestore call.
+- The Firestore rules turn it into `request.auth.uid`, so no request can read or change another user's data.
+- The values in `google-services.json` only name the project. They are not secrets and grant nothing beyond what the rules allow. App Check adds a check that the call comes from the real app.
+- Firebase refreshes the sign-in by itself while the app is in use. Offline, the saved session still opens the app, and the sync waits.
 
 ### Account actions in Settings
 
 | Action | What happens |
 |---|---|
-| Change password | `updateUser({ password })` while signed in |
-| Log out | Saves the last 4 days of tasks and the last 7 days of breaks to the account and remembers this phone's own settings for the account first (when the save fails, for example offline, it stays signed in and says so; a guest is not held back). Then clears this phone's personal data (tasks, plans, streak, settings, captured videos, Evals rows, thumbnails, pending notifications), signs out, back to Welcome. The downloaded models stay |
-| Delete account | `delete-account` deletes the user on the server first, and every row they own goes with it (`on delete cascade`). Only then is the phone wiped, models included. If the server call fails, nothing is deleted |
+| Change password | `updatePassword` while signed in |
+| Log out | Saves the last 4 days of tasks and the last 7 days of breaks to the account and remembers this phone's own settings for the account first (when the save fails, for example offline, it stays signed in and says so; a guest is not held back). Then clears this phone's personal data (tasks, plans, streak, settings, captured videos, Evals rows, thumbnails, pending notifications), signs out, back to Welcome |
+| Delete account | Runs on the phone, with no server function. It deletes the user's documents in `daily_aggregates`, `plans`, `user_actions` and `break_sessions`, then the profile document, then the Firebase user. Only then is the phone wiped. If a step fails, the account may be partly deleted; a stale login makes the last step ask the user to log in again, and a retry finishes the job |
 
-`delete-account` (`supabase/functions/delete-account`) reads who is calling from their own access token and deletes only that user, with the service role key from the function's environment. The key never reaches the app.
-
-### Supabase settings
+### Firebase settings
 
 | Setting | Value |
 |---|---|
-Authentication in the Supabase dashboard:
+| Authentication, Email/Password provider | On |
+| Authentication, Anonymous provider | **On** (guest mode needs it) |
+| Minimum password length | 8 in the app (`MIN_PASSWORD`); Firebase's own minimum applies too |
+| Firestore | Rules from `firestore.rules` and indexes from `firestore.indexes.json`, deployed with `firebase deploy --only firestore` (`firebase.json`) |
+| Firebase AI Logic | On, with the Gemini Developer API |
+| App Check | Play Integrity for Google Play builds; debug tokens for sideloaded builds |
+| `google-services.json` | Package `com.resumepoc.app`, in the repo root, git-ignored. Each developer supplies their own from the Firebase console |
 
-| Setting | Value |
-|---|---|
-| Email provider | On; **Confirm email** off |
-| Allow new users to sign up | On |
-| Anonymous sign-ins | **On** (guest mode needs it) |
-| Minimum password length | 8 (matches `MIN_PASSWORD`) |
-| Redirect URL | `sukoon://auth/callback` on the allowed list. Only used if Confirm email is turned on |
-| Mailer | Not used while Confirm email is off |
+Anonymous sign-ins let anyone with the app create a user. Sukoon adds no rate limit of its own beyond App Check and Firebase's defaults.
 
-`supabase/config.toml` sets the same values for a local stack.
+### Build notes
 
-Anonymous sign-ins let anyone with the public anon key create a user. Supabase recommends CAPTCHA (Authentication, then Attack Protection) once the app is public. Sukoon does not have it yet.
-
-### What the hosted project needs
-
-| Item | Where |
-|---|---|
-| Edge Functions `generate-plan`, `model-url`, `delete-account` | `supabase functions deploy <name>` |
-| Migrations in `supabase/migrations` (tables, profile restore, tightened grants, `user_actions`, `break_sessions`) | `supabase db push --remote` |
-| Secrets `GEMINI_API_KEY`, `GEMINI_MODEL` (generate-plan), `SMOLVLM_LM_URL`, `SMOLVLM_MMPROJ_URL` (model-url) | Dashboard (Edge Functions, then Secrets) or `supabase secrets set`. Secrets belong to the project, so every function can read them |
+`plugins/withKotlinMetadataSkip.js` skips Kotlin's metadata version check in every module, because Firebase's current Android libraries are built with Kotlin 2.4, newer than the Kotlin this Expo SDK compiles with. Remove it once Expo moves to Kotlin 2.4 or newer. The full Firebase setup steps are in the README.
 
 ## 7. Privacy in one table
 
@@ -909,22 +828,22 @@ Anonymous sign-ins let anyone with the public anon key create a user. Supabase r
 | Screenshots | phone memory | seconds, deleted after labelling |
 | Captions and OCR text | phone (`sukoon.db`) | 14 days |
 | Labels and daily totals | phone | kept |
-| Model files | phone, in the app's private storage | until deleted, or the app is uninstalled |
+| Gemini Nano | Android (AICore), shared by every app on the phone. Not in Sukoon's storage | managed by Android |
 | Evals rows (timings and short model answers) | phone (`sukoon.db`) | newest 5000, until cleared |
-| Account email and password hash | Supabase Auth; the app never stores the password | until the account is deleted |
-| Login session | phone, encrypted (Android Keystore key) | until log out |
-| Goals, setup answers, portable settings | your `profiles` row in Supabase, owner-only, plus the phone | until the account is deleted |
-| Daily tasks (title, goal, the planner's why and how, done or not and when, the target and its measured number) | `user_actions` in Supabase, owner-only, plus the phone. Saved on every tick and every sync cycle, restored after logging in | until the account is deleted |
-| Daily totals (no distress) | Supabase, behind row-level security | until the account is deleted |
-| Plan text | Supabase and phone | kept |
-| Daily verse preference (show or not) | the account's `profiles` row once answered, plus the phone. Never sent to Gemini, never in a notification | until the account is deleted |
+| Account email and password hash | Firebase Auth; the app never stores the password | until the account is deleted |
+| Login session | phone, kept by the Firebase Auth SDK | until log out |
+| Goals, setup answers, portable settings | your `users/{uid}` profile document in Firestore, owner-only, plus the phone | until the account is deleted |
+| Daily tasks (title, goal, the planner's why and how, done or not and when, the target and its measured number) | `user_actions` in Firestore, owner-only, plus the phone. Saved on every tick and every sync cycle, restored after logging in | until the account is deleted |
+| Daily totals (no distress) | Firestore, behind the security rules | until the account is deleted |
+| Plan text | Firestore and phone | kept |
+| Daily verse preference (show or not) | the account's profile once answered, plus the phone. Never sent to Gemini, never in a notification | until the account is deleted |
 | Verses already shown (no-repeat history) | phone only (`kv`, and `phone_memory` through a log out) | until the account is deleted from this phone |
 | Phone settings remembered per account (data sources, Health Connect types, Wi-Fi only, the verse history) | phone only (`phone_memory`), kept through a log out so logging back in needs no setup again | until delete account |
-| Break history (`break_sessions`: game, times, level, score, what opened it) | Supabase, owner-only, plus the phone | until the account is deleted |
-| Guest data (an anonymous Supabase user) | The same as a signed-in user: totals and plans in Supabase behind row-level security, the session encrypted on the phone. No email is stored | until the account is deleted. Saving progress adds an email to the same user |
-| Model download links | Not stored. `model-url` returns a SmolVLM2 link held as a Supabase secret. The app keeps the link in memory only. Nothing is in the APK | the link expires; the secrets stay on the server |
+| Break history (`break_sessions`: game, times, level, score, what opened it) | Firestore, owner-only, plus the phone | until the account is deleted |
+| Guest data (an anonymous Firebase user) | The same as a signed-in user: totals and plans in Firestore behind the security rules, the session kept on the phone. No email is stored | until the account is deleted. Saving progress adds an email to the same user |
+| Plan requests to Gemini | Daily totals and allowlisted setup answers only, sent through Firebase AI Logic. Never captions, screenshots or app content | not stored by the app |
 
-**Delete account** in Settings deletes the account and everything stored in it, then this phone's data and the model. **Log out** clears this phone's personal data but keeps the account and the model. SmolVLM2 runs entirely on the phone, so screenshots and captions never leave it for classification.
+**Delete account** in Settings deletes the account and everything stored in it, then this phone's data. **Log out** clears this phone's personal data but keeps the account. Gemini Nano runs only on the phone (`ONLY_ON_DEVICE`, checked on every answer), so screenshots and captions never leave it for classification. Android keeps Gemini Nano itself; Sukoon does not delete it.
 
 ## 7a. Release signing
 
@@ -941,7 +860,7 @@ A build signed with the debug key is for testing only.
 
 ## 8. Test results on a real phone
 
-These are earlier measurements of capture and the keyword rules, kept for history. They were not measured on every phone. Use the Evals screen (section 3.11) for current numbers on a given phone. The most recent command-line comparison is in [MODEL_TESTING_GUIDE.md](MODEL_TESTING_GUIDE.md).
+These are earlier measurements of capture and the keyword rules, kept for history. They were not measured on every phone. Use the Evals screen (section 3.11) for current numbers on a given phone.
 
 Phone: Realme RMX5303, Android 15, 8 GB RAM. 48 captures from Instagram, YouTube and TikTok, labelled by hand and scored with `EvalReceiver` (run with `adb shell am broadcast -n com.resumepoc.app/expo.modules.accessibilityreader.EvalReceiver`).
 
@@ -961,7 +880,7 @@ The model queue and the list of recently seen reels live in memory, so each is b
 
 | Situation | What happens |
 |---|---|
-| Restart with videos waiting for the model | On start, rows from the last 24 h still marked `queued` (at most 30, longest watched first) are queued again from their stored text |
+| Restart with videos waiting for the model | On start, and whenever Sukoon is opened (section 3.9), rows from the last 24 h still marked `queued` (at most 30, longest watched first) are queued again from their stored text |
 | Restart while the model was on a video (`model_running`) | That video gets one more try (`model_retry`) |
 | The retry dies too | Marked `model_failed`; it keeps its instant label, so one bad video cannot crash the service in a loop |
 | Waiting longer than 24 h, no model, battery low, or dropped from a full queue | Keeps its instant label (`rules`) instead of waiting forever |

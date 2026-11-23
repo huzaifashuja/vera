@@ -39,7 +39,7 @@ code in `src/research/references.ts`, and the app links to each paper through it
 
 ## Planner research (verified)
 
-The papers behind the plan rules in `supabase/functions/generate-plan/guidelines.ts` and
+The papers behind the plan rules in `src/plan/ai/guidelines.ts` and
 `research/planning-guidelines.md`. Checked against doi.org and Crossref on 2026-11-15 (PubMed for
 missing volume and pages). Citations are as registered; several author names in
 `research/references.bib` were wrong and are listed in `research/VERIFICATION.md`, together with the

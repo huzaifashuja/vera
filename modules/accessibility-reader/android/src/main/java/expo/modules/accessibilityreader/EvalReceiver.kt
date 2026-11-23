@@ -25,7 +25,7 @@ class EvalReceiver : BroadcastReceiver() {
 
     // --es mode cases: files/eval_cases.jsonl, one {"id","text","brainrot","ai"} per line, so
     // prompts can be scored on labelled examples (including ones the user has not watched).
-    // --es model smolvlm (the default and only model) scores the cases. Each case goes through
+    // --es model nano (the default and only model) scores the cases. Each case goes through
     // the model's submitFlags, the same call live capture uses, so the timings are the app's own.
     // Debug, adb only (the receiver needs DUMP):
     //   --es mode box                      opens the brainrot box now, over whatever is on screen
@@ -77,7 +77,7 @@ class EvalReceiver : BroadcastReceiver() {
     }
 
     if (mode == "cases") {
-      val modelId = intent.getStringExtra("model") ?: ModelManager.SMOLVLM
+      val modelId = intent.getStringExtra("model") ?: NanoModel.PACK
       out.delete()
       done.delete()
       Thread({ runCases(ctx, modelId, out, done) }, "eval-cases").start()

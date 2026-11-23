@@ -32,40 +32,27 @@ describe('passwordError', () => {
 });
 
 describe('authProblem', () => {
-  it('maps Supabase error codes', () => {
-    expect(authProblem({ code: 'invalid_credentials' })).toBe('wrong_credentials');
-    expect(authProblem({ code: 'user_already_exists' })).toBe('already_registered');
-    expect(authProblem({ code: 'email_exists' })).toBe('already_registered');
-    expect(authProblem({ code: 'weak_password' })).toBe('weak_password');
-    expect(authProblem({ code: 'same_password' })).toBe('same_password');
-    expect(authProblem({ code: 'over_request_rate_limit' })).toBe('rate_limited');
-    expect(authProblem({ code: 'signup_disabled' })).toBe('signups_disabled');
-    expect(authProblem({ code: 'email_not_confirmed' })).toBe('confirm_email');
+  it('maps Firebase error codes', () => {
+    expect(authProblem({ code: 'auth/wrong-password' })).toBe('wrong_credentials');
+    expect(authProblem({ code: 'auth/invalid-credential' })).toBe('wrong_credentials');
+    expect(authProblem({ code: 'auth/user-not-found' })).toBe('wrong_credentials');
+    expect(authProblem({ code: 'auth/email-already-in-use' })).toBe('already_registered');
+    expect(authProblem({ code: 'auth/credential-already-in-use' })).toBe('already_registered');
+    expect(authProblem({ code: 'auth/invalid-email' })).toBe('invalid_email');
+    expect(authProblem({ code: 'auth/weak-password' })).toBe('weak_password');
+    expect(authProblem({ code: 'auth/too-many-requests' })).toBe('rate_limited');
+    expect(authProblem({ code: 'auth/network-request-failed' })).toBe('network');
+    expect(authProblem({ code: 'auth/requires-recent-login' })).toBe('login_again');
+    expect(authProblem({ code: 'auth/operation-not-allowed' })).toBe('signups_disabled');
   });
 
-  it('maps older message-only errors and network failures', () => {
-    expect(authProblem({ message: 'Invalid login credentials' })).toBe('wrong_credentials');
-    expect(authProblem({ message: 'User already registered' })).toBe('already_registered');
-    expect(authProblem({ name: 'AuthRetryableFetchError', message: 'x' })).toBe('network');
+  it('maps message-only network failures', () => {
     expect(authProblem({ message: 'Network request failed' })).toBe('network');
-    expect(authProblem({ status: 429 })).toBe('rate_limited');
+    expect(authProblem(new Error('timeout'))).toBe('network');
   });
 
   it('falls back to unknown', () => {
     expect(authProblem(null)).toBe('unknown');
-    expect(authProblem({ code: 'something_new' })).toBe('unknown');
-  });
-});
-
-describe('guest mode errors', () => {
-  test('guest sign-in switched off in Supabase reads as its own case', () => {
-    expect(authProblem({ code: 'anonymous_provider_disabled', message: 'Anonymous sign-ins are disabled' })).toBe('guests_disabled');
-  });
-  test('the hourly email cap is told apart from a short rate limit', () => {
-    expect(authProblem({ code: 'over_email_send_rate_limit', status: 429 })).toBe('email_limit');
-    expect(authProblem({ code: 'over_request_rate_limit', status: 429 })).toBe('rate_limited');
-  });
-  test('an address Supabase refuses is reported as such, not as something went wrong', () => {
-    expect(authProblem({ code: 'email_address_invalid', status: 400 })).toBe('invalid_email');
+    expect(authProblem({ code: 'auth/something-new' })).toBe('unknown');
   });
 });

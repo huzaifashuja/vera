@@ -40,23 +40,16 @@ object ServicePrefs {
     (values["modelMinSeconds"] as? Number)?.let { e.putLong("model_min_ms", (it.toDouble() * 1000).toLong()) }
     (values["modelQueueMax"] as? Number)?.let { e.putInt("model_queue_max", it.toInt()) }
     (values["modelFrames"] as? Number)?.let { e.putInt("model_frames", it.toInt()) }
-    // Development only: the dev computer's model server (npm run model:serve).
-    (values["modelUrl"] as? String)?.let { e.putString("model_url", it) }
-    // Download links come from the model-url edge function (ModelManager). Older builds stored a
-    // download token, private links and settings for models the app no longer uses: clear them.
+    // Gemini Nano 4 (AICore developer preview) or the stable Nano (NanoModel.option).
+    (values["nanoPreview"] as? Boolean)?.let { e.putBoolean("nano_preview", it) }
+    // Older builds stored links, tokens and settings for models the app no longer uses: clear them.
     e.remove("gemma_download_token").remove("smolvlm_lm_url").remove("smolvlm_mmproj_url")
+      .remove("model_url").remove("cloud_url").remove("cloud_anon_key").remove("cloud_access_token")
+      .remove("smolvlm_lm_sha256").remove("smolvlm_mmproj_sha256").remove("smolvlm_threads")
+      .remove("smolvlm_questions").remove("smolvlm_brainrot_threshold").remove("smolvlm_ai_threshold")
+      .remove("model_wanted_smolvlm").remove("model_wifi_only_smolvlm").remove("model_error_smolvlm")
       .remove("model_file").remove("model_vision").remove("model_min_ram_gb").remove("model_backend")
       .remove("classifier_mode").remove("computer_url").remove("computer_model").remove("computer_send_frames")
-    (values["cloudUrl"] as? String)?.let { e.putString("cloud_url", it) }
-    (values["cloudAnonKey"] as? String)?.let { e.putString("cloud_anon_key", it) }
-    // The signed-in user's short-lived access token, so model-url can be asked while JS is away.
-    (values["cloudAccessToken"] as? String)?.let { e.putString("cloud_access_token", it) }
-    (values["smolvlmLmSha256"] as? String)?.let { e.putString("smolvlm_lm_sha256", it) }
-    (values["smolvlmMmprojSha256"] as? String)?.let { e.putString("smolvlm_mmproj_sha256", it) }
-    (values["smolvlmThreads"] as? Number)?.let { e.putInt("smolvlm_threads", it.toInt()) }
-    (values["smolvlmQuestions"] as? String)?.let { e.putString("smolvlm_questions", if (it == "six") "six" else "two") }
-    (values["smolvlmBrainrotThreshold"] as? Number)?.let { e.putFloat("smolvlm_brainrot_threshold", it.toFloat().coerceIn(0.05f, 0.95f)) }
-    (values["smolvlmAiThreshold"] as? Number)?.let { e.putFloat("smolvlm_ai_threshold", it.toFloat().coerceIn(0.05f, 0.95f)) }
     e.apply()
   }
 

@@ -1,30 +1,34 @@
+import { getDoc, setDoc } from '@react-native-firebase/firestore';
+
 import { config } from '../config';
 import { hasSetting, loadSettings, saveSetting, type Settings } from '../db/settings';
 import { withTimeout } from '../utils/devLog';
-import { ensureSession, getSupabase } from './client';
+import { ensureSession, getDb, userDoc } from './client';
 import { profileFromSettings, settingsFromProfile } from './profileMap';
 
 /**
- * The user's profile in Supabase (`profiles`, owner-only): goals, setup answers and the settings
- * that follow them to a new phone. Saved after setup and on changes; read back after log in.
+ * The user's profile in Firestore (`users/{uid}`, owner-only): goals, setup answers and the
+ * settings that follow them to a new phone. Saved after setup and on changes; read back after log in.
  */
 
 /** Saves this phone's goals, answers and portable settings to the account. Never throws. */
 export async function pushProfile(): Promise<boolean> {
-  const supabase = getSupabase();
+  const db = getDb();
   const userId = await ensureSession();
-  if (!supabase || !userId) return false;
+  if (!db || !userId) return false;
   try {
     const settings = await loadSettings();
     const faithAnswered = await hasSetting('faithVerse');
-    const { error } = await withTimeout(
-      supabase
-        .from('profiles')
-        .upsert({ user_id: userId, ...profileFromSettings(settings, { faithAnswered }), updated_at: new Date().toISOString() }, { onConflict: 'user_id' }),
+    await withTimeout(
+      setDoc(
+        userDoc(db, userId),
+        // JSON round trip drops undefined values, which Firestore refuses.
+        JSON.parse(JSON.stringify({ ...profileFromSettings(settings, { faithAnswered }), updated_at: new Date().toISOString() })),
+        { merge: true },
+      ),
       config.requestTimeoutMs,
     );
-    if (error) console.warn(`[profile] save failed: ${error.message}`);
-    return !error;
+    return true;
   } catch (e) {
     console.warn(`[profile] save failed: ${String(e)}`);
     return false;
@@ -37,20 +41,13 @@ export async function pushProfile(): Promise<boolean> {
  * answered, or null when there is no profile.
  */
 export async function pullProfile(): Promise<{ onboardingDone: boolean; faithAnswered: boolean } | null> {
-  const supabase = getSupabase();
+  const db = getDb();
   const userId = await ensureSession();
-  if (!supabase || !userId) return null;
+  if (!db || !userId) return null;
   try {
-    const { data, error } = await withTimeout(
-      supabase
-        .from('profiles')
-        .select('goals, language, baseline, settings, onboarding_done')
-        .eq('user_id', userId)
-        .maybeSingle(),
-      config.requestTimeoutMs,
-    );
-    if (error || !data) return null;
-    const { settings, onboardingDone } = settingsFromProfile(data);
+    const snap = await withTimeout(getDoc(userDoc(db, userId)), config.requestTimeoutMs);
+    if (!snap.exists()) return null;
+    const { settings, onboardingDone } = settingsFromProfile(snap.data());
     for (const key of Object.keys(settings) as (keyof Settings)[]) {
       await saveSetting(key, settings[key] as never);
     }

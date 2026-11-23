@@ -2,8 +2,8 @@ import type { ActionRow } from '../db/actions';
 import { isMetric } from '../plan/targets';
 
 /**
- * How a local action maps to its `user_actions` row in Supabase and back. Pure, unit tested
- * (src/sync/__tests__/actionsMap.test.ts). The phone keeps flags as 0/1; the server as booleans.
+ * How a local action maps to its `user_actions` doc in Firestore and back. Pure, unit tested
+ * (src/sync/__tests__/actionsMap.test.ts). The phone keeps flags as 0/1; the account as booleans.
  */
 
 export type ActionCloudRow = {
@@ -49,7 +49,7 @@ const num = (v: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
 
-/** A row read back from Supabase, checked field by field; null when it cannot be an action. */
+/** A row read back from Firestore, checked field by field; null when it cannot be an action. */
 export function fromCloud(r: Record<string, unknown>): ActionRow | null {
   if (typeof r.id !== 'string' || typeof r.day !== 'string' || typeof r.title !== 'string') return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.day)) return null;
@@ -71,9 +71,4 @@ export function fromCloud(r: Record<string, unknown>): ActionRow | null {
     settled: r.settled === true ? 1 : 0,
     user_set: r.user_set === true ? 1 : 0,
   };
-}
-
-/** A PostgREST "in" list of ids, each quoted, for deleting a day's rows the phone no longer has. */
-export function inList(ids: readonly string[]): string {
-  return `(${ids.map((id) => `"${id.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')})`;
 }

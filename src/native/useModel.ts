@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import AccessibilityReader, { type ModelPackId, type ModelStatus } from '../../modules/accessibility-reader';
-import { pushModelAuth } from './modelAuth';
 
 export const GB = 1e9;
 
@@ -59,7 +58,6 @@ export function useModel(pack: ModelPackId) {
     // A fresh access token first: the downloader asks model-url for the link as this user.
     (wifiOnly: boolean) =>
       run(async () => {
-        await pushModelAuth();
         await AccessibilityReader.downloadPack(pack, wifiOnly);
       }),
     [pack, run]

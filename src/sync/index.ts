@@ -11,7 +11,10 @@ import { addDays, dayKey } from '../streak/dayKey';
 import { computeStreak } from '../streak/streakEngine';
 import { config } from '../config';
 import { devLog } from '../utils/devLog';
-import { ensureSession, getSupabase } from './client';
+import { doc, getDoc, getDocs, limit, orderBy, query, setDoc, where, writeBatch } from '@react-native-firebase/firestore';
+
+import { generatePlan } from '../plan/ai/generatePlan';
+import { ensureSession, getDb, userCollection } from './client';
 import { nextRetry, readRetry, shouldAsk } from './planRetry';
 
 const PLAN_RETRY_KEY = 'plan_retry';
@@ -36,8 +39,6 @@ export type SyncResult = {
   /** Every check-in limit the plan set (src/plan/limits.ts). */
   limits?: Record<string, number>;
 };
-
-type PlanResponse = { plan: Plan; model?: string; cached?: boolean };
 
 function localHhMm(ms: number): string {
   const d = new Date(ms);
@@ -74,7 +75,7 @@ async function nativeAggregates(from: string, to: string): Promise<DailyAggregat
   }
 }
 
-async function buildAggregateRows(userId: string, days: string[], health: DailyHealth[]) {
+async function buildAggregateRows(days: string[], health: DailyHealth[]) {
   const completed = await getCompletedDays();
   const aggs = await nativeAggregates(days[0], days[days.length - 1]);
   const rows = [];
@@ -82,7 +83,6 @@ async function buildAggregateRows(userId: string, days: string[], health: DailyH
     const agg = aggs.find((a) => a.day === day);
     const h = health.find((r) => r.day === day);
     rows.push({
-      user_id: userId,
       day,
       category_minutes: agg?.categoryMinutes ?? {},
       // Heavy-topic (distress) minutes and check-ins stay on the phone; they are too sensitive to upload.
@@ -99,6 +99,7 @@ async function buildAggregateRows(userId: string, days: string[], health: DailyH
       resting_hr: h?.resting_hr ?? null,
       actions_done: await countDoneByFinishDay(day),
       streak: computeStreak(completed, day).state.current,
+      updated_at: new Date().toISOString(),
     });
   }
   return rows;
@@ -145,7 +146,7 @@ export async function ensureTodayActions(now = new Date()): Promise<void> {
 }
 
 /**
- * Upserts the last two days of totals, then asks the generate-plan function for today's plan.
+ * Saves the last two days of totals, then asks Gemini (src/plan/ai) for today's plan.
  * Any failure falls back to the cached plan or the starter plan. Never throws.
  */
 export async function syncAndPlan(now = new Date(), { force = false }: { force?: boolean } = {}): Promise<SyncResult> {
@@ -173,17 +174,23 @@ export async function syncAndPlan(now = new Date(), { force = false }: { force?:
   };
 
   try {
-    const supabase = getSupabase();
-    if (!supabase) return await offline('no Supabase URL or key in this build', false);
+    const db = getDb();
+    if (!db) return await offline('no Firebase in this build', false);
     const settings = await loadSettings();
     const userId = await withTimeout(ensureSession());
     if (!userId) return await offline('nobody is signed in', false);
 
     const days = [addDays(day, -1), day];
     const health = await getDailyHealth(days[0], days[1]);
-    const rows = await buildAggregateRows(userId, days, health);
-    const { error: upsertError } = await withTimeout(supabase.from('daily_aggregates').upsert(rows));
-    if (upsertError) return await offline(`daily totals upload failed: ${upsertError.message}`);
+    const rows = await buildAggregateRows(days, health);
+    try {
+      const aggCol = userCollection(db, userId, 'daily_aggregates');
+      const batch = writeBatch(db);
+      for (const r of rows) batch.set(doc(aggCol, r.day), JSON.parse(JSON.stringify(r)), { merge: true });
+      await withTimeout(batch.commit());
+    } catch (e) {
+      return await offline(`daily totals upload failed: ${String((e as Error)?.message ?? e)}`);
+    }
 
     const todayRows = await getActionsForDay(day);
     if (todayRows.length > 0 && todayRows.every((r) => r.source === 'plan')) {
@@ -203,35 +210,68 @@ export async function syncAndPlan(now = new Date(), { force = false }: { force?:
     const recent = await AccessibilityReader.getDailyAggregates(addDays(day, -7), day).catch(() => [] as DailyAggregate[]);
     const usage = usageForPlan(recent, day, settings);
 
-    const { data, error } = await withTimeout(
-      supabase.functions.invoke<PlanResponse>('generate-plan', {
-        body: {
+    const plansCol = userCollection(db, userId, 'plans');
+    // A real (non-fallback) plan for today already in the account is used as it is, unless asked to refresh.
+    if (!force) {
+      const saved = await withTimeout(getDoc(doc(plansCol, day))).catch(() => null);
+      const cachedPlan = saved?.exists() ? (saved.data() as { plan?: Plan; model?: string }) : null;
+      if (cachedPlan?.plan?.actions?.length && cachedPlan.model !== 'fallback') {
+        devLog('[sync] plan from Firebase (cached)');
+        await savePlan(day, cachedPlan.plan, cachedPlan.model ?? null);
+        await replaceDayActions(day, 'plan', planToNewActions(day, cachedPlan.plan));
+        return { source: 'plan', note: cachedPlan.plan.note ?? '', online: true, brainrotLimitMin: cachedPlan.plan.brainrotLimitMin, limits: cachedPlan.plan.limits };
+      }
+    }
+
+    // The last 14 days of totals and the last 3 plans before today, newest first, for the planner.
+    const aggregates = await withTimeout(
+      getDocs(query(userCollection(db, userId, 'daily_aggregates'), orderBy('day', 'desc'), limit(14))),
+    )
+      .then((snap) => snap.docs.map((x) => x.data() as Record<string, unknown>))
+      .catch(() => [] as Record<string, unknown>[]);
+    const recentPlans = await withTimeout(getDocs(query(plansCol, where('day', '<', day), orderBy('day', 'desc'), limit(3))))
+      .then((snap) => snap.docs.map((x) => ({ plan: (x.data() as { plan?: unknown }).plan })))
+      .catch(() => [] as { plan: unknown }[]);
+
+    let data: { plan: Plan; model: string } | null = null;
+    let error: unknown = null;
+    try {
+      data = await withTimeout(
+        generatePlan({
           day,
           goals: settings.goals,
           baseline: baselineForPlan(settings.baseline, settings.goals),
           previousDay,
           history,
           usage,
-          language: settings.language,
+          language: settings.language as 'en' | 'ar',
           localTime: localHhMm(now.getTime()),
           weekday: now.toLocaleDateString('en', { weekday: 'long' }),
-        },
-      }),
-      // Gemini can take a while and the function tries backup models (40 s budget there), so allow 45 s.
-      45_000
-    );
-    // The server's own fallback is not better than ours, and caching it would block a real plan later today.
+          aggregates,
+          recentPlans,
+        }),
+        // Gemini can take a while and backup models are tried, so allow 45 s.
+        45_000,
+      );
+    } catch (e) {
+      error = e;
+    }
+    // A fallback plan is not better than our own starter plan, and keeping it would block a real plan later today.
     if (error || !data?.plan?.actions?.length || data.model === 'fallback') {
       // Gemini was busy or failed: keep today's starter (or last) plan and ask again later.
       await kvSet(PLAN_RETRY_KEY, JSON.stringify(nextRetry(day, now.getTime()))).catch(() => {});
       return await offline(
-        (error ? `plan request failed: ${String(error.message ?? error)}` : `no usable plan (model ${data?.model ?? 'none'})`) +
+        (error ? `plan request failed: ${String((error as Error)?.message ?? error)}` : `no usable plan (model ${data?.model ?? 'none'})`) +
           '; asking again in 30 minutes or on pull to refresh',
       );
     }
-    devLog(`[sync] plan from ${data.model}${data.cached ? ' (cached)' : ''}`);
+    devLog(`[sync] plan from ${data.model}`);
 
-    await savePlan(day, data.plan, data.model ?? null);
+    // Saved to the account so another phone, or a later sync today, reuses it.
+    await withTimeout(setDoc(doc(plansCol, day), JSON.parse(JSON.stringify({ day, plan: data.plan, model: data.model })), { merge: true })).catch((e) =>
+      console.warn(`[sync] plan not saved to Firebase: ${String(e)}`),
+    );
+    await savePlan(day, data.plan, data.model);
     await replaceDayActions(day, 'plan', planToNewActions(day, data.plan));
     return { source: 'plan', note: data.plan.note ?? '', online: true, brainrotLimitMin: data.plan.brainrotLimitMin, limits: data.plan.limits };
   } catch (e) {

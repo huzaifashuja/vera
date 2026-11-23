@@ -12,11 +12,11 @@ import { Body, Button, Card, ConfirmPanel, EmptyState, Heading, Label, PageHeade
 import { SegmentedPicker } from '../ui/SegmentedPicker';
 import { formatMs, summarize, type Spread } from '../utils/evalStats';
 
-/** Developer screen: SmolVLM2's labels and timings, next to the videos sorted with Rules. Remove with EvalLog.kt and evalStats.ts. */
+/** Developer screen: Gemini Nano's labels and timings, next to the videos sorted with Rules. Remove with EvalLog.kt and evalStats.ts. */
 
 type Filter = ClassifierId | 'all';
 
-const MODES: ClassifierId[] = ['smolvlm', 'rules'];
+const MODES: ClassifierId[] = ['nano', 'rules'];
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
@@ -46,8 +46,7 @@ function Summary({ rows, classifier }: { rows: EvalRow[]; classifier: Classifier
         {s.dropped > 0 ? <Metric label={e.dropped} value={String(s.dropped)} /> : null}
         {s.notReady > 0 ? <Metric label={e.notReady} value={String(s.notReady)} /> : null}
         {classifier !== 'rules' ? <Metric label={e.load(s.loads)} value={spreadText(s.load)} /> : null}
-        {classifier === 'smolvlm' ? <Metric label={e.encode} value={spreadText(s.encode)} /> : null}
-        <Metric label={e.inference} value={spreadText(s.inference)} />
+                <Metric label={e.inference} value={spreadText(s.inference)} />
         <Metric label={e.total} value={spreadText(s.total)} />
       </View>
     </Card>

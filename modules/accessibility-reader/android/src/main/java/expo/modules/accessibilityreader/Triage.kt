@@ -9,7 +9,7 @@ import java.util.Collections
  *   glance   watched less than WATCH_MIN: swiped past, not watched. Counted, never sent.
  *   cache    the same caption was labelled before: reuse it.
  *   signals  the app's AI label, an AI tool watermark, explicit brainrot tags or very fast cuts.
- *   model    still unknown and watched at least MODEL_MIN: queued for SmolVLM2 (brainrot and AI-made).
+ *   model    still unknown and watched at least MODEL_MIN: queued for Gemini Nano (brainrot and AI-made).
  *
  * The model queue is tiny (MODEL_QUEUE_MAX) and keeps the longest-watched videos: when it is full
  * the shortest one is dropped and simply keeps its instant label. Nothing ever waits on the model.
@@ -84,7 +84,8 @@ object Triage {
     val model: ReelModel,
     val enqueuedAt: Long,
     val onStart: () -> Unit,
-    val onDone: (RuleClassifier.Result?) -> Unit
+    val onDone: (RuleClassifier.Result?) -> Unit,
+    val onDeferred: () -> Unit
   )
 
   private val queue = Collections.synchronizedList(ArrayList<Job>())
@@ -106,6 +107,7 @@ object Triage {
     stored: RuleClassifier.Result,
     cacheKey: String?,
     onStart: () -> Unit = {},
+    onDeferred: (() -> Unit)? = null,
     onDone: (RuleClassifier.Result?) -> Unit
   ) {
     val cfg = config(ctx)
@@ -116,7 +118,7 @@ object Triage {
     }
     val dropped: Job?
     synchronized(queue) {
-      queue.add(Job(reel, id, stored, cacheKey, model, System.currentTimeMillis(), onStart, onDone))
+      queue.add(Job(reel, id, stored, cacheKey, model, System.currentTimeMillis(), onStart, onDone, onDeferred ?: { onDone(null) }))
       // Keep the longest-watched videos; drop the shortest when over the limit.
       dropped = if (queue.size > cfg.queueMax) queue.minByOrNull { it.reel.dwellMs }?.also { queue.remove(it) } else null
     }
@@ -160,6 +162,23 @@ object Triage {
     val cfg = config(ctx)
     val startedAt = System.currentTimeMillis()
     job.model.submitFlags(ctx, job.reel, cfg.frames) { outcome ->
+      if (outcome.deferred) {
+        // Gemini Nano cannot run while another app is in front. This video and every one waiting
+        // behind it keep their instant label and stay queued in the store; the text-only pass runs
+        // when the user opens Sukoon (AccessibilityReaderService.recoverModelQueue).
+        val waiting = synchronized(queue) {
+          running = false
+          runningId = null
+          ArrayList(queue).also { queue.clear() }
+        }
+        (listOf(job) + waiting).forEach {
+          try {
+            it.onDeferred()
+          } catch (_: Exception) {
+          }
+        }
+        return@submitFlags
+      }
       val flags = outcome.flags
       val raw = outcome.raw
       val ms = outcome.totalMs
@@ -196,10 +215,7 @@ object Triage {
         runningId = null
         queue.isEmpty()
       }
-      // Free the model (SmolVLM2 holds about 1.8 GB) as soon as nothing waits for it. While the
-      // user scrolls, reels arrive faster than the model labels them, so the queue rarely empties
-      // and there are no extra reloads; once it does, Android has the memory back at once instead
-      // of after the 60 s idle timer, which makes it far less likely to kill the service.
+      // Lets the model free its memory once nothing waits for it (AICore manages Gemini Nano's).
       if (drained) {
         Diagnostics.log("model queue empty: unloading ${job.model.id}")
         job.model.unload()

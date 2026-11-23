@@ -19,7 +19,7 @@ type AppHooks = { reloadSettings: () => Promise<unknown>; runCycle?: () => Promi
  * Where to go once someone has signed up or logged in:
  * - setup already finished on this phone (an older anonymous install that just signed up): Today
  * - log in with a finished profile (new phone, reinstall, or after logging out): the account's
- *   tasks, ticks and plans come back from Supabase, and this phone's own settings (data sources,
+ *   tasks, ticks and plans come back from Firebase, and this phone's own settings (data sources,
  *   Health Connect types, the verse choice) from its per-account memory. Then only the phone steps
  *   that still need the user are shown (src/auth/phoneSteps.ts); with none left, straight to Today
  * - otherwise, including a profile with unanswered setup questions: setup from the goals

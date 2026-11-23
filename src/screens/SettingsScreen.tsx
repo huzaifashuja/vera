@@ -153,7 +153,7 @@ export default function SettingsScreen() {
     }
   };
 
-  /** Delete account: the server deletes the account and its data first; only then is the phone wiped. */
+  /** Delete account: the account's data and the account are deleted first; only then is the phone wiped. */
   const deleteAccount = async () => {
     setBusy(true);
     setError(null);
@@ -161,7 +161,7 @@ export default function SettingsScreen() {
     const result = await auth.deleteAccount();
     if (!result.ok) {
       setBusy(false);
-      setError(s.deleteAccountFailed);
+      setError(result.problem === 'login_again' ? t.auth.errors.login_again : s.deleteAccountFailed);
       return;
     }
     try {

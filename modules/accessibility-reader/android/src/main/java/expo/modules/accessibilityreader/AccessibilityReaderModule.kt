@@ -22,8 +22,7 @@ class AccessibilityReaderModule : Module() {
 
     OnCreate {
       moduleRef = WeakReference(this@AccessibilityReaderModule)
-      appContext.reactContext?.let { ModelManager.resumeIfWanted(it) }
-      ModelManager.listener = { status ->
+      NanoModel.listener = { status ->
         try {
           moduleRef?.get()?.sendEvent(MODEL_PROGRESS_EVENT, status)
         } catch (_: Exception) {
@@ -34,8 +33,18 @@ class AccessibilityReaderModule : Module() {
     OnDestroy {
       if (moduleRef?.get() === this@AccessibilityReaderModule) {
         moduleRef = null
-        ModelManager.listener = null
+        NanoModel.listener = null
       }
+    }
+
+    // Gemini Nano only runs while Sukoon is in front: the videos captured meanwhile go now.
+    OnActivityEntersForeground {
+      AppVisibility.visible = true
+      AccessibilityReaderService.running?.get()?.onSukoonInFront()
+    }
+
+    OnActivityEntersBackground {
+      AppVisibility.visible = false
     }
 
     // ---- screen time and aggregates ----
@@ -71,23 +80,21 @@ class AccessibilityReaderModule : Module() {
       UsageStatsCollector.deviceScreenMinutes(context, DayKeys.startOf(day), DayKeys.endOf(day))
     }
 
-    // ---- on-device model ----
+    // ---- on-device model: Gemini Nano, owned by AICore (NanoModel) ----
 
-    AsyncFunction("getPackStatus") { pack: String ->
-      ModelManager.status(context, pack)
+    AsyncFunction("getPackStatus") { _: String ->
+      NanoModel.refresh(context)
     }
 
-    AsyncFunction("downloadPack") { pack: String, wifiOnly: Boolean ->
-      ModelManager.download(context, pack, wifiOnly)
+    // AICore decides the network; the Wi-Fi flag is kept for the old call shape.
+    AsyncFunction("downloadPack") { _: String, _: Boolean ->
+      NanoModel.download(context)
     }
 
-    AsyncFunction("pausePack") { pack: String ->
-      ModelManager.pause(context, pack)
-    }
+    // AICore shares Nano with other apps, so Sukoon can neither pause nor delete it.
+    AsyncFunction("pausePack") { _: String -> null }
 
-    AsyncFunction("deletePack") { pack: String ->
-      ModelManager.delete(context, pack)
-    }
+    AsyncFunction("deletePack") { _: String -> null }
 
     AsyncFunction("getClassifier") {
       Classifiers.selected(context)
@@ -114,16 +121,13 @@ class AccessibilityReaderModule : Module() {
     AsyncFunction("setConfig") { values: Map<String, Any?> ->
       ServicePrefs.setClassifierConfig(context, values)
       ServicePrefs.setNudgeConfig(context, values)
-      if (values.containsKey("cloudAccessToken")) ModelManager.onAuthChanged(context)
     }
 
     AsyncFunction("getNudges") { sinceMs: Double ->
       NativeStore.get(context).nudges(sinceMs.toLong())
     }
 
-    AsyncFunction("deleteModel") {
-      ModelManager.deleteAll(context)
-    }
+    AsyncFunction("deleteModel") { null }
 
     // ---- streak notifications ----
 

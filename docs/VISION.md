@@ -2,7 +2,7 @@
 
 How the screenshot path works, what it costs, and what to ship.
 
-> **What the app actually ships:** SmolVLM2 through llama.cpp, using only the two GGUF files. The ONNX text classifier and the fusion step described below are not in this app.
+> **What the app actually ships:** Gemini Nano on the phone, through Firebase AI Logic in on-device-only mode (see `ARCHITECTURE.md`, section 3). This page is the earlier research on SmolVLM2 through llama.cpp, kept as a record of how the screenshot idea was tested. SmolVLM2, llama.cpp and the GGUF files are no longer in the app, and the model sizes, timings and file names below describe that earlier build. The ONNX text classifier and the fusion step described below were never in this app.
 
 ## The decision, and why
 

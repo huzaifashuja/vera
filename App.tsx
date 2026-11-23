@@ -6,23 +6,21 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Linking } from 'react-native';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import NetInfo from '@react-native-community/netinfo';
 
 import AccessibilityReader from './modules/accessibility-reader';
-import { routeAfterAuth } from './src/auth/afterAuth';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
-import { isAuthCallback } from './src/auth/callback';
 import { config } from './src/config';
 import { initDb } from './src/db';
-import { getSupabase } from './src/sync/client';
-import { startModelAuthBridge } from './src/native/modelAuth';
+import { initFirebase } from './src/firebase/init';
+import { loadRemoteConfig } from './src/firebase/remoteConfig';
 import { loadSettings, type Settings } from './src/db/settings';
 import { RootNavigator } from './src/navigation/RootNavigator';
-import { navigationRef, resetTo } from './src/navigation/types';
+import { navigationRef } from './src/navigation/types';
 import { AppStateProvider, useApp } from './src/state/AppState';
 import { color, font } from './src/theme';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
@@ -33,8 +31,6 @@ import { ErrorBoundary } from './src/ui/ErrorBoundary';
  */
 const linking = {
   prefixes: ['sukoon://'],
-  // Confirmation-email links are handled by AuthLinkHandler, not by a screen.
-  filter: (url: string) => !isAuthCallback(url),
   config: { screens: { Breaks: 'breaks', Break: 'break/:id', Verse: 'verse/:key' } },
 };
 
@@ -97,36 +93,6 @@ const { brainrot: _planSetsThis, ...thresholdsWithoutBrainrot } = config.nudgeTh
  * no cloud keys (development): Today after setup, else Welcome without accounts;
  * signed out: Welcome; signed in: Today after setup, else setup.
  */
-/**
- * Finishes sign-up when the confirmation email's link opens the app (sukoon://auth/callback),
- * whether the app was closed (initial URL) or already open. On success the user goes on as after
- * Create account; an expired link sends them back to Welcome to try again.
- */
-function AuthLinkHandler() {
-  const { completeFromLink } = useAuth();
-  const { reloadSettings, runCycle } = useApp();
-  const handled = useRef<string | null>(null);
-  useEffect(() => {
-    const handle = async (url: string | null | undefined) => {
-      if (!url || !isAuthCallback(url) || handled.current === url) return;
-      handled.current = url;
-      const result = await completeFromLink(url);
-      if (result.ok) {
-        await routeAfterAuth('signUp', { reloadSettings, runCycle });
-        return;
-      }
-      // A bad or expired link: someone signed out goes back to Welcome to try again; a guest
-      // stays where they are and can send a new link from Settings.
-      const session = await getSupabase()?.auth.getSession().catch(() => null);
-      if (!session?.data.session) resetTo('Auth');
-    };
-    void Linking.getInitialURL().then(handle);
-    const sub = Linking.addEventListener('url', ({ url }) => void handle(url));
-    return () => sub.remove();
-  }, [completeFromLink, reloadSettings, runCycle]);
-  return null;
-}
-
 function Shell({ onboardingDone }: { onboardingDone: boolean }) {
   const { status } = useAuth();
   const resolved = status !== 'loading';
@@ -148,7 +114,6 @@ function Shell({ onboardingDone }: { onboardingDone: boolean }) {
   return (
     <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking}>
       <RootNavigator initial={initial} />
-      <AuthLinkHandler />
     </NavigationContainer>
   );
 }
@@ -166,35 +131,33 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
 
   useEffect(() => {
-    let stopModelAuth = () => {};
+    // App Check first: Firebase AI Logic refuses calls without it. Before auth mounts.
+    initFirebase();
     (async () => {
       // Classifier settings for the native service, from .env (see .env.example).
       AccessibilityReader.setConfig({
-        // Download links come from the model-url edge function; modelUrl is the dev server only.
-        modelUrl: config.modelUrl,
-        cloudUrl: config.supabaseUrl,
-        cloudAnonKey: config.supabaseAnonKey,
-        smolvlmLmSha256: config.smolvlmLmSha256,
-        smolvlmMmprojSha256: config.smolvlmMmprojSha256,
-        smolvlmThreads: config.smolvlmThreads,
-        smolvlmQuestions: config.smolvlmQuestions,
-        smolvlmBrainrotThreshold: config.smolvlmBrainrotThreshold,
-        smolvlmAiThreshold: config.smolvlmAiThreshold,
         watchMinSeconds: config.watchMinSeconds,
         modelMinSeconds: config.modelMinSeconds,
         modelQueueMax: config.modelQueueMax,
         modelFrames: config.modelFrames,
+        nanoPreview: config.nanoPreview,
         nudgesEnabled: config.nudgesEnabled,
         nudgeMaxPerDay: config.nudgeMaxPerDay,
         nudgeCooldownMin: config.nudgeCooldownMin,
         // The brainrot limit is left out here: AppState pushes the plan's limit (or this default).
         nudgeThresholds: thresholdsWithoutBrainrot,
       })
-        .catch(() => {})
-        // After the cloud keys are in, so a waiting model download can resume with the token.
-        .then(() => {
-          stopModelAuth = startModelAuthBridge();
-        });
+        .catch(() => {});
+      // Console values (Remote Config) over the .env defaults, once fetched. Not awaited: the app
+      // never waits on the network to open.
+      void loadRemoteConfig().then((o) => {
+        if (Object.keys(o).length === 0) return;
+        const { geminiModel: _plan, nudgeThresholds, ...rest } = o;
+        AccessibilityReader.setConfig({
+          ...rest,
+          ...(nudgeThresholds ? { nudgeThresholds: { ...thresholdsWithoutBrainrot, ...nudgeThresholds } } : {}),
+        }).catch(() => {});
+      });
       try {
         await initDb();
         setSettings(await loadSettings());
@@ -204,7 +167,6 @@ export default function App() {
         setSettings(DEFAULT_SETTINGS);
       }
     })();
-    return () => stopModelAuth();
   }, []);
 
   const ready = (fontsLoaded || !!fontError) && settings != null;

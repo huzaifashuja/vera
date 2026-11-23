@@ -8,7 +8,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * in the APK runs plain Node, which does not, so without this the build ships empty values.
  * Only the APP SETTINGS group of .env goes into `extra` (shipped in the app, readable by anyone
  * holding the APK). Secrets such as GEMINI_API_KEY and the private SmolVLM2 links are never
- * read here: they live as Supabase edge function secrets, and the app asks model-url for links.
+ * read here: they are never shipped in the app.
  */
 function readDotEnv(): Record<string, string> {
   const file = join(__dirname, '.env');
@@ -27,21 +27,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
   extra: {
     ...config.extra,
-    // Development only: the dev computer's model server (npm run model:serve).
-    modelUrl: env('MODEL_URL'),
-    smolvlmLmSha256: env('SMOLVLM_LM_SHA256'),
-    smolvlmMmprojSha256: env('SMOLVLM_MMPROJ_SHA256'),
-    smolvlmThreads: env('SMOLVLM_THREADS', '6'),
-    smolvlmQuestions: env('SMOLVLM_QUESTIONS', 'two'),
-    smolvlmBrainrotThreshold: env('SMOLVLM_BRAINROT_THRESHOLD', '0.35'),
-    smolvlmAiThreshold: env('SMOLVLM_AI_THRESHOLD', '0.45'),
-    modelWifiOnly: env('MODEL_WIFI_ONLY', 'true'),
     watchMinSeconds: env('WATCH_MIN_SECONDS', '1'),
     modelMinSeconds: env('MODEL_MIN_SECONDS', '1'),
     modelQueueMax: env('MODEL_QUEUE_MAX', '20'),
     modelFrames: env('MODEL_FRAMES', '3'),
-    supabaseUrl: env('SUPABASE_URL'),
-    supabaseAnonKey: env('SUPABASE_ANON_KEY'),
+    nanoPreview: env('NANO_PREVIEW', 'true'),
+    // Accounts and data need Firebase: true when ./google-services.json was supplied for this build.
+    firebaseConfigured: existsSync(join(__dirname, 'google-services.json')) ? 'true' : 'false',
+    appCheckDebug: env('APP_CHECK_DEBUG', 'false'),
+    appCheckDebugToken: env('APP_CHECK_DEBUG_TOKEN'),
+    geminiModel: env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
     reminderDefaultTime: env('REMINDER_DEFAULT_TIME', '19:00'),
     atRiskTime: env('AT_RISK_TIME', '21:30'),
     maxRemindersPerDay: env('MAX_REMINDERS_PER_DAY', '2'),

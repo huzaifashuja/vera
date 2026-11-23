@@ -103,7 +103,8 @@ export const DEFAULT_SETTINGS: Settings = {
   quietEndMin: config.quietEndMin,
   maxPerDay: config.maxRemindersPerDay,
   types: { reminder: true, atRisk: true, recovery: true, reengage: true },
-  modelWifiOnly: config.modelWifiOnly,
+  // Kept for saved settings; Android (AICore) now decides how Gemini Nano downloads.
+  modelWifiOnly: true,
   sources: { capture: true, usage: true, health: true },
   health: { steps: false, sleep: false, exercise: false, restingHr: false },
   language: 'en',

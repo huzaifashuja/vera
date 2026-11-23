@@ -25,12 +25,16 @@
         "android.permission.health.READ_EXERCISE",
         "android.permission.health.READ_RESTING_HEART_RATE",
         "android.permission.health.READ_ACTIVE_CALORIES_BURNED"
-      ]
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "@react-native-firebase/app-check",
+      "@react-native-firebase/auth",
+      "@react-native-firebase/app",
       "expo-sharing",
       "expo-sqlite",
       "expo-font",
@@ -64,7 +68,9 @@
           "imageWidth": 240,
           "resizeMode": "contain"
         }
-      ]
+      ],
+      "./plugins/withKotlinMetadataSkip",
+      "./plugins/withArm64Only"
     ],
     "scheme": "sukoon"
   }

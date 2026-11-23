@@ -1,13 +1,15 @@
+import { doc, getDocs, orderBy, query, where, writeBatch } from '@react-native-firebase/firestore';
+
 import { config } from '../config';
 import { breaksSince, restoreBreaks } from '../db/breaks';
 import { withTimeout } from '../utils/devLog';
 import { breakFromCloud, breakToCloud } from './breaksMap';
-import { ensureSession, getSupabase } from './client';
+import { ensureSession, getDb, userCollection } from './client';
 
 /**
- * The user's breaks in their account (`break_sessions`, owner-only), so the adaptive levels and
- * "Your recent breaks" survive logging out and a new phone. Saved after each break and in every
- * sync cycle; read back after logging in.
+ * The user's breaks in their account (`users/{uid}/break_sessions/{startedAt}_{game}`, owner-only),
+ * so the adaptive levels and "Your recent breaks" survive logging out and a new phone. Saved after
+ * each break and in every sync cycle; read back after logging in.
  */
 
 const DAY_MS = 86_400_000;
@@ -18,20 +20,19 @@ export const RESTORE_BREAK_DAYS = 180;
 
 /** Saves the breaks of the last few days. False when signed out, offline or it failed. Never throws. */
 export async function pushRecentBreaks(now = Date.now()): Promise<boolean> {
-  const supabase = getSupabase();
+  const db = getDb();
   const userId = await ensureSession();
-  if (!supabase || !userId) return false;
+  if (!db || !userId) return false;
   try {
     const rows = await breaksSince(now - RECENT_BREAK_DAYS * DAY_MS);
     if (rows.length === 0) return true;
-    const { error } = await withTimeout(
-      supabase
-        .from('break_sessions')
-        .upsert(rows.map((b) => ({ user_id: userId, ...breakToCloud(b) })), { onConflict: 'user_id,started_at,game' }),
-      config.requestTimeoutMs,
-    );
-    if (error) console.warn(`[breaks] save failed: ${error.message}`);
-    return !error;
+    const col = userCollection(db, userId, 'break_sessions');
+    for (let i = 0; i < rows.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const b of rows.slice(i, i + 400)) batch.set(doc(col, `${b.startedAt}_${b.game}`), breakToCloud(b), { merge: true });
+      await withTimeout(batch.commit(), config.requestTimeoutMs);
+    }
+    return true;
   } catch (e) {
     console.warn(`[breaks] save failed: ${String(e)}`);
     return false;
@@ -40,24 +41,21 @@ export async function pushRecentBreaks(now = Date.now()): Promise<boolean> {
 
 /** After logging in: brings back the account's breaks. Returns how many, or null. Never throws. */
 export async function pullBreaks(now = Date.now()): Promise<number | null> {
-  const supabase = getSupabase();
+  const db = getDb();
   const userId = await ensureSession();
-  if (!supabase || !userId) return null;
+  if (!db || !userId) return null;
   try {
-    const { data, error } = await withTimeout(
-      supabase
-        .from('break_sessions')
-        .select('started_at, game, duration_s, completed, level, score, trigger')
-        .eq('user_id', userId)
-        .gte('started_at', now - RESTORE_BREAK_DAYS * DAY_MS)
-        .order('started_at'),
+    const snap = await withTimeout(
+      getDocs(
+        query(
+          userCollection(db, userId, 'break_sessions'),
+          where('started_at', '>=', now - RESTORE_BREAK_DAYS * DAY_MS),
+          orderBy('started_at'),
+        ),
+      ),
       config.requestTimeoutMs,
     );
-    if (error) {
-      console.warn(`[breaks] restore failed: ${error.message}`);
-      return null;
-    }
-    const rows = (data ?? []).map((r) => breakFromCloud(r as Record<string, unknown>)).filter((r) => r != null);
+    const rows = snap.docs.map((d) => breakFromCloud(d.data() as Record<string, unknown>)).filter((r) => r != null);
     await restoreBreaks(rows);
     return rows.length;
   } catch (e) {

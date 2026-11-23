@@ -17,7 +17,7 @@ import { useApp } from '../state/AppState';
  *
  *   Faith        until the verse question was answered on this phone (remembered per account)
  *   Permissions  until every permission is allowed (Health Connect counts once any type is)
- *   Model        until SmolVLM2 is downloaded, or the phone cannot run it
+ *   Model        until Gemini Nano is downloaded, or the phone cannot run it
  *   Apps         always on first setup; after logging back in only when an app is switched off
  */
 
@@ -49,7 +49,7 @@ export async function readPhoneState(): Promise<PhoneState> {
       safe(() => AccessibilityReader.isIgnoringBatteryOptimizations(), false),
       getAvailability(),
       getGrantedTypes(),
-      safe(() => AccessibilityReader.getPackStatus('smolvlm'), null),
+      safe(() => AccessibilityReader.getPackStatus('nano'), null),
       safe(() => AccessibilityReader.getAppSettings(), null),
       safe(() => kvGet(RESTORING_KEY), null),
     ]);

@@ -2,7 +2,7 @@ import { BREAK_IDS, type BreakId } from '../breaks/catalog';
 import type { BreakTrigger, StoredBreak } from '../db/breaks';
 
 /**
- * How a stored break maps to its `break_sessions` row in Supabase and back. Pure, unit tested
+ * How a stored break maps to its `break_sessions` row in Firestore and back. Pure, unit tested
  * (src/sync/__tests__/breaksMap.test.ts).
  */
 
@@ -35,7 +35,7 @@ const num = (v: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 };
 
-/** A row read back from Supabase, checked field by field; null when it cannot be a break. */
+/** A row read back from Firestore, checked field by field; null when it cannot be a break. */
 export function breakFromCloud(r: Record<string, unknown>): StoredBreak | null {
   const startedAt = num(r.started_at);
   const level = num(r.level);

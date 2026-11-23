@@ -12,19 +12,20 @@ An Android app for keeping small healthy habits, built with React Native, Expo S
 
 Expo Go cannot run this app because it has custom native code. Use a build from the commands below.
 
-**On Windows**, the first build needs long paths turned on and CMake 3.31 or newer. See [docs/TESTING.md](docs/TESTING.md#1-one-time-computer-setup-windows). Use `.\gradlew` wherever this file says `./gradlew`.
+**On Windows**, the first build needs long paths turned on and CMake 3.31 or newer, because other native libraries generate very long file paths. The model no longer needs either (llama.cpp is gone). See [docs/TESTING.md](docs/TESTING.md#1-one-time-computer-setup-windows). Use `.\gradlew` wherever this file says `./gradlew`.
 
 ## Set up
 
 ```bash
 npm install
 cp .env.example .env
+# put your google-services.json in the repo root first (see Firebase setup below)
 npx expo prebuild --platform android --no-install --no-clean
 ```
 
 `android/` is generated and git-ignored, so a fresh clone needs the prebuild step. Run it again after changing `app.json`, `app.config.ts` or anything in `plugins/`. Keep `--no-clean`, because a clean prebuild deletes `android/local.properties`.
 
-All configuration lives in `.env`. With the Supabase keys left empty, the app runs offline with its starter plan.
+All configuration lives in `.env`. Without a `google-services.json` at build time, the app runs offline with its starter plan and has no accounts.
 
 ## Build and run
 
@@ -74,7 +75,7 @@ The release build is signed with your own key when `SUKOON_UPLOAD_STORE_FILE` an
 Before a build you hand to real users:
 
 - Remove `usesCleartextTraffic: true` from `app.json`, then run prebuild again.
-- Leave `MODEL_URL` empty for anything you share. The app asks the `model-url` edge function for download links, so no token or private link is built into the APK.
+- For a build you sideload to other people (the judges), set `APP_CHECK_DEBUG=true` and `APP_CHECK_DEBUG_TOKEN` in `.env`, and register that token in the Firebase console (see Firebase setup). A sideloaded APK cannot pass Play Integrity. Never commit the token.
 
 ### Debug APK
 
@@ -87,48 +88,53 @@ npm start
 
 A debug APK loads its JS from Metro, so it needs `npm start` running and the phone connected.
 
-## Optional services
+## Firebase setup
 
-### On-device model
+Accounts, saved data, the daily plan and App Check all use one Firebase project. Each developer makes their own.
 
-Sukoon uses one model, SmolVLM2, on the phone. Phones that cannot run it (under about 6 GB of memory, or a CPU the llama.cpp build does not support) sort videos with rules. Pick SmolVLM2 or Rules on the **Capture** tab; **Model results** there shows SmolVLM2's labels and timings.
+1. In the [Firebase console](https://console.firebase.google.com), create a project.
+2. Add an Android app with the package name `com.resumepoc.app`.
+3. Download `google-services.json` and put it in the repo root. It is git-ignored, so it is never committed. Without it the build has no Firebase and the app runs offline.
+4. Authentication: turn on the **Email/Password** and **Anonymous** sign-in providers (guest mode needs Anonymous).
+5. Firestore: create a database, then deploy the rules from this repo:
+   ```bash
+   firebase deploy --only firestore
+   ```
+   This publishes [firestore.rules](firestore.rules) and [firestore.indexes.json](firestore.indexes.json) (see [firebase.json](firebase.json)). The rules let each user read and write only `users/{their uid}` and what is under it, and nothing else.
+6. Firebase AI Logic: open it in the console and choose the **Gemini Developer API**. The Gemini key stays inside Firebase, so it is not in the app or in `.env`.
+7. App Check: register the Android app with **Play Integrity** for builds from Google Play. A build installed from an APK (development, or the judges' build) cannot pass Play Integrity, so it uses the **debug provider**: add a debug token under App Check, Manage debug tokens, and put the same value in `APP_CHECK_DEBUG_TOKEN` in `.env`. Debug builds use the debug provider on their own; a release APK also needs `APP_CHECK_DEBUG=true`. Firebase AI Logic refuses calls without a valid App Check token.
+8. Build and run:
+   ```bash
+   npx expo prebuild --platform android --no-clean
+   npx expo run:android
+   ```
 
-| Classifier | Runtime | Download |
+`plugins/withKotlinMetadataSkip.js` is applied at prebuild. Firebase's current Android libraries are built with Kotlin 2.4, which is newer than the Kotlin this Expo SDK compiles with, so the plugin skips Kotlin's metadata version check. Remove it once Expo moves to Kotlin 2.4 or newer.
+
+Data layout in Firestore: `users/{uid}` (the profile), and under it `daily_aggregates/{day}`, `plans/{day}`, `user_actions/{id}` and `break_sessions/{id}`. A guest is an anonymous user; adding an email links it to the same user (`linkWithCredential`, in `src/auth`), so the data stays. Delete account runs on the phone: it deletes the user's documents, then the user. There is no email confirmation step and no server function.
+
+## Remote Config
+
+`src/firebase/remoteConfig.ts` reads optional parameters from the Firebase console at start, over the `.env` defaults: `nudges_enabled`, `nudge_max_per_day`, `nudge_cooldown_min`, `nudge_low_mood_min`, `nudge_rage_bait_min`, `nudge_doom_news_min`, `nudge_comparison_min`, `nudge_distress_videos`, `nudge_long_session_min`, `nudge_late_night_min`, `model_queue_max`, `model_frames`, `nano_preview` and `gemini_model`. A missing or invalid value keeps the default. The brainrot limit is not among them: the daily plan sets it per user.
+
+## How Sukoon uses Firebase AI Logic
+
+Sukoon makes two kinds of AI calls. They are split on purpose, so that what someone watches never leaves the phone.
+
+| | Labelling videos | The daily plan |
 |---|---|---|
-| SmolVLM2 (default in onboarding) | llama.cpp, compiled into the app | Two GGUF files, about 2.8 GB. Links come from the `model-url` edge function (Supabase secrets `SMOLVLM_LM_URL`, `SMOLVLM_MMPROJ_URL`) |
-| Rules | None | Nothing |
+| Model | Gemini Nano, on the phone | Cloud Gemini |
+| Mode | `ONLY_ON_DEVICE` | Gemini Developer API (`GoogleAIBackend`) |
+| Sees | One video's caption, on-screen text and one screenshot | Daily totals and allowlisted setup answers only |
+| Code | [NanoClassifier.kt](modules/accessibility-reader/android/src/main/java/expo/modules/accessibilityreader/NanoClassifier.kt) | [src/plan/ai/generatePlan.ts](src/plan/ai/generatePlan.ts) |
 
-The first native build downloads a pinned copy of llama.cpp and compiles it, which takes several minutes.
+**Videos, on the phone only.** Gemini Nano runs through Firebase AI Logic in `ONLY_ON_DEVICE` mode, with no cloud fallback. The code also checks that each answer's `inferenceSource` is `ON_DEVICE` and throws the answer away otherwise. Phones without Nano label videos with keyword rules instead. Two things to know:
+- Android only runs on-device inference while Sukoon is in the foreground. Videos captured in other apps keep their instant rules label, stay marked queued, and are labelled from their text when the user opens Sukoon. Screenshots are never kept for that pass, so those videos have text only.
+- By default the app asks for Gemini Nano 4 (`OnDeviceModelOption.PREVIEW`), which needs the phone enrolled in the AICore developer preview. Android (AICore) downloads and stores the model, so the app has no pause or delete for it.
 
-To serve the SmolVLM2 files over USB in development instead, put both GGUF files in `models/`, set `MODEL_URL=http://localhost:8000/` and run:
+**The daily plan, in the cloud.** Once a day the app asks cloud Gemini, through `@react-native-firebase/ai`, for three to five small actions and the check-in limits. The request carries only daily totals (minutes per topic and app, health numbers, habit counts) and the setup answers the app allows. It never carries captions, text read from the screen, screenshots or anything about heavy-topic videos. The planning logic (features, progression, validation, prompt, evidence guidelines, limits, model chain) is in `src/plan/ai/` and used to be a server function.
 
-```bash
-npm run model:serve
-```
-
-### Cloud: accounts and plans (Supabase and Gemini)
-
-You need the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and Docker. Put `GEMINI_API_KEY` in `.env`.
-
-```bash
-supabase start
-supabase db reset
-npm run functions:serve
-```
-
-Then set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` and rebuild the app.
-
-With Supabase keys set, the app starts at Welcome: **Create account** (email and password, ready at once with no confirmation email), **I have an account**, or **Continue as a guest**. A guest can add an email later in Settings and keeps their data. On the hosted project, keep Confirm email off and Anonymous sign-ins on (Authentication in the dashboard).
-
-To set up your hosted project:
-
-```bash
-supabase db push
-supabase functions deploy generate-plan model-url delete-account
-supabase secrets set GEMINI_API_KEY=... SMOLVLM_LM_URL=... SMOLVLM_MMPROJ_URL=...
-```
-
-See [supabase/README.md](supabase/README.md) for every setting and secret.
+**Why the split.** Video content is the most private thing Sukoon sees, so only the model on the phone ever handles it. The plan needs nothing but numbers, so a stronger cloud model is fine there. App Check ([src/firebase/init.ts](src/firebase/init.ts)) guards every Firebase AI Logic call from the app.
 
 ## Checks
 
@@ -142,4 +148,3 @@ cd android && ./gradlew :accessibility-reader:testDebugUnitTest && cd ..
 
 - [docs/TESTING.md](docs/TESTING.md): on-phone test checklist
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app works
-- [docs/MODEL_TESTING_GUIDE.md](docs/MODEL_TESTING_GUIDE.md): comparing on-device models

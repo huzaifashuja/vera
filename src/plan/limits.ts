@@ -4,7 +4,7 @@ import type { Settings } from '../db/settings';
 
 /**
  * The limits behind every check-in. The daily plan sets them from the user's own numbers
- * (supabase/functions/generate-plan/limits.ts holds the same names and bounds); the user can change
+ * (src/plan/ai/limits.ts holds the same names and bounds); the user can change
  * any of them, and once they do that limit is theirs until they choose the plan's number again.
  */
 export type LimitKey =

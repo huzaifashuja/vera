@@ -1,5 +1,5 @@
 import type { ActionRow } from '../../db/actions';
-import { fromCloud, inList, toCloud } from '../actionsMap';
+import { fromCloud, toCloud } from '../actionsMap';
 
 const row: ActionRow = {
   id: '2026-11-15:walk',
@@ -41,9 +41,5 @@ describe('actions to and from the account', () => {
     expect(fromCloud({ id: 1, day: '2026-11-15', title: 'x' })).toBeNull();
     expect(fromCloud({ id: 'a', day: 'yesterday', title: 'x' })).toBeNull();
     expect(fromCloud({ ...toCloud(row), metric: 'weight' } as unknown as Record<string, unknown>)?.target).toBeNull();
-  });
-
-  test('ids are quoted for the delete filter', () => {
-    expect(inList(['2026-11-15:a', 'b"c'])).toBe('("2026-11-15:a","b\\"c")');
   });
 });

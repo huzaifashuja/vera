@@ -158,7 +158,6 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
         Diagnostics.log("model queue recovery failed: ${e.message}")
       }
     }
-    ModelManager.resumeIfWanted(this)
   }
 
   override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -410,7 +409,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     }
     val selected = Classifiers.selected(this)
     val model = Classifiers.active(this)
-    // The picker on the Capture screen decides: SmolVLM2 when it can run now, otherwise the rules.
+    // The picker on the Capture screen decides: Gemini Nano when this phone has it, otherwise the rules.
     val deviceOk = model?.available(this) == true
     // Store and count right away, so counts, limits and check-ins are live. Triage decides from
     // cheap signals whether the slow model is worth asking at all; if so it refines the row later.
@@ -441,7 +440,10 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     }
     storeReel(reel, decision.result, keepFrames = true) { id, stored ->
       val refine = modelRefiner(reel, id, stored)
-      Triage.enqueue(this, reel, id, stored, decision.cacheKey, markPending(id, "model_running"), refine)
+      Triage.enqueue(
+        this, reel, id, stored, decision.cacheKey,
+        onStart = markPending(id, "model_running"), onDeferred = deferRow(reel, id), onDone = refine
+      )
     }
   }
 
@@ -469,6 +471,32 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
         }
       } catch (e: Exception) {
         Diagnostics.log("relabel failed: ${e.message}")
+      }
+    }
+  }
+
+  /**
+   * Gemini Nano could not run because Sukoon was not in front. The screenshots go now (they are
+   * never kept for later); the row keeps its instant label and stays queued for the text-only pass
+   * when the user opens Sukoon (onSukoonInFront).
+   */
+  private fun deferRow(reel: FinishedReel, id: Long): () -> Unit = {
+    reel.frames.forEach { it.recycle() }
+    storeExecutor.execute {
+      try {
+        NativeStore.get(this).setPendingState(id, "queued")
+      } catch (_: Exception) {
+      }
+    }
+  }
+
+  /** The user opened Sukoon: Gemini Nano can run now, so the videos waiting for it go first. */
+  fun onSukoonInFront() {
+    storeExecutor.execute {
+      try {
+        recoverModelQueue()
+      } catch (e: Exception) {
+        Diagnostics.log("model queue on open failed: ${e.message}")
       }
     }
   }
@@ -504,7 +532,10 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       val key = Classifiers.scopedKey(this, TriageSignals.contentKey(p.reel.app, VideoText.content(p.reel.texts, p.reel.ocrTexts)))
       // A row the model was already working on when the service died gets one more try.
       val state = if (p.wasRunning) "model_retry" else "model_running"
-      Triage.enqueue(this, p.reel, p.id, p.stored, key, markPending(p.id, state), modelRefiner(p.reel, p.id, p.stored))
+      Triage.enqueue(
+        this, p.reel, p.id, p.stored, key,
+        onStart = markPending(p.id, state), onDeferred = deferRow(p.reel, p.id), onDone = modelRefiner(p.reel, p.id, p.stored)
+      )
       queued++
     }
     Diagnostics.log("model queue recovered: ${pending.size} waiting, $queued queued again, model ready=$deviceOk")

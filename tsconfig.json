@@ -8,7 +8,6 @@
   },
   "exclude": [
     "node_modules",
-    "supabase",
     "modules",
     "android",
     "video"

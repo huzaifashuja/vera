@@ -9,7 +9,7 @@ import { formatGb, useModel } from '../../native/useModel';
 import type { SetupParamList } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
 import { color, font, leading, space, text, tracking } from '../../theme';
-import { Body, Heading, Label, MascotImage, Skeleton, SwitchRow } from '../../ui';
+import { Body, Heading, Label, MascotImage, Skeleton } from '../../ui';
 import { Card } from '../../ui/Card';
 import { IconBadge } from '../../ui/IconBadge';
 import { ProgressRing } from '../../ui/ProgressRing';
@@ -17,7 +17,7 @@ import { SetupFrame } from './SetupFrame';
 
 export default function ModelScreen({ navigation }: NativeStackScreenProps<SetupParamList, 'Model'>) {
   const { settings, update } = useApp();
-  const { status, error, download, pause, refresh } = useModel('smolvlm');
+  const { status, error, download, pause, refresh } = useModel('nano');
   const phone = usePhoneSetup();
   const next = () => void phone.next('Model');
   const skip = () => {
@@ -32,13 +32,13 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
 
   let primaryLabel: string = t.setup.model.start;
   let onPrimary: () => void = () => {
-    void AccessibilityReader.setClassifier('smolvlm').catch(() => {});
+    void AccessibilityReader.setClassifier('nano').catch(() => {});
     void download(settings.modelWifiOnly);
   };
   if (finished) {
     primaryLabel = t.common.continue;
     onPrimary = () => {
-      if (state === 'ready') void AccessibilityReader.setClassifier('smolvlm').catch(() => {});
+      if (state === 'ready') void AccessibilityReader.setClassifier('nano').catch(() => {});
       next();
     };
   } else if (downloading) {
@@ -100,7 +100,7 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
             <IconBadge icon={ShieldCheck} fg={color.brassInk} bg={color.brassSoft} size={40} />
             <View style={styles.bannerText}>
               <Heading level={3}>{t.setup.model.unsupportedTitle}</Heading>
-              <Body tone="ink2">{t.setup.model.unsupportedBody(status.ramGb.toFixed(1))}</Body>
+              <Body tone="ink2">{t.setup.model.unsupportedBody}</Body>
             </View>
           </View>
         </Card>
@@ -133,17 +133,6 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
                 </Label>
               ) : null}
             </View>
-            <View style={styles.rule} />
-            <SwitchRow
-              rule={false}
-              label={t.setup.model.wifiOnly}
-              hint={t.setup.model.wifiOnlyHint(status.total > 0 ? formatGb(status.total) : null)}
-              value={settings.modelWifiOnly}
-              onValueChange={(v) => {
-                void update('modelWifiOnly', v);
-                if (downloading) void download(v).then(refresh);
-              }}
-            />
           </Card>
           {state === 'error' || error ? (
             <Card tone="rose" flat>

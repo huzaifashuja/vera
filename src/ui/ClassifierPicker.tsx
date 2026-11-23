@@ -11,17 +11,17 @@ import { Card } from './Card';
 import { ProgressBar } from './ProgressBar';
 import { Body, Label } from './Text';
 
-const ORDER: ClassifierId[] = ['smolvlm', 'rules'];
+const ORDER: ClassifierId[] = ['nano', 'rules'];
 
 /**
- * Chooses how videos are labelled: SmolVLM2 on this phone, or Rules on phones that cannot run it.
- * Choosing SmolVLM2 when it is not on the phone starts its download.
+ * Chooses how videos are labelled: Gemini Nano on this phone, or Rules on phones that cannot run it.
+ * Choosing Gemini Nano when it is not on the phone starts its download.
  */
 export function ClassifierPicker() {
   const { settings } = useApp();
   const [selected, setSelected] = useState<ClassifierId | null>(null);
-  const smolvlm = useModel('smolvlm');
-  const packs = { smolvlm };
+  const nano = useModel('nano');
+  const packs = { nano };
   const c = t.capture.classifier;
 
   const refreshSelected = useCallback(async () => {
@@ -115,13 +115,6 @@ export function ClassifierPicker() {
                         />
                       ) : null}
                       {active ? <Button variant="secondary" label={t.capture.pause} onPress={() => void pack.pause()} /> : null}
-                      {status.state === 'ready' || status.state === 'paused' ? (
-                        <Button
-                          variant="secondary"
-                          label={t.capture.deleteModel}
-                          onPress={() => void pack.remove().then(refreshSelected)}
-                        />
-                      ) : null}
                     </View>
                   </View>
                 ) : null}

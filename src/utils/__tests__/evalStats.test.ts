@@ -6,8 +6,8 @@ const row = (over: Partial<EvalRow>): EvalRow => ({
   app: 'tiktok',
   startTs: 0,
   dwellMs: 5000,
-  classifier: 'smolvlm',
-  model: 'smolvlm2',
+  classifier: 'nano',
+  model: 'gemini-nano',
   backend: 'cpu',
   frames: 1,
   gate: 'model',
@@ -29,7 +29,7 @@ describe('summarize', () => {
   it('only counts real model calls in the timings', () => {
     const s = summarize(
       [row({ inferenceMs: 2000, totalMs: 2000 }), row({ gate: 'glance', inferenceMs: 0.1, totalMs: 0.1, loadMs: null })],
-      'smolvlm',
+      'nano',
     );
     expect(s.reels).toBe(2);
     expect(s.decided).toBe(1);
@@ -40,7 +40,7 @@ describe('summarize', () => {
   it('counts model loads separately from warm reels', () => {
     const s = summarize(
       [row({ loadMs: 40000, totalMs: 42000 }), row({ loadMs: 0, totalMs: 2000 }), row({ loadMs: 0, totalMs: 2000 })],
-      'smolvlm',
+      'nano',
     );
     expect(s.loads).toBe(1);
     expect(s.load).toEqual({ typical: 40000, slowest: 40000 });
@@ -50,7 +50,7 @@ describe('summarize', () => {
   it('keeps failures, drops and model-not-ready out of decided', () => {
     const s = summarize(
       [row({ gate: 'model_failed' }), row({ gate: 'dropped' }), row({ gate: 'not_ready' })],
-      'smolvlm',
+      'nano',
     );
     expect(s).toMatchObject({ decided: 0, failed: 1, dropped: 1, notReady: 1, other: 0, total: null });
   });
@@ -62,12 +62,12 @@ describe('summarize', () => {
   });
 
   it('takes the middle of an even number of values', () => {
-    const s = summarize([row({ totalMs: 1000 }), row({ totalMs: 3000 })], 'smolvlm');
+    const s = summarize([row({ totalMs: 1000 }), row({ totalMs: 3000 })], 'nano');
     expect(s.total?.typical).toBe(2000);
   });
 
   it('ignores other classifiers', () => {
-    expect(summarize([row({ classifier: 'rules' })], 'smolvlm').reels).toBe(0);
+    expect(summarize([row({ classifier: 'rules' })], 'nano').reels).toBe(0);
   });
 });
 

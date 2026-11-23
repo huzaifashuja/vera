@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 /**
  * App configuration. Every value comes from the project's single .env file, through
  * app.config.ts `extra`. Change .env, then restart Metro with `npx expo start -c`.
- * Empty Supabase keys mean the app runs fully offline with the starter plan.
+ * Without a google-services.json at build time (Firebase not configured) the app runs fully offline with the starter plan.
  */
 const extra = (Constants.expoConfig?.extra ?? {}) as Record<string, string | undefined>;
 
@@ -28,29 +28,27 @@ const time = (key: string, fallback: number): number => {
 };
 
 export const config = {
-  /** Development only: a direct model link. Shipped builds ask the model-url edge function. */
-  modelUrl: str('modelUrl'),
-  smolvlmLmSha256: str('smolvlmLmSha256'),
-  smolvlmMmprojSha256: str('smolvlmMmprojSha256'),
-  smolvlmThreads: int('smolvlmThreads', 6),
-  smolvlmQuestions: (str('smolvlmQuestions', 'two') === 'six' ? 'six' : 'two') as 'two' | 'six',
-  /** SmolVLM2 counts a video as brainrot or AI-made from these P(yes) values. */
-  smolvlmBrainrotThreshold: num('smolvlmBrainrotThreshold', 0.35),
-  smolvlmAiThreshold: num('smolvlmAiThreshold', 0.45),
-  modelWifiOnly: bool('modelWifiOnly', true),
   /**
    * Only two labels for now: AI-generated and brainrot (everything else is "other"). Mirrors
    * Labels.FOCUS_TWO_LABELS in the native module; the other check-ins are hidden while true.
    */
   focusTwoLabels: true,
-  /** Triage before SmolVLM2 on the phone (see Triage.kt). */
+  /** Triage before Gemini Nano on the phone (see Triage.kt). */
   watchMinSeconds: num('watchMinSeconds', 1),
   modelMinSeconds: num('modelMinSeconds', 1),
   modelQueueMax: int('modelQueueMax', 20),
   /** Screenshots per video for the model: at least 1, at most 3. */
   modelFrames: Math.min(3, Math.max(1, int('modelFrames', 3))),
-  supabaseUrl: str('supabaseUrl'),
-  supabaseAnonKey: str('supabaseAnonKey'),
+  /** Gemini Nano 4 (AICore developer preview) when true, the stable Nano when false. */
+  nanoPreview: bool('nanoPreview', true),
+  /** True when the build was made with a google-services.json (app.config.ts). */
+  firebaseConfigured: bool('firebaseConfigured', false),
+  /** Use the App Check debug provider (a sideloaded release build, e.g. for judges). */
+  appCheckDebug: bool('appCheckDebug', false),
+  /** Debug token registered in the Firebase console. Never commit it. */
+  appCheckDebugToken: str('appCheckDebugToken'),
+  /** The cloud plan model, through Firebase AI Logic. */
+  geminiModel: str('geminiModel', 'gemini-3.5-flash-lite'),
   reminderDefaultMin: time('reminderDefaultTime', 19 * 60),
   atRiskMin: time('atRiskTime', 21 * 60 + 30),
   maxRemindersPerDay: int('maxRemindersPerDay', 2),
@@ -79,6 +77,6 @@ export const config = {
   /** Network calls give up after this, so a bad connection never hangs the app. */
   requestTimeoutMs: 15_000,
   get cloudConfigured(): boolean {
-    return this.supabaseUrl.length > 0 && this.supabaseAnonKey.length > 0;
+    return this.firebaseConfigured;
   },
 };

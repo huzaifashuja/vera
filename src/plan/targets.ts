@@ -36,7 +36,7 @@ export function evaluateTarget(metric: Metric, target: number, measured: number 
   return dayOver ? 'met' : 'pending';
 }
 
-/** Same ranges as the plan function (supabase/functions/generate-plan/progression.ts). */
+/** Same ranges as the plan function (src/plan/ai/progression.ts). */
 export const TARGET_LIMITS: Record<Metric, [number, number]> = {
   steps: [1_000, 20_000],
   short_video_minutes: [15, 360],

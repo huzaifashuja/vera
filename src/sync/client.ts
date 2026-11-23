@@ -1,28 +1,56 @@
-import 'react-native-url-polyfill/auto';
+import { getAuth, onAuthStateChanged, signOut, type Auth } from '@react-native-firebase/auth';
+import { collection, doc, getFirestore, type CollectionReference, type DocumentReference, type Firestore } from '@react-native-firebase/firestore';
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-
-import { secureSessionStorage } from '../auth/secureStorage';
 import { config } from '../config';
 
-let client: SupabaseClient | null = null;
+/**
+ * Firebase access for the app. Accounts are Firebase Auth (email and password, or an anonymous
+ * guest); data is Cloud Firestore under `users/{uid}` (see firestore.rules). Firebase keeps the
+ * login session on the phone itself, so nothing here stores tokens.
+ */
 
-/** Null when no keys are configured: the app then runs fully offline, without accounts. */
-export function getSupabase(): SupabaseClient | null {
+/** Null when this build has no google-services.json: the app then runs fully offline, without accounts. */
+export function getFirebaseAuth(): Auth | null {
   if (!config.cloudConfigured) return null;
-  if (!client) {
-    client = createClient(config.supabaseUrl, config.supabaseAnonKey, {
-      auth: {
-        storage: secureSessionStorage,
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: false,
-        // Confirmation emails come back to sukoon://auth/callback?code=... (src/auth/callback.ts).
-        flowType: 'pkce',
-      },
+  try {
+    return getAuth();
+  } catch {
+    return null;
+  }
+}
+
+export function getDb(): Firestore | null {
+  if (!config.cloudConfigured) return null;
+  try {
+    return getFirestore();
+  } catch {
+    return null;
+  }
+}
+
+/** `users/{uid}` and its subcollections: the only place the app stores account data. */
+export function userDoc(db: Firestore, uid: string): DocumentReference {
+  return doc(db, 'users', uid);
+}
+export function userCollection(db: Firestore, uid: string, name: string): CollectionReference {
+  return collection(db, 'users', uid, name);
+}
+
+let firstState: Promise<void> | null = null;
+
+/** Resolves once Firebase has told us whether a saved session exists (or after 5 s). */
+function authSettled(auth: Auth): Promise<void> {
+  if (!firstState) {
+    firstState = new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 5000);
+      const stop = onAuthStateChanged(auth, () => {
+        clearTimeout(timer);
+        stop();
+        resolve();
+      });
     });
   }
-  return client;
+  return firstState;
 }
 
 /**
@@ -30,22 +58,21 @@ export function getSupabase(): SupabaseClient | null {
  * a session: those come only from Create account, Log in and Continue as guest (src/auth).
  */
 export async function ensureSession(): Promise<string | null> {
-  const supabase = getSupabase();
-  if (!supabase) return null;
+  const auth = getFirebaseAuth();
+  if (!auth) return null;
   try {
-    const { data } = await supabase.auth.getSession();
-    const user = data.session?.user;
-    return user ? user.id : null;
+    if (!auth.currentUser) await authSettled(auth);
+    return auth.currentUser?.uid ?? null;
   } catch {
     return null;
   }
 }
 
 export async function signOutCloud(): Promise<void> {
-  const supabase = getSupabase();
-  if (!supabase) return;
+  const auth = getFirebaseAuth();
+  if (!auth) return;
   try {
-    await supabase.auth.signOut();
+    await signOut(auth);
   } catch {
     // Signing out is best effort; the local session is cleared either way.
   }

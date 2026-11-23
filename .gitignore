@@ -66,3 +66,7 @@ video/public/clips/
 # Model eval: screenshots and captions captured from real feeds stay local
 tools/model-eval/data/
 tools/model-eval/results/
+
+# Firebase: each developer adds their own (Firebase console, Project settings). Holds the project API key.
+google-services.json
+GoogleService-Info.plist

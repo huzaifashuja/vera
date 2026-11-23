@@ -24,12 +24,12 @@ Things to do:
 | Item | Where |
 |---|---|
 | Goals and setup answers go to the plan agent on the first day | Already in place (`src/sync/index.ts`) |
-| The next day's request carries yesterday's tasks, their state and measured numbers, plus 7 days of history | `planHistory` in `src/sync/index.ts`, checked by `supabase/functions/generate-plan/progression.ts` |
-| Harder after a fully done plan, lighter after a partly done one | `progression` and `nextTargets` in `progression.ts`, rule 4 and rule 11 of the prompt |
+| The next day's request carries yesterday's tasks, their state and measured numbers, plus 7 days of history | `planHistory` in `src/sync/index.ts`, checked by `src/plan/ai/progression.ts` (it was a Supabase edge function when this was written; the planner now runs in the app through Firebase AI Logic) |
+| Harder after a fully done plan, lighter after a partly done one | `progression` and `nextTargets` in `src/plan/ai/progression.ts`, rule 4 and rule 11 of the prompt |
 | Unfinished tasks | Decided: the new plan replaces them; the planner may bring back at most one, smaller and reworded (rule 12) |
 | Automatic ticks for steps, short-video time and whole-phone screen time | `src/plan/autoComplete.ts`; "at most" targets settle the next day and count for their own day's streak |
-| Brainrot counter at P(brainrot) >= 0.35, P(AI) >= 0.45, AI counted as brainrot | `SmolScoring.kt`, `Labels.isRot`, `WellbeingWatch.kt`. Only SmolVLM2 gives probabilities; Rules gives yes or no |
+| Brainrot counter at P(brainrot) >= 0.35, P(AI) >= 0.45, AI counted as brainrot | `Labels.isRot`, `WellbeingWatch.kt`. These cut-offs were written for SmolVLM2, which is gone: Gemini Nano answers yes or no, so only yes or no counts now |
 | The plan agent sets the brainrot box limit | `brainrot_limit_minutes` (5 to 20, default 10), applied in `src/state/AppState.tsx` |
-| All frames to the model | SmolVLM2 gets 1 to 3 (`MODEL_FRAMES=3`), the first 0.6 s in, then every 1 s |
+| All frames to the model | Capture keeps up to 3 frames (the first 0.6 s in, then every 1 s), but Gemini Nano takes a single image, so it gets the best one |
 
 Details: `docs/ARCHITECTURE.md`, section 4, "The day-to-day planning loop".

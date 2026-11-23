@@ -1,15 +1,17 @@
+import { doc, getDocs, orderBy, query, where, writeBatch } from '@react-native-firebase/firestore';
+
 import { config } from '../config';
 import { getActionsForDays, restoreActions } from '../db/actions';
 import { savePlan, type Plan } from '../db/plans';
 import { addDays, dayKey } from '../streak/dayKey';
 import { withTimeout } from '../utils/devLog';
-import { fromCloud, inList, toCloud } from './actionsMap';
-import { ensureSession, getSupabase } from './client';
+import { fromCloud, toCloud } from './actionsMap';
+import { ensureSession, getDb, userCollection } from './client';
 
 /**
- * The user's actions in their account (`user_actions`, owner-only), so a tick is never lost:
- * saved when it changes and in every sync cycle, read back after logging in. The phone stays the
- * place the app reads from; the account is its copy.
+ * The user's actions in their account (`users/{uid}/user_actions/{id}`, owner-only), so a tick is
+ * never lost: saved when it changes and in every sync cycle, read back after logging in. The phone
+ * stays the place the app reads from; the account is its copy.
  */
 
 /** How far back a log in restores actions and plans (the streak and plan history need them). */
@@ -29,30 +31,32 @@ export function recentDays(n: number, now = new Date()): string[] {
  * or the save failed. Never throws.
  */
 export async function pushActions(days: readonly string[]): Promise<boolean> {
-  const supabase = getSupabase();
+  const db = getDb();
   const userId = await ensureSession();
-  if (!supabase || !userId || days.length === 0) return false;
+  if (!db || !userId || days.length === 0) return false;
   try {
     const rows = await getActionsForDays(days);
-    if (rows.length > 0) {
-      const { error } = await withTimeout(
-        supabase.from('user_actions').upsert(
-          rows.map((a) => ({ user_id: userId, ...toCloud(a), updated_at: new Date().toISOString() })),
-          { onConflict: 'user_id,id' },
-        ),
-        config.requestTimeoutMs,
-      );
-      if (error) {
-        console.warn(`[actions] save failed: ${error.message}`);
-        return false;
-      }
-    }
+    const col = userCollection(db, userId, 'user_actions');
+    const keep = new Set(rows.map((r) => r.id));
+    // Rows already in the account for these days that the phone no longer has.
+    const stale: { ref: ReturnType<typeof doc> }[] = [];
     for (const day of days) {
-      const ids = rows.filter((r) => r.day === day).map((r) => r.id);
-      let q = supabase.from('user_actions').delete().eq('user_id', userId).eq('day', day);
-      if (ids.length > 0) q = q.not('id', 'in', inList(ids));
-      const { error } = await withTimeout(q, config.requestTimeoutMs);
-      if (error) console.warn(`[actions] cleanup failed for ${day}: ${error.message}`);
+      const snap = await withTimeout(getDocs(query(col, where('day', '==', day))), config.requestTimeoutMs);
+      for (const d of snap.docs) if (!keep.has(d.id)) stale.push({ ref: d.ref });
+    }
+    // Firestore allows 500 writes per batch.
+    const stamp = new Date().toISOString();
+    const writes = [
+      ...rows.map((a) => ({ ref: doc(col, a.id), data: { ...toCloud(a), updated_at: stamp } as Record<string, unknown> | null })),
+      ...stale.map((s) => ({ ref: s.ref, data: null as Record<string, unknown> | null })),
+    ];
+    for (let i = 0; i < writes.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const w of writes.slice(i, i + 400)) {
+        if (w.data) batch.set(w.ref, w.data, { merge: true });
+        else batch.delete(w.ref);
+      }
+      await withTimeout(batch.commit(), config.requestTimeoutMs);
     }
     return true;
   } catch (e) {
@@ -72,30 +76,26 @@ export function pushRecentActions(now = new Date()): Promise<boolean> {
  * actions came back, or null when nothing could be read. Never throws.
  */
 export async function pullActions(now = new Date()): Promise<number | null> {
-  const supabase = getSupabase();
+  const db = getDb();
   const userId = await ensureSession();
-  if (!supabase || !userId) return null;
+  if (!db || !userId) return null;
   const since = addDays(dayKey(now), -RESTORE_DAYS);
   try {
-    const { data, error } = await withTimeout(
-      supabase.from('user_actions').select('*').eq('user_id', userId).gte('day', since).order('day'),
+    const snap = await withTimeout(
+      getDocs(query(userCollection(db, userId, 'user_actions'), where('day', '>=', since), orderBy('day'))),
       config.requestTimeoutMs,
     );
-    if (error) {
-      console.warn(`[actions] restore failed: ${error.message}`);
-      return null;
-    }
-    const rows = (data ?? []).map((r) => fromCloud(r as Record<string, unknown>)).filter((r) => r != null);
+    const rows = snap.docs.map((d) => fromCloud(d.data() as Record<string, unknown>)).filter((r) => r != null);
     await restoreActions(rows);
 
     // The plans too, so each day keeps its note and limits.
     const plans = await withTimeout(
-      supabase.from('plans').select('day, plan, model').eq('user_id', userId).gte('day', since),
+      getDocs(query(userCollection(db, userId, 'plans'), where('day', '>=', since))),
       config.requestTimeoutMs,
     );
-    for (const p of plans.data ?? []) {
-      const plan = p.plan as Plan | null;
-      if (typeof p.day === 'string' && plan && Array.isArray(plan.actions)) await savePlan(p.day, plan, p.model ?? null);
+    for (const d of plans.docs) {
+      const p = d.data() as { day?: unknown; plan?: Plan | null; model?: string | null };
+      if (typeof p.day === 'string' && p.plan && Array.isArray(p.plan.actions)) await savePlan(p.day, p.plan, p.model ?? null);
     }
     return rows.length;
   } catch (e) {

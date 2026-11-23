@@ -1,16 +1,26 @@
-import type { Session } from '@supabase/supabase-js';
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
+  linkWithCredential,
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithEmailAndPassword,
+  signOut as fbSignOut,
+  updatePassword,
+  type User,
+} from '@react-native-firebase/auth';
+import { deleteDoc, getDocs, writeBatch } from '@react-native-firebase/firestore';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { config } from '../config';
-import { getSupabase } from '../sync/client';
-import { AUTH_REDIRECT, parseAuthCallback } from './callback';
+import { getDb, getFirebaseAuth, userCollection, userDoc } from '../sync/client';
 import { authProblem, normalizeEmail, type AuthProblem } from './validate';
 
 /**
- * One source of truth for whether someone is signed in, built on Supabase Auth: email and password,
- * or a guest (an anonymous Supabase user). "Confirm email" is on: Supabase emails a link that opens
- * the app at sukoon://auth/callback, and completeFromLink finishes the sign-up there. A guest who
- * adds an email keeps the same user id, so plans stay.
+ * One source of truth for whether someone is signed in, built on Firebase Auth: email and
+ * password, or a guest (an anonymous user). Firebase keeps the session on the phone itself. A
+ * guest who adds an email is linked to it (linkWithCredential), so the user id and the plans stay.
  */
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -21,31 +31,26 @@ type AuthContextValue = {
   email: string | null;
   /** Signed in without an account (anonymous). Plans and sync work; nothing comes back after sign out. */
   isGuest: boolean;
-  /** Start as a guest: an anonymous Supabase session. */
+  /** Start as a guest: an anonymous Firebase user. */
   continueAsGuest: () => Promise<AuthResult>;
   signUp: (email: string, password: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   changePassword: (password: string) => Promise<AuthResult>;
-  /** Finishes sign-up (or a guest's upgrade) from the confirmation link. */
-  completeFromLink: (url: string) => Promise<AuthResult>;
-  /** Sends the confirmation email again. */
-  resendConfirmation: (email: string) => Promise<AuthResult>;
-  /** Deletes the account and everything stored in it (supabase/functions/delete-account). */
+  /** Deletes the account's data in Firestore, then the account. 'login_again' when Firebase wants a fresh log in. */
   deleteAccount: () => Promise<AuthResult>;
 };
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** A session from Create account or Log in, as opposed to a guest's. */
-const isRealSession = (s: Session | null): boolean => !!s && !s.user.is_anonymous;
-const isGuestSession = (s: Session | null): boolean => !!s && !!s.user.is_anonymous;
+/** Every subcollection under users/{uid} (firestore.rules). */
+const USER_SUBCOLLECTIONS = ['daily_aggregates', 'plans', 'user_actions', 'break_sessions'] as const;
 
 const fail = (problem: AuthProblem): AuthResult => ({ ok: false, problem });
 
-function withTimeout<T>(p: PromiseLike<T>): Promise<T> {
+function withTimeout<T>(p: PromiseLike<T>, ms = REQUEST_TIMEOUT_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('timeout')), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
     Promise.resolve(p).then(
       (v) => {
         clearTimeout(timer);
@@ -62,68 +67,50 @@ function withTimeout<T>(p: PromiseLike<T>): Promise<T> {
 const Ctx = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<AuthStatus>(config.cloudConfigured ? 'loading' : 'signedOut');
 
   useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    let alive = true;
-    const apply = (s: Session | null) => {
-      if (!alive) return;
-      setSession(s);
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setStatus('signedOut');
+      return;
+    }
+    // The saved session opens the app offline too; Firebase refreshes it when it can.
+    return onAuthStateChanged(auth, (u) => {
+      setUser(u);
       // A guest is signed in too; Settings offers to turn the guest into an account.
-      setStatus(s ? 'signedIn' : 'signedOut');
-    };
-    // The stored session opens the app offline too; supabase-js refreshes it when it can.
-    withTimeout(supabase.auth.getSession())
-      .then(({ data }) => apply(data.session))
-      .catch(() => apply(null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => apply(s));
-    return () => {
-      alive = false;
-      sub.subscription.unsubscribe();
-    };
+      setStatus(u ? 'signedIn' : 'signedOut');
+    });
   }, []);
 
   const continueAsGuest = useCallback(async (): Promise<AuthResult> => {
-    const supabase = getSupabase();
-    if (!supabase) return fail('unknown');
+    const auth = getFirebaseAuth();
+    if (!auth) return fail('unknown');
     try {
-      const { error } = await withTimeout(supabase.auth.signInAnonymously());
-      return error ? fail(authProblem(error)) : { ok: true };
+      await withTimeout(signInAnonymously(auth));
+      return { ok: true };
     } catch (e) {
-      return fail(authProblem(e as Error));
+      const problem = authProblem(e as Error);
+      return fail(problem === 'signups_disabled' ? 'guests_disabled' : problem);
     }
   }, []);
 
   const signUp = useCallback(async (rawEmail: string, password: string): Promise<AuthResult> => {
-    const supabase = getSupabase();
-    if (!supabase) return fail('unknown');
+    const auth = getFirebaseAuth();
+    if (!auth) return fail('unknown');
     const email = normalizeEmail(rawEmail);
     try {
-      // A guest (or an anonymous account from an older build) becomes this real account, keeping its plans.
-      const { data: current } = await supabase.auth.getSession();
-      if (current.session?.user.is_anonymous) {
-        const { data, error } = await withTimeout(
-          supabase.auth.updateUser({ email, password }, { emailRedirectTo: AUTH_REDIRECT }),
-        );
-        // Never sign a guest out here: a typo or a dropped connection would lose their profile for
-        // good. They stay a guest and see what went wrong.
-        if (error) return fail(authProblem(error));
-        if (data.user?.email?.toLowerCase() === email) {
-          await supabase.auth.refreshSession().catch(() => {});
-          return { ok: true };
-        }
-        // Supabase is waiting for the email to be confirmed ("Confirm email" is on). The guest stays
-        // signed in and becomes the account once the link is opened.
-        return fail('confirm_email');
+      const current = auth.currentUser;
+      if (current?.isAnonymous) {
+        // A guest becomes this real account, keeping its user id and plans. On any failure they
+        // stay a guest and see what went wrong, so a typo never loses their profile.
+        await withTimeout(linkWithCredential(current, EmailAuthProvider.credential(email, password)));
+        await current.reload().catch(() => {});
+        setUser(auth.currentUser);
+        return { ok: true };
       }
-      const { data, error } = await withTimeout(
-        supabase.auth.signUp({ email, password, options: { emailRedirectTo: AUTH_REDIRECT } }),
-      );
-      if (error) return fail(authProblem(error));
-      if (!data.session) return fail('confirm_email');
+      await withTimeout(createUserWithEmailAndPassword(auth, email, password));
       return { ok: true };
     } catch (e) {
       return fail(authProblem(e as Error));
@@ -131,102 +118,76 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (rawEmail: string, password: string): Promise<AuthResult> => {
-    const supabase = getSupabase();
-    if (!supabase) return fail('unknown');
+    const auth = getFirebaseAuth();
+    if (!auth) return fail('unknown');
     try {
-      const { error } = await withTimeout(
-        supabase.auth.signInWithPassword({ email: normalizeEmail(rawEmail), password }),
-      );
-      return error ? fail(authProblem(error)) : { ok: true };
-    } catch (e) {
-      return fail(authProblem(e as Error));
-    }
-  }, []);
-
-  const signOut = useCallback(async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    try {
-      await withTimeout(supabase.auth.signOut());
-    } catch {
-      // Offline: the local session is still cleared by supabase-js.
-    }
-  }, []);
-
-  const changePassword = useCallback(async (password: string): Promise<AuthResult> => {
-    const supabase = getSupabase();
-    if (!supabase) return fail('unknown');
-    try {
-      const { error } = await withTimeout(supabase.auth.updateUser({ password }));
-      return error ? fail(authProblem(error)) : { ok: true };
-    } catch (e) {
-      return fail(authProblem(e as Error));
-    }
-  }, []);
-
-  const completeFromLink = useCallback(async (url: string): Promise<AuthResult> => {
-    const supabase = getSupabase();
-    const link = parseAuthCallback(url);
-    if (!supabase || !link) return fail('unknown');
-    if (link.kind === 'error') return fail('link_expired');
-    try {
-      const { error } =
-        link.kind === 'code'
-          ? await withTimeout(supabase.auth.exchangeCodeForSession(link.code))
-          : await withTimeout(supabase.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken }));
-      if (!error) await supabase.auth.refreshSession().catch(() => {});
-      return error ? fail(authProblem(error)) : { ok: true };
-    } catch (e) {
-      return fail(authProblem(e as Error));
-    }
-  }, []);
-
-  const resendConfirmation = useCallback(async (rawEmail: string): Promise<AuthResult> => {
-    const supabase = getSupabase();
-    if (!supabase) return fail('unknown');
-    const email = normalizeEmail(rawEmail);
-    try {
-      const { data: current } = await supabase.auth.getSession();
-      // A guest's pending email is an email change; a new account's is a sign-up.
-      const type = current.session?.user.is_anonymous ? 'email_change' : 'signup';
-      const { error } = await withTimeout(supabase.auth.resend({ type, email, options: { emailRedirectTo: AUTH_REDIRECT } }));
-      return error ? fail(authProblem(error)) : { ok: true };
-    } catch (e) {
-      return fail(authProblem(e as Error));
-    }
-  }, []);
-
-  const deleteAccount = useCallback(async (): Promise<AuthResult> => {
-    const supabase = getSupabase();
-    if (!supabase) return fail('unknown');
-    try {
-      const { error } = await withTimeout(supabase.functions.invoke('delete-account', { method: 'POST' }));
-      if (error) {
-        console.log(`[auth] delete account failed: ${String(error.message ?? error)}`);
-        return fail('network');
-      }
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      await withTimeout(signInWithEmailAndPassword(auth, normalizeEmail(rawEmail), password));
       return { ok: true };
     } catch (e) {
       return fail(authProblem(e as Error));
     }
   }, []);
 
+  const signOut = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    if (!auth) return;
+    try {
+      await withTimeout(fbSignOut(auth));
+    } catch {
+      // Offline: the local session is still cleared by Firebase.
+    }
+  }, []);
+
+  const changePassword = useCallback(async (password: string): Promise<AuthResult> => {
+    const auth = getFirebaseAuth();
+    if (!auth?.currentUser) return fail('unknown');
+    try {
+      await withTimeout(updatePassword(auth.currentUser, password));
+      return { ok: true };
+    } catch (e) {
+      return fail(authProblem(e as Error));
+    }
+  }, []);
+
+  const deleteAccount = useCallback(async (): Promise<AuthResult> => {
+    const auth = getFirebaseAuth();
+    const db = getDb();
+    const current = auth?.currentUser;
+    if (!auth || !db || !current) return fail('unknown');
+    try {
+      // No server function: the account's own data goes first (the rules allow only the owner),
+      // then the account. A stale login makes the last step fail with 'login_again'.
+      for (const name of USER_SUBCOLLECTIONS) {
+        const snap = await withTimeout(getDocs(userCollection(db, current.uid, name)), 30_000);
+        for (let i = 0; i < snap.docs.length; i += 400) {
+          const batch = writeBatch(db);
+          for (const d of snap.docs.slice(i, i + 400)) batch.delete(d.ref);
+          await withTimeout(batch.commit(), 30_000);
+        }
+      }
+      await withTimeout(deleteDoc(userDoc(db, current.uid)));
+      await withTimeout(deleteUser(current));
+      return { ok: true };
+    } catch (e) {
+      console.log(`[auth] delete account failed: ${String(e)}`);
+      const problem = authProblem(e as Error);
+      return fail(problem === 'unknown' ? 'network' : problem);
+    }
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
-      email: isRealSession(session) ? (session?.user.email ?? null) : null,
-      isGuest: isGuestSession(session),
+      email: user && !user.isAnonymous ? (user.email ?? null) : null,
+      isGuest: !!user && user.isAnonymous,
       continueAsGuest,
       signUp,
       signIn,
       signOut,
       changePassword,
-      completeFromLink,
-      resendConfirmation,
       deleteAccount,
     }),
-    [status, session, continueAsGuest, signUp, signIn, signOut, changePassword, completeFromLink, resendConfirmation, deleteAccount],
+    [status, user, continueAsGuest, signUp, signIn, signOut, changePassword, deleteAccount],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -15,7 +15,9 @@ data class FlagsOutcome(
   val inferenceMs: Long = 0,
   val totalMs: Long = 0,
   val backend: String = "",
-  val frames: Int = 0
+  val frames: Int = 0,
+  /** The model could not run yet (Gemini Nano only runs while Sukoon is in front): try again later. */
+  val deferred: Boolean = false
 )
 
 /** An on-device model that answers the two questions the app acts on: brainrot and AI-made. */
@@ -33,13 +35,13 @@ interface ReelModel {
 }
 
 /**
- * The classifier the user picked on the Capture screen: SmolVLM2 on the phone, or Rules on phones
- * that cannot run it. Lives in prefs so it works with the app closed.
+ * The classifier the user picked on the Capture screen: Gemini Nano on the phone, or Rules on phones
+ * that do not have it. Lives in prefs so it works with the app closed.
  */
 object Classifiers {
   const val RULES = "rules"
   private const val PREF_SELECTED = "classifier"
-  private val models: List<ReelModel> = listOf(SmolVlmClassifier)
+  private val models: List<ReelModel> = listOf(NanoClassifier)
 
   fun selected(ctx: Context): String =
     ServicePrefs.prefs(ctx).getString(PREF_SELECTED, RULES)?.takeIf { it == RULES || model(it) != null } ?: RULES

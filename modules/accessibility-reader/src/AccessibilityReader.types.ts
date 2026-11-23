@@ -93,7 +93,7 @@ export type ContentEvent = {
   /** Which gate decided: glance, cache, signals, model, rules, queued, ad, not_video, rewatch. */
   triage?: TriageGate;
   confidence: number;
-  model: 'rules' | 'smolvlm2' | string;
+  model: 'rules' | 'gemini-nano' | string;
   /** Optional JPEG thumbnail (base64) for local inspection only */
   thumbBase64?: string | null;
 };
@@ -177,23 +177,8 @@ export type ModelState =
 
 /** Classifier settings, pushed to native from the .env-backed app config. */
 export type NativeConfig = {
-  /**
-   * Development only: the dev computer's model server (npm run model:serve). Empty means the links
-   * come from the model-url edge function.
-   */
-  modelUrl?: string;
-  /** Supabase project, for the model-url edge function (the anon key is public by design). */
-  cloudUrl?: string;
-  cloudAnonKey?: string;
-  /** The signed-in user's access token (short-lived), pushed again on every refresh. Empty when signed out. */
-  cloudAccessToken?: string;
-  smolvlmLmSha256?: string;
-  smolvlmMmprojSha256?: string;
-  smolvlmThreads?: number;
-  smolvlmQuestions?: 'two' | 'six';
-  /** P(yes) cut-offs for SmolVLM2's brainrot and AI-made answers. */
-  smolvlmBrainrotThreshold?: number;
-  smolvlmAiThreshold?: number;
+  /** Gemini Nano 4 (AICore developer preview, the default) or the stable Nano. */
+  nanoPreview?: boolean;
   /** Triage: skimmed below this many seconds (never sent to the model). */
   watchMinSeconds?: number;
   /** Only videos watched at least this long, with no clear signal, go to the model. */
@@ -229,7 +214,7 @@ export type NativeConfig = {
   faithVerseLine?: string;
 };
 
-export type ModelPackId = 'smolvlm';
+export type ModelPackId = 'nano';
 export type ClassifierId = ModelPackId | 'rules';
 
 export type ModelStatus = {
@@ -238,7 +223,7 @@ export type ModelStatus = {
   bytes: number;
   total: number;
   error: string | null;
-  /** Device RAM in GB; under 6 the app stays in rules mode. */
+  /** Unused since Gemini Nano (AICore decides which phones can run it); always 0. */
   ramGb: number;
 };
 
