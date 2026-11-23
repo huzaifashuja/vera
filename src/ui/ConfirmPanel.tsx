@@ -19,11 +19,11 @@ type Props = {
 /**
  * The second step of an irreversible action, shown in place of the row that opened it.
  * Cancel comes first and is the quiet choice; the red button is the only way through.
- * Place it on sand, never inside another card.
+ * Place it on the page background, never inside another card.
  */
 export function ConfirmPanel({ body, confirmLabel, cancelLabel, onConfirm, onCancel, busy }: Props) {
   return (
-    <Card tone="rose" flat>
+    <Card tone="accent" flat>
       <View style={styles.top} accessibilityLiveRegion="polite">
         <IconBadge icon={TriangleAlert} fg={color.warnInk} bg={color.surface} size={40} />
         <Body style={styles.body}>{body}</Body>

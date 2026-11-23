@@ -159,7 +159,7 @@ function when(ts: number): string {
 }
 
 /**
- * What you watch and how Sukoon checks in about it: today's video count against your limit,
+ * What you watch and how Vera checks in about it: today's video count against your limit,
  * the scrolling check-in switches, and the check-ins sent this week.
  */
 export default function FeedScreen() {
@@ -279,8 +279,8 @@ export default function FeedScreen() {
         <ListGroup>
           <ListItem
             icon={HeartHandshake}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={t.nudges.master}
             subtitle={t.nudges.masterHint}
             right={
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   stepRow: { paddingHorizontal: space.md },
   rowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.hairline },
   usePlan: { minHeight: hitTarget, justifyContent: 'center', alignSelf: 'flex-start', marginTop: -space.xs },
-  usePlanText: { fontFamily: font.bodyMedium, fontSize: text.sm, color: color.brassInk },
+  usePlanText: { fontFamily: font.bodyMedium, fontSize: text.sm, color: color.primaryInk },
   hero: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   heroText: { flex: 1, gap: space['3xs'] },
   heroLabel: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     letterSpacing: -2,
   },
-  heroStatus: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow },
+  heroStatus: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryGlow },
   heroSub: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
   heroEmpty: {
     fontFamily: font.body,

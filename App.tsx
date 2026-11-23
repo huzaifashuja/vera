@@ -26,11 +26,11 @@ import { color, font } from './src/theme';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
 
 /**
- * sukoon:// links. The brainrot box and Suki's notifications open sukoon://breaks?trigger=box
+ * vera:// links. The brainrot box and Lumi's notifications open vera://breaks?trigger=box
  * (or notification) to land on the break hub. Every other screen keeps its normal navigation.
  */
 const linking = {
-  prefixes: ['sukoon://'],
+  prefixes: ['vera://'],
   config: { screens: { Breaks: 'breaks', Break: 'break/:id', Verse: 'verse/:key' } },
 };
 
@@ -40,12 +40,12 @@ const navTheme: Theme = {
   ...DefaultTheme,
   dark: false,
   colors: {
-    primary: color.brassInk,
+    primary: color.primaryInk,
     background: color.paper,
     card: color.paper,
     text: color.ink,
     border: color.rule,
-    notification: color.rose,
+    notification: color.accent,
   },
   fonts: {
     regular: { fontFamily: font.body, fontWeight: '400' },

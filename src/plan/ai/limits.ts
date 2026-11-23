@@ -1,4 +1,4 @@
-// The limits behind Sukoon's check-ins. The plan sets them every day from the user's own numbers;
+// The limits behind Vera's check-ins. The plan sets them every day from the user's own numbers;
 // the user can change any of them in the app, and a limit the user changed is theirs: the planner
 // returns it unchanged. Pure functions, no I/O.
 

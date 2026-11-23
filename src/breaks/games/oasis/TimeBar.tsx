@@ -8,7 +8,7 @@ import { color, font, leading, radius, space, text } from '../../../theme';
 /**
  * Time for a puzzle break: a countdown hook and a calm bar that slowly fills with sand. No red,
  * no ticking seconds; the label only says roughly how long is left. Shared by Oasis Blocks and
- * Find Suki.
+ * Find Lumi.
  */
 
 /** Seconds left in a round of `limitS`, from the wall clock. Calls onEnd once at zero. */
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   track: { height: BAR, borderRadius: radius.pill, backgroundColor: color.paper3, overflow: 'hidden' },
   fill: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: color.brassInk,
+    backgroundColor: color.primaryInk,
     borderRadius: radius.pill,
     transformOrigin: 'left center',
   },

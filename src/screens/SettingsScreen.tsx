@@ -238,7 +238,7 @@ export default function SettingsScreen() {
       <Reveal index={0}>
         <NightCard>
           <View style={styles.heroTop}>
-            <IconBadge icon={ShieldCheck} fg={color.night} bg={color.brass} size={44} />
+            <IconBadge icon={ShieldCheck} fg={color.night} bg={color.primaryGlow} size={44} />
             <Text accessibilityRole="header" style={styles.heroTitle}>
               {s.privacy}
             </Text>
@@ -257,8 +257,8 @@ export default function SettingsScreen() {
         <ListGroup inset="edge">
           <ListItem
             icon={Clock}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={s.reminderAuto}
             subtitle={s.reminderAutoHint}
             toggle={{ value: auto, onValueChange: (v) => void update('reminderMinutes', v ? null : reminder) }}
@@ -328,8 +328,8 @@ export default function SettingsScreen() {
             <ListItem
               key={k}
               icon={TYPE_ICON[k] ?? Bell}
-              fg={color.brassInk}
-              bg={color.brassSoft}
+              fg={color.primaryInk}
+              bg={color.primarySoft}
               title={s.typeLabels[k]}
               toggle={{ value: settings.types[k], onValueChange: (v) => void update('types', { ...settings.types, [k]: v }) }}
             />
@@ -342,8 +342,8 @@ export default function SettingsScreen() {
         <ListGroup>
           <ListItem
             icon={ScanText}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={s.captureRow}
             subtitle={s.captureRowHint}
             onPress={() => navigationRef.navigate('Capture')}
@@ -351,8 +351,8 @@ export default function SettingsScreen() {
           />
           <ListItem
             icon={Compass}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={t.guide.replay}
             subtitle={t.guide.replayHint}
             onPress={() => void showGuide()}
@@ -406,8 +406,8 @@ export default function SettingsScreen() {
                 // A guest becomes an account with the same id, so nothing is lost (AuthProvider.signUp).
                 <ListItem
                   icon={UserPlus}
-                  fg={color.brassInk}
-                  bg={color.brassSoft}
+                  fg={color.primaryInk}
+                  bg={color.primarySoft}
                   title={s.saveProgress}
                   subtitle={s.saveProgressBody}
                   onPress={() => navigationRef.navigate('Auth', { screen: 'SignUp' })}
@@ -416,8 +416,8 @@ export default function SettingsScreen() {
               ) : (
                 <ListItem
                   icon={KeyRound}
-                  fg={color.brassInk}
-                  bg={color.brassSoft}
+                  fg={color.primaryInk}
+                  bg={color.primarySoft}
                   title={s.changePassword}
                   onPress={() => {
                     setNotice(null);
@@ -428,8 +428,8 @@ export default function SettingsScreen() {
               )}
               <ListItem
                 icon={LogOut}
-                fg={color.brassInk}
-                bg={color.brassSoft}
+                fg={color.primaryInk}
+                bg={color.primarySoft}
                 title={s.logOut}
                 subtitle={auth.isGuest ? s.guestLogOutBody : s.logOutBody}
                 onPress={() => {
@@ -441,7 +441,7 @@ export default function SettingsScreen() {
               <ListItem
                 icon={Trash2}
                 fg={color.warnInk}
-                bg={color.roseSoft}
+                bg={color.accentSoft}
                 tone="warn"
                 title={s.deleteAccountTitle}
                 subtitle={s.deleteAccountBody}
@@ -485,9 +485,9 @@ export default function SettingsScreen() {
               </View>
             </Card>
           ) : (
-            <Card tone="rose" flat>
+            <Card tone="accent" flat>
               <View style={styles.privacy}>
-                <IconBadge icon={mode === 'delete' ? TriangleAlert : LogOut} fg={color.night} bg={color.rose} size={44} />
+                <IconBadge icon={mode === 'delete' ? TriangleAlert : LogOut} fg={color.night} bg={color.accent} size={44} />
                 <Body style={styles.privacyText}>{mode === 'delete' ? s.deleteAccountConfirmBody : auth.isGuest ? s.guestLogOutConfirmBody : s.logOutConfirmBody}</Body>
               </View>
               <View style={styles.buttons}>
@@ -508,7 +508,7 @@ export default function SettingsScreen() {
               </View>
             </Card>
           )}
-          {notice ? <Label tone="brass">{notice}</Label> : null}
+          {notice ? <Label tone="primary">{notice}</Label> : null}
           {error ? <Body tone="warn">{error}</Body> : null}
         </Reveal>
       ) : null}
@@ -521,7 +521,7 @@ export default function SettingsScreen() {
             <ListItem
               icon={Trash2}
               fg={color.warnInk}
-              bg={color.roseSoft}
+              bg={color.accentSoft}
               tone="warn"
               title={s.deleteAction}
               subtitle={s.deleteBody}
@@ -560,12 +560,12 @@ const styles = StyleSheet.create({
   heroBody: { fontFamily: font.body, fontSize: text.body, lineHeight: leading.body, color: color.onNight },
   heroNote: { flexShrink: 1, fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
   cloud: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xs },
-  // Full onNight: the rose glow peaks in this corner and muted text would drop under 4.5:1.
+  // Full onNight: the coral glow peaks in this corner and muted text would drop under 4.5:1.
   heroStatus: { color: color.onNight },
   // Centred on the first line of the status text.
   dot: { width: space.xs, height: space.xs, borderRadius: space['2xs'], marginTop: (leading.sm - space.xs) / 2 },
-  dotOn: { backgroundColor: color.brassGlow },
-  dotOff: { backgroundColor: color.rose },
+  dotOn: { backgroundColor: color.primaryGlow },
+  dotOff: { backgroundColor: color.accent },
   privacy: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   privacyText: { flex: 1, gap: space.xs },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.md },

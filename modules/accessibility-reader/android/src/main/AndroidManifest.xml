@@ -24,7 +24,7 @@
       android:name="expo.modules.accessibilityreader.AccessibilityReaderService"
       android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
       android:exported="true"
-      android:label="Sukoon">
+      android:label="Vera">
       <intent-filter>
         <action android:name="android.accessibilityservice.AccessibilityService" />
       </intent-filter>
@@ -41,9 +41,9 @@
       android:name="expo.modules.accessibilityreader.StreakAlarmReceiver"
       android:exported="false" />
 
-    <!-- Answers to Suki's notification buttons (In 1 hour, Take a break, Keep going). -->
+    <!-- Answers to Lumi's notification buttons (In 1 hour, Take a break, Keep going). -->
     <receiver
-      android:name="expo.modules.accessibilityreader.SukiActionReceiver"
+      android:name="expo.modules.accessibilityreader.LumiActionReceiver"
       android:exported="false" />
 
     <receiver

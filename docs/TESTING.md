@@ -1,4 +1,4 @@
-# Sukoon: build and test on the phone
+# Vera: build and test on the phone
 
 All settings live in **`.env`** (copied from `.env.example`). After you change it, run prebuild again or restart Metro with `npx expo start -c`.
 
@@ -24,7 +24,7 @@ Accounts, data and the daily plan need a Firebase project: put your `google-serv
 
 The on-device model is Gemini Nano, which Android (AICore) downloads and stores. There is nothing to put on this computer and no model server. To test it the phone needs Gemini Nano. By default the app asks for Gemini Nano 4, which needs the phone enrolled in the AICore developer preview. Phones without Nano use rules.
 
-On-device inference only runs while Sukoon is in the foreground. Videos captured in other apps keep their rules label and are labelled from their text when you open Sukoon.
+On-device inference only runs while Vera is in the foreground. Videos captured in other apps keep their rules label and are labelled from their text when you open Vera.
 
 For a release APK that other people sideload, set `APP_CHECK_DEBUG=true` and `APP_CHECK_DEBUG_TOKEN` in `.env` and register the token in the Firebase console (App Check, Manage debug tokens).
 
@@ -33,7 +33,7 @@ For a release APK that other people sideload, set `APP_CHECK_DEBUG=true` and `AP
 ```bash
 npx expo prebuild --platform android --no-install --no-clean
 npx expo run:android            # phone connected, USB debugging on
-adb logcat -s SukoonA11y        # native log
+adb logcat -s VeraA11y        # native log
 ```
 
 ## 4. Test checklist
@@ -60,24 +60,24 @@ adb logcat -s SukoonA11y        # native log
 - **Permissions:** Accessibility, Usage access, Health Connect, Notifications, Background.
 - **Samsung:** after every new install, switch the accessibility service off and on again (screenshot permission only applies after that).
 
-**Capture** (logcat `SukoonA11y`):
-- Open Instagram: you get `session start` and the camel badge appears. Scroll: a tick every 1 s. Stop scrolling: `idle` after about 4 s.
+**Capture** (logcat `VeraA11y`):
+- Open Instagram: you get `session start` and the Lumi badge appears. Scroll: a tick every 1 s. Stop scrolling: `idle` after about 4 s.
 - Press Home: `session stop` and the badge disappears. Return: the session starts again.
 - Lock the screen: `session stop reason=screen off`.
 - Turn TikTok off in the app: no badge and no rows for TikTok.
-- Swipe Sukoon away from recents and scroll Reels for 2 minutes. Reopen: the new reels are in the Capture tab.
+- Swipe Vera away from recents and scroll Reels for 2 minutes. Reopen: the new reels are in the Capture tab.
 - Screenshots fail: the Capture tab shows the error code in words.
-- With Gemini Nano selected, scroll Reels in Instagram, then open Sukoon: rows that were waiting get their Gemini Nano label (`classified by gemini-nano`) and stay on their rules label until then.
+- With Gemini Nano selected, scroll Reels in Instagram, then open Vera: rows that were waiting get their Gemini Nano label (`classified by gemini-nano`) and stay on their rules label until then.
 - Each reel row shows a category and `classified by` (`rules` or `gemini-nano`).
 
 **Today and streaks:**
 - Mark an action done: the streak strip fills today and the count goes up.
-- Notifications: set the phone clock to 21:29 with today not done. The "at risk" notification shows the camel. Mark an action done and the pending ones are cancelled. Reboot the phone: they are scheduled again.
+- Notifications: set the phone clock to 21:29 with today not done. The "at risk" notification shows Lumi. Mark an action done and the pending ones are cancelled. Reboot the phone: they are scheduled again.
 - Miss a day with a freeze: the streak is kept and the day shows rose. Miss with no freeze: a repair banner shows, and one action within 2 days restores the streak.
 
 **Insights:** minutes per app should be within a few minutes of Digital Wellbeing. Content categories, steps and sleep come from Health Connect; enter test data in the Health Connect app.
 
-**Steps:** Sukoon only sees steps another app shares with Health Connect.
+**Steps:** Vera only sees steps another app shares with Health Connect.
 - **Samsung phones:** in Health Connect, open App permissions, then Samsung Health, and allow Steps. Open Samsung Health once so it shares them. Check with `adb shell dumpsys package com.sec.android.app.shealth | grep WRITE_STEPS` (it should say `granted=true`).
 - Today's Steps tile, Insights and the step tasks then show the same number as Samsung Health, after a pull to refresh or reopening the app.
 - A plan task with a steps target shows "150 of 1,500 steps" under it and ticks itself once reached. A screen time limit ("under 7 hours") ticks the next time the app opens after its day ends, if the day stayed under.
@@ -98,7 +98,7 @@ adb logcat -s SukoonA11y        # native log
 
 **Breaks:**
 - Every break opens its intro first: steps to play, this round's goal and the studies. Not now stores nothing; Start starts the clock.
-- Find Suki: every hidden thing has a dark outline and can be spotted on the sand and in the sky.
+- Find Lumi: every hidden thing has a dark outline and can be spotted on the sand and in the sky.
 - Oasis Blocks: open squares, sand and placed blocks are easy to tell apart.
 
 **Offline:**
@@ -117,7 +117,7 @@ How to run them:
 - **Screenshots:** take one 1 s after every swipe. Apps ignore some synthetic swipes, so a count only counts as wrong when the screenshots show the app really moved.
 - **Counts:** read "Videos today" and "skimmed" on the Feed tab before and after; the final build cannot be read with `run-as`.
 - **Ads:** check them in the screenshots (Sponsored or Ad label) or on the Capture tab.
-- **Logs:** `adb logcat -s SukoonA11y` shows `reel app=...`, `rewatch`, `non-video screen` and `model queue recovered`.
+- **Logs:** `adb logcat -s VeraA11y` shows `reel app=...`, `rewatch`, `non-video screen` and `model queue recovered`.
 
 | ID | Case | Steps | Expected | Result, final APK, 2026-11-08 |
 |---|---|---|---|---|
@@ -131,12 +131,12 @@ How to run them:
 | C8 | Rewatch | Watch a reel, leave the app, reopen it on the same reel. Once within 15 s, once after more than 15 s | Within 15 s: one row, its watch time is both parts together (log `reel resumed`). After 15 s: stored as "Seen again", not counted twice | Not yet run with resuming (the "Seen again" case passed on TikTok and Instagram) |
 | C8b | Slow caption | Swipe to a reel whose caption loads late, watch about 2 s | One row with the whole watch time, not skimmed | Not yet run |
 | C9 | Interruption | A permission dialog or the notification shade covers the app | Capture pauses, then resumes; the same video is not counted again | Pass |
-| C10 | Removed from recents | Swipe Sukoon away, scroll Reels | Capture keeps running (badge shows) | Pass (earlier build; recents would not open through the phone's third-party launcher this time) |
+| C10 | Removed from recents | Swipe Vera away, scroll Reels | Capture keeps running (badge shows) | Pass (earlier build; recents would not open through the phone's third-party launcher this time) |
 | C11 | Restart with a model backlog | Scroll, then restart the service (reinstall, or kill the process on a test build) | `model queue recovered: N waiting, N queued again`, then each is labelled | Pass: 3 recovered after reinstall; 4 on the test build |
 | C12 | Crash during a model call | Test build: kill the process during a call, then again during the retry | `model_running`, then `model_retry`, then `model_failed`; no loop | Pass (test build) |
-| C13 | Live counts | Watch videos with Sukoon's Feed tab open afterwards | Feed number matches the log without reopening | Pass: every check matched exactly |
+| C13 | Live counts | Watch videos with Vera's Feed tab open afterwards | Feed number matches the log without reopening | Pass: every check matched exactly |
 | C14 | Daily limit | Pass the daily limit | One notification "You reached your daily limit" | Pass |
-| C15 | Model labels | Watch a few videos over 1 s with Gemini Nano selected, then open Sukoon | Each is labelled brainrot and AI-made or not once Sukoon is open; Model results on Capture shows the time per video | Not yet run with Gemini Nano (earlier passes were with models the app no longer uses) |
+| C15 | Model labels | Watch a few videos over 1 s with Gemini Nano selected, then open Vera | Each is labelled brainrot and AI-made or not once Vera is open; Model results on Capture shows the time per video | Not yet run with Gemini Nano (earlier passes were with models the app no longer uses) |
 
 Known limits:
 - **YouTube:** it sends no scroll events, so a new Short is noticed from its text 1 to 2 s after the swipe.

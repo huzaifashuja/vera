@@ -25,16 +25,16 @@ export function FaithSettings() {
       <ListGroup>
         <ListItem
           icon={BookOpen}
-          fg={color.brassInk}
-          bg={color.brassSoft}
+          fg={color.primaryInk}
+          bg={color.primarySoft}
           title={s.toggle}
           subtitle={s.toggleHint}
           toggle={{ value: settings.faithVerse, onValueChange: (v) => void setOn(v) }}
         />
         <ListItem
           icon={Info}
-          fg={color.brassInk}
-          bg={color.brassSoft}
+          fg={color.primaryInk}
+          bg={color.primarySoft}
           title={s.about}
           accessibilityLabel={`${s.about}. ${s.aboutBody}`}
           accessibilityHint={s.aboutA11yHint}

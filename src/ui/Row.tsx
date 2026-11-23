@@ -68,7 +68,7 @@ export function SwitchRow({ label, hint, value, onValueChange, disabled, accessi
         disabled={disabled}
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: color.paper3, true: color.brass }}
+        trackColor={{ false: color.paper3, true: color.primary }}
         // Off: an oud thumb on a light track (6:1 on a card), so the off state reads without colour.
         thumbColor={value ? color.surface : color.muted}
       />
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   row: { minHeight: hitTarget, paddingVertical: space.sm, justifyContent: 'center' },
   rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.rule },
   pressed: { backgroundColor: color.paper2 },
-  focus: { borderWidth: 2, borderColor: color.brass },
+  focus: { borderWidth: 2, borderColor: color.primary },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   switchText: { flex: 1, gap: space['3xs'] },
 });

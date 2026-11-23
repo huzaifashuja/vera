@@ -5,8 +5,8 @@ import type { StoredItem } from '../../modules/accessibility-reader';
 // Captured items live in the native database (they survive the app being swiped away).
 // This file only keeps the last few debug thumbnails and writes JSONL exports for sharing.
 
-const EXPORT_NAME = 'sukoon-items.jsonl';
-const THUMB_PREFIX = 'sukoon-thumb-';
+const EXPORT_NAME = 'vera-items.jsonl';
+const THUMB_PREFIX = 'vera-thumb-';
 const THUMB_COUNT = 5;
 
 function getThumbFile(index: number): File {
@@ -79,7 +79,7 @@ export async function createThumbnailsZip(): Promise<string | null> {
   if (added === 0) return null;
 
   const zipBytes = await zip.generateAsync({ type: 'uint8array' });
-  const out = new File(Paths.cache, 'sukoon-thumbs.zip');
+  const out = new File(Paths.cache, 'vera-thumbs.zip');
   if (out.exists) out.delete();
   out.create();
   await out.write(zipBytes);

@@ -97,7 +97,7 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
       ) : state === 'unsupported' ? (
         <Card tone="sunk">
           <View style={styles.banner}>
-            <IconBadge icon={ShieldCheck} fg={color.brassInk} bg={color.brassSoft} size={40} />
+            <IconBadge icon={ShieldCheck} fg={color.primaryInk} bg={color.primarySoft} size={40} />
             <View style={styles.bannerText}>
               <Heading level={3}>{t.setup.model.unsupportedTitle}</Heading>
               <Body tone="ink2">{t.setup.model.unsupportedBody}</Body>
@@ -107,7 +107,7 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
       ) : state === 'ready' ? (
         <Card tone="sunk">
           <View style={styles.banner}>
-            <IconBadge icon={CheckCircle2} fg={color.brassInk} bg={color.brassSoft} size={40} />
+            <IconBadge icon={CheckCircle2} fg={color.primaryInk} bg={color.primarySoft} size={40} />
             <View style={styles.bannerText}>
               <Heading level={3}>{t.setup.model.readyTitle}</Heading>
               <Body tone="ink2">{t.setup.model.readyBody}</Body>
@@ -135,9 +135,9 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
             </View>
           </Card>
           {state === 'error' || error ? (
-            <Card tone="rose" flat>
+            <Card tone="accent" flat>
               <View style={styles.banner}>
-                <IconBadge icon={TriangleAlert} fg={color.night} bg={color.rose} size={40} />
+                <IconBadge icon={TriangleAlert} fg={color.night} bg={color.accent} size={40} />
                 <View style={styles.bannerText}>
                   <Heading level={3}>{t.setup.model.failedTitle}</Heading>
                   <Body tone="ink2">

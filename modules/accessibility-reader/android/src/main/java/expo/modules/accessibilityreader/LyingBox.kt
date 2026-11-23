@@ -21,7 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * The lying-down check-in box (LyingWindows): sleepy Suki over the feed once the session's minutes
+ * The lying-down check-in box (LyingWindows): sleepy Lumi over the feed once the session's minutes
  * watched lying down reach the night limit (21:00 to 06:00) or the wind-down limit (the hour before
  * the usual bedtime). It counts any videos, so there is no brainrot wording here; the brainrot box
  * (BrainrotBox) is a separate check-in. The layout is the brainrot box's, so the two read as one family.
@@ -33,8 +33,8 @@ object LyingBox {
   fun title(window: String) = if (window == LyingWindows.NIGHT) "Time to wind down?" else "Bedtime is coming up"
 
   fun body(window: String, minutes: Int) =
-    if (window == LyingWindows.NIGHT) "Suki here. About $minutes minutes of videos lying down tonight."
-    else "Suki here. About $minutes minutes of videos lying down, and your usual bedtime is in under an hour."
+    if (window == LyingWindows.NIGHT) "Lumi here. About $minutes minutes of videos lying down tonight."
+    else "Lumi here. About $minutes minutes of videos lying down, and your usual bedtime is in under an hour."
 
   fun limitLine(window: String, limit: Int) =
     if (window == LyingWindows.NIGHT) "Your limit is $limit minutes lying down at night."
@@ -46,13 +46,15 @@ object LyingBox {
   private const val NIGHT_SOURCE = "Kheirinejad and others, Personal and Ubiquitous Computing 2022."
   private const val WINDDOWN_WHY = "A few calm minutes before bed can make settling down easier. Keep watching is fine too."
 
-  private const val INK = 0xFF2C241B.toInt()
-  private const val INK2 = 0xFF4A3F33.toInt()
-  private const val MUTED = 0xFF6B5F52.toInt()
-  private const val SURFACE = 0xFFFFFCF8.toInt()
-  private const val BRASS = 0xFFB4905A.toInt()
-  private const val BRASS_INK = 0xFF7A5A2B.toInt()
-  private const val SCRIM = 0xB32C241B.toInt()
+  // Vera palette, as in src/theme.ts.
+  private const val INK = 0xFF152920.toInt() // Deep Charcoal
+  private const val INK2 = 0xFF2B4036.toInt()
+  private const val MUTED = 0xFF4A5D54.toInt() // Muted Pine
+  private const val SURFACE = 0xFFFFFFFF.toInt()
+  private const val PRIMARY = 0xFF1B4332.toInt() // Deep Forest Green
+  private const val PRIMARY_INK = 0xFF1B4332.toInt()
+  private const val ON_PRIMARY = 0xFFF9FBF9.toInt() // Pure Linen
+  private const val SCRIM = 0xB3152920.toInt()
 
   private val main = Handler(Looper.getMainLooper())
   private var shown: View? = null
@@ -60,7 +62,7 @@ object LyingBox {
   private var shownWindow: String? = null
 
   /**
-   * Opens the box for [window] (NIGHT or WINDDOWN) if Sukoon's accessibility service is running
+   * Opens the box for [window] (NIGHT or WINDDOWN) if Vera's accessibility service is running
    * and a target app is in front. Returns false when it cannot, so the caller sends a notification.
    */
   fun show(ctx: Context, window: String, minutes: Int, limit: Int, force: Boolean = false, onFailed: () -> Unit = {}): Boolean {
@@ -106,10 +108,10 @@ object LyingBox {
     }
   }
 
-  /** sukoon://break/breathe (App.tsx linking, Break: 'break/:id'). False when it could not open. */
+  /** vera://break/breathe (App.tsx linking, Break: 'break/:id'). False when it could not open. */
   private fun openBreathe(ctx: Context): Boolean = try {
     ctx.startActivity(
-      Intent(Intent.ACTION_VIEW, Uri.parse("sukoon://break/breathe?trigger=box"))
+      Intent(Intent.ACTION_VIEW, Uri.parse("vera://break/breathe?trigger=box"))
         .setPackage(ctx.packageName)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     )
@@ -132,9 +134,9 @@ object LyingBox {
         setLineSpacing(0f, 1.25f)
       }
 
-    val camel = ImageView(service).apply {
-      // Sleepy Suki, round with a brass ring like her avatar in the app.
-      setImageBitmap(Suki.face(service, R.drawable.mascot_sleepy))
+    val mascot = ImageView(service).apply {
+      // Sleepy Lumi, round with a sage ring like the avatar in the app.
+      setImageBitmap(Lumi.face(service, R.drawable.mascot_sleepy))
       scaleType = ImageView.ScaleType.FIT_CENTER
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -151,13 +153,13 @@ object LyingBox {
       isAllCaps = false
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
       typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-      setTextColor(if (primary) INK else BRASS_INK)
+      setTextColor(if (primary) ON_PRIMARY else PRIMARY_INK)
       minHeight = dp(48)
       minimumHeight = dp(48)
       stateListAnimator = null
       background = GradientDrawable().apply {
         cornerRadius = dp(24).toFloat()
-        if (primary) setColor(BRASS) else setColor(0)
+        if (primary) setColor(PRIMARY) else setColor(0)
       }
       setOnClickListener { onClick() }
     }
@@ -178,7 +180,7 @@ object LyingBox {
       Diagnostics.log("lying box ($window): wind down")
       close()
       // Breathe directly, not a game; the break hub if that link fails, else the home screen.
-      if (!openBreathe(service) && !Suki.openBreaks(service, "box")) {
+      if (!openBreathe(service) && !Lumi.openBreaks(service, "box")) {
         service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
       }
     }
@@ -196,7 +198,7 @@ object LyingBox {
       }
       elevation = dp(8).toFloat()
       fun gap(v: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(v) }
-      addView(camel, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+      addView(mascot, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER_HORIZONTAL })
       addView(title, gap(12))
       addView(level, gap(8))
       addView(limitText, gap(4))

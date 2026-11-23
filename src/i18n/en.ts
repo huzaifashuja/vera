@@ -117,8 +117,8 @@ export const en = {
   },
 
   mascot: {
-    /** The camel companion. Notifications and tips speak as her. */
-    name: 'Suki',
+    /** The red panda companion. Notifications and tips speak as her. */
+    name: 'Lumi',
   },
 
   tabs: {
@@ -131,7 +131,7 @@ export const en = {
 
   editGoals: {
     title: 'Your goals',
-    body: 'Pick what Sukoon plans for. Changes shape your next plan; today stays as it is.',
+    body: 'Pick what Vera plans for. Changes shape your next plan; today stays as it is.',
     save: 'Save goals',
     cancel: 'Cancel',
   },
@@ -149,7 +149,7 @@ export const en = {
     limits: 'Daily limits',
     limitsHint: 'Instagram, YouTube and TikTok count together.',
     recent: 'Recent check-ins',
-    recentEmpty: 'None in the last 7 days. When Sukoon checks in, it shows up here.',
+    recentEmpty: 'None in the last 7 days. When Vera checks in, it shows up here.',
     recentLabels: {
       brainrot: 'Brainrot loops',
       low_mood: 'Low mood content',
@@ -177,7 +177,7 @@ export const en = {
     stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
     scalePoint: (n: number, total: number) => `${n} of ${total}`,
     welcome: {
-      appName: 'Sukoon',
+      appName: 'Vera',
       promise: 'Small steps, kept calm',
       mascotHello: 'Hi. I am here to cheer you on.',
       mascotDetail: 'I will only nudge you when your streak needs it.',
@@ -187,7 +187,7 @@ export const en = {
         'Your videos are sorted on this phone and stay there',
       ],
       title: 'Small steps, kept calm',
-      body: 'Sukoon turns your goals into one small action a day and keeps your streak gentle when life gets busy.',
+      body: 'Vera turns your goals into one small action a day and keeps your streak gentle when life gets busy.',
       cta: 'Get started',
     },
     goals: {
@@ -197,7 +197,7 @@ export const en = {
     },
     baseline: {
       title: 'Where are you starting from?',
-      body: 'A few quick questions so Sukoon can set realistic starting points. Your answers are sent with your daily totals to write your plan.',
+      body: 'A few quick questions so Vera can set realistic starting points. Your answers are sent with your daily totals to write your plan.',
       needAll: 'Answer each question to continue.',
 
       screenTimeHours: 'On a typical day, how many hours do you spend on short-video apps?',
@@ -265,7 +265,7 @@ export const en = {
     },
     readiness: {
       title: 'How ready do you feel?',
-      body: 'There are no wrong answers. This helps Sukoon set the right pace for you.',
+      body: 'There are no wrong answers. This helps Vera set the right pace for you.',
       needAll: 'Answer each question to continue.',
 
       stageTitle: 'Thinking about your goals, which fits best right now?',
@@ -291,7 +291,7 @@ export const en = {
     },
     model: {
       title: 'Setting up your private model',
-      body: 'Gemini Nano, the small Google model built into Android, runs on this phone to sort the videos you watch. Nothing you watch leaves the phone. It labels videos when you open Sukoon.',
+      body: 'Gemini Nano, the small Google model built into Android, runs on this phone to sort the videos you watch. Nothing you watch leaves the phone. It labels videos when you open Vera.',
       progress: (done: string, total: string) => `${done} of ${total} GB`,
       progressUnknown: 'Waiting to start',
       wifiOnly: 'Download on Wi-Fi only',
@@ -303,11 +303,11 @@ export const en = {
       resume: 'Resume',
       retry: 'Try again',
       skip: 'Continue without it',
-      skipHint: 'Sukoon will sort videos with simple rules instead. You can get the model later in Settings, under Capture and model.',
+      skipHint: 'Vera will sort videos with simple rules instead. You can get the model later in Settings, under Capture and model.',
       readyTitle: 'Your private model is ready',
       readyBody: 'Videos will be sorted on this phone.',
       unsupportedTitle: 'Rules mode on this phone',
-      unsupportedBody: 'This phone does not have Gemini Nano yet. Sukoon will sort videos with simple rules instead, still on this phone.',
+      unsupportedBody: 'This phone does not have Gemini Nano yet. Vera will sort videos with simple rules instead, still on this phone.',
       failedTitle: 'The download stopped',
       failedBody: (reason: string) => `${reason} Check the connection and try again, or continue without it.`,
       failedUnknown: 'The model could not be downloaded.',
@@ -324,12 +324,12 @@ export const en = {
       summary: (done: number, total: number) => `${done} of ${total} allowed`,
       accessibility: {
         title: 'Accessibility service',
-        body: 'Lets Sukoon read captions in the video apps you choose. It does not read messages, passwords or other apps.',
+        body: 'Lets Vera read captions in the video apps you choose. It does not read messages, passwords or other apps.',
         action: 'Open accessibility settings',
       },
       usage: {
         title: 'Usage access',
-        body: 'Lets Sukoon count minutes and opens per app, so Insights shows your real screen time.',
+        body: 'Lets Vera count minutes and opens per app, so Insights shows your real screen time.',
         action: 'Open usage access',
       },
       health: {
@@ -347,14 +347,14 @@ export const en = {
       },
       battery: {
         title: 'Background running',
-        body: 'Stops the phone from putting Sukoon to sleep while you scroll, and keeps the model download going when you leave the app.',
+        body: 'Stops the phone from putting Vera to sleep while you scroll, and keeps the model download going when you leave the app.',
         action: 'Allow background running',
         samsung:
-          'On Samsung phones also open Settings, Battery, Background usage limits, and take Sukoon out of Sleeping apps.',
+          'On Samsung phones also open Settings, Battery, Background usage limits, and take Vera out of Sleeping apps.',
       },
     },
     apps: {
-      title: 'Which apps should Sukoon read?',
+      title: 'Which apps should Vera read?',
       body: 'Switch off any you do not want read. You can change this any time.',
       finish: 'Finish setup',
       hints: {
@@ -448,13 +448,13 @@ export const en = {
     stepsNotShared: 'No app is sharing steps',
     stepsNotSharedHint: 'Opens Health Connect, where you can let your step app share steps',
     brainrotTile: 'Brainrot today',
-    breakRow: 'Take a break with Suki',
+    breakRow: 'Take a break with Lumi',
     breakRowHint: 'A short reset, picked for this moment.',
     breaks: {
-      title: 'Breaks with Suki',
+      title: 'Breaks with Lumi',
       all: 'All breaks',
       pick: (reason: string | null, minutes: number, level: number) =>
-        `Suki's pick${reason ? `: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : ''}. ${minutes} min, level ${level}.`,
+        `Lumi's pick${reason ? `: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : ''}. ${minutes} min, level ${level}.`,
       otherA11y: (name: string, level: number) => `${name}, level ${level}`,
     },
     brainrotCaption: (n: number) => `${n} brainrot ${n === 1 ? 'video' : 'videos'}`,
@@ -517,7 +517,7 @@ export const en = {
       50: 'Fifty days. That is a lot of small decisions.',
     } as Record<number, string>,
     emptyTitle: 'No actions yet',
-    emptyBody: 'Pick a goal and Sukoon will plan a few small actions for today.',
+    emptyBody: 'Pick a goal and Vera will plan a few small actions for today.',
     emptyBodyGoals: 'Your plan for today has not arrived yet. Pull down to try again, or change your goals.',
     emptyAction: 'Choose goals',
     errorTitle: 'Could not load today',
@@ -528,7 +528,7 @@ export const en = {
 
   reelLimit: {
     section: 'Daily video limit',
-    hint: 'Reels, Shorts and TikToks count together. Sukoon tells you when you get close and when you reach it.',
+    hint: 'Reels, Shorts and TikToks count together. Vera tells you when you get close and when you reach it.',
     label: 'Videos per day',
     off: 'Off',
     offHint: 'No limit set.',
@@ -578,9 +578,9 @@ export const en = {
       brainrot_minutes: () => 'Then the check-in box opens.',
       long_session_minutes: () => 'A note after this long in one session.',
       late_night_minutes: () => 'A note after this long scrolling after 23:00.',
-      in_bed_minutes: () => '21:00 to 06:00. Suki opens a wind-down box after this long lying down.',
+      in_bed_minutes: () => '21:00 to 06:00. Lumi opens a wind-down box after this long lying down.',
       winddown_minutes: () => 'The hour before your usual bedtime, if it starts before 21:00. Then the same box.',
-      lying_day_minutes: () => 'Any other time. Then Suki suggests sitting up to stretch.',
+      lying_day_minutes: () => 'Any other time. Then Lumi suggests sitting up to stretch.',
     } as Record<string, (pct: number) => string>,
     fromPlan: 'Set by your plan today.',
     fromYou: 'Set by you.',
@@ -617,6 +617,24 @@ export const en = {
     neutralMinutes: (m: number) => `${m} min felt neutral`,
     upliftingShare: (pct: number) => `${pct}% of watched minutes felt uplifting`,
     checkInsSent: (n: number) => `Check-ins sent this week: ${n}`,
+    lens: {
+      title: 'What your feed was made of',
+      hint: 'Videos from the last 7 days, sorted on this phone. One video can have more than one label.',
+      empty: 'Nothing yet. Once you watch some videos, this shows how many were ads, clickbait or pushing you to buy.',
+      names: {
+        positive: 'Left you feeling good',
+        negative: 'Left you feeling worse',
+        informational: 'Taught or informed you',
+        ad: 'Ads and paid promotion',
+        clickbait: 'Clickbait',
+        shopping: 'Pushing you to buy',
+      },
+      count: (n: number) => `${n} ${plural(n, 'video', 'videos')}`,
+      a11y: (name: string, n: number, total: number) =>
+        total > 0 ? `${name}: ${n} of ${total} videos` : `${name}: ${n} ${plural(n, 'video', 'videos')}`,
+      share: (pct: number) => `At least ${pct}% of the videos you watched were selling something or paid to be there.`,
+      how: 'Gemini Nano labels each video on this phone when you open Vera. Until then, or on phones without it, simple keyword rules give a first guess.',
+    },
     brainrot: {
       title: 'Brainrot level',
       hint: 'Brainrot and AI-made clips, sorted on this phone.',
@@ -666,11 +684,11 @@ export const en = {
     noHealthAction: 'Connect Health Connect',
     stepsNotSharedTitle: 'No app is sharing steps',
     stepsNotSharedBody:
-      'Sukoon reads the steps other apps share with Health Connect, and none have been shared for 3 days. In Health Connect, open App permissions, choose Samsung Health or your step app, and allow Steps. Then open that app once so it shares them.',
+      'Vera reads the steps other apps share with Health Connect, and none have been shared for 3 days. In Health Connect, open App permissions, choose Samsung Health or your step app, and allow Steps. Then open that app once so it shares them.',
     stepsNotSharedAction: 'Open Health Connect',
     healthSyncing: 'Reading your health data',
     errorTitle: 'Could not load insights',
-    errorBody: 'Reading usage from the phone failed. Check that Sukoon is allowed to run and try again.',
+    errorBody: 'Reading usage from the phone failed. Check that Vera is allowed to run and try again.',
     noSourcesBody: 'Every data source is off. Turn one on in Settings and your week appears here.',
     noSourcesAction: 'Open Settings',
     weekLabel: 'Screen time',
@@ -719,6 +737,15 @@ export const en = {
     title: 'Capture',
     notVideo: 'Not a video, not counted',
     aiGenerated: 'AI-generated',
+    /** Content signal chips on a captured video (short; the Insights names are longer). */
+    signal: {
+      positive: 'Positive',
+      negative: 'Negative',
+      informational: 'Informational',
+      ad: 'Ad',
+      clickbait: 'Clickbait',
+      shopping: 'Shopping push',
+    },
     skimmed: 'Skimmed',
     decidedBy: 'Decided by',
     signalsFound: 'Signals found',
@@ -767,13 +794,13 @@ export const en = {
     idle: 'idle',
     shots: (ok: number, failed: number) => `${ok} ok, ${failed} failed`,
     reelsSaved: (run: number, stored: number) => `${run} this run, ${stored} stored`,
-    batteryOff: 'Off for Sukoon',
+    batteryOff: 'Off for Vera',
     batteryOn: 'On (may stop capture)',
     allowBackground: 'Allow running in background',
     samsungTitle: 'On Samsung phones',
     samsung1:
-      '1. After installing a new build, turn the Sukoon accessibility service off and on again. Screenshot access only applies after that.',
-    samsung2: '2. Settings, Battery, Background usage limits: take Sukoon out of Sleeping apps.',
+      '1. After installing a new build, turn the Vera accessibility service off and on again. Screenshot access only applies after that.',
+    samsung2: '2. Settings, Battery, Background usage limits: take Vera out of Sleeping apps.',
     samsung3: '3. Allow running in background with the button above.',
     model: 'On-device model',
     classifier: {
@@ -784,7 +811,7 @@ export const en = {
       names: { nano: 'Gemini Nano', rules: 'Rules' },
       sizes: { nano: 'Downloaded by Android' },
       hints: {
-        nano: 'Reads a screenshot and the text, on this phone only. Labels videos when you open Sukoon.',
+        nano: 'Reads a screenshot and the text, on this phone only. Labels videos when you open Vera.',
         rules: 'Keywords only. Nothing to download. Used on phones without Gemini Nano.',
       },
     },
@@ -811,7 +838,7 @@ export const en = {
     yourData: 'Captured data',
     deletedMsg: 'Captured data deleted.',
     sharingOff: 'Sharing is not available on this phone.',
-    noThumbs: 'No thumbnails yet. Scroll a target app with Sukoon open.',
+    noThumbs: 'No thumbnails yet. Scroll a target app with Vera open.',
     failed: (e: string) => `That did not work: ${e}`,
     recent: 'Recent reels',
     emptyTitle: 'Nothing captured yet',
@@ -879,7 +906,7 @@ export const en = {
   settings: {
     title: 'Settings',
     captureRow: 'Capture and model',
-    captureRowHint: 'What Sukoon reads, the on-device model and recent captures.',
+    captureRowHint: 'What Vera reads, the on-device model and recent captures.',
     reminders: 'Reminders',
     reminderTime: 'Reminder time',
     reminderAuto: 'Follow my usual time',
@@ -899,7 +926,7 @@ export const en = {
       reengage: 'Gentle check-in after a break',
     },
     goals: 'Your goals',
-    goalsHint: 'Pick the behaviours Sukoon plans for.',
+    goalsHint: 'Pick the behaviours Vera plans for.',
     kicker: 'Reminders, data and privacy',
     dataSources: 'Data sources',
     sourceLabels: {
@@ -925,11 +952,11 @@ export const en = {
     privacyGemini:
       'Plans are written with Gemini on its free tier. Google may use what is sent there to improve its models.',
     cloud: 'Cloud plan',
-    cloudOff: 'Not connected. Sukoon uses the starter plan on this phone.',
+    cloudOff: 'Not connected. Vera uses the starter plan on this phone.',
     cloudOn: 'Connected. Daily totals and your answers from setup are sent once a day.',
     account: 'Account',
     signedInAs: (email: string) => `Signed in as ${email}`,
-    guestLabel: 'You are using Sukoon as a guest.',
+    guestLabel: 'You are using Vera as a guest.',
     saveProgress: 'Save your progress',
     saveProgressBody: 'Add an email so your goals and plans come back on a new phone.',
     guestLogOutBody: 'A guest profile cannot be brought back after you leave it.',
@@ -949,7 +976,7 @@ export const en = {
     logOutNotSaved: 'Your latest progress could not be saved to your account. Connect to the internet and try again.',
     logOutFailed: 'Some data on this phone could not be cleared. Try again.',
     deleteAccountTitle: 'Delete account',
-    deleteAccountBody: 'Deletes your account and everything saved in it, and clears what Sukoon saved on this phone.',
+    deleteAccountBody: 'Deletes your account and everything saved in it, and clears what Vera saved on this phone.',
     deleteAccountConfirmBody: 'This cannot be undone. Your account, plans and daily totals are deleted for good.',
     deleteAccountConfirm: 'Yes, delete my account',
     deletingAccount: 'Deleting',
@@ -959,7 +986,7 @@ export const en = {
       'Removes your actions, streak, health summaries and settings from this phone, deletes captured data and the model, and signs out of the cloud.',
     deleteAction: 'Delete everything',
     deleteConfirm: 'Yes, delete everything',
-    deleteConfirmBody: 'This cannot be undone. Sukoon will return to setup.',
+    deleteConfirmBody: 'This cannot be undone. Vera will return to setup.',
     deleting: 'Deleting',
     deleteFailed: 'Some data could not be deleted. Try again.',
     timeA11y: (label: string, time: string) => `${label}, ${time}`,
@@ -970,7 +997,7 @@ export const en = {
   },
 
   notifications: {
-    appTitle: 'Sukoon',
+    appTitle: 'Vera',
     reminderBody: (title: string) => `${title}.`,
     reminderGeneric: 'One small action keeps it going.',
     atRiskBody: (title: string | null) => (title ? `${title} keeps it going.` : 'One small action keeps it going.'),
@@ -1114,7 +1141,7 @@ export const en = {
   breaks,
   /** The opt-in daily Quran verse (src/i18n/faith.ts; verse text is in src/faith/verses.ts). */
   faith,
-  /** The first-time guide, Suki shows each tab once (src/i18n/guide.ts). */
+  /** The first-time guide, Lumi shows each tab once (src/i18n/guide.ts). */
   guide,
 } as const;
 

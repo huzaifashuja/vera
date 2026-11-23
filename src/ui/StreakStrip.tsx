@@ -22,13 +22,13 @@ function Mark({ day }: { day: StripDay }) {
     case 'done':
       return (
         <View style={[styles.mark, styles.done]}>
-          <Check size={13} color={color.onBrass} strokeWidth={2.5} />
+          <Check size={13} color={color.onPrimary} strokeWidth={2.5} />
         </View>
       );
     case 'freeze':
       return (
         <View style={[styles.mark, styles.freeze]}>
-          <Snowflake size={13} color={color.onRose} strokeWidth={2.5} />
+          <Snowflake size={13} color={color.onAccent} strokeWidth={2.5} />
         </View>
       );
     case 'repaired':
@@ -40,7 +40,7 @@ function Mark({ day }: { day: StripDay }) {
         <View style={[styles.mark, styles.ring]}>
           {day.done ? (
             <View style={styles.ringFill}>
-              <Check size={11} color={color.onBrass} strokeWidth={2.5} />
+              <Check size={11} color={color.onPrimary} strokeWidth={2.5} />
             </View>
           ) : null}
         </View>
@@ -53,8 +53,8 @@ function Mark({ day }: { day: StripDay }) {
 }
 
 /**
- * The signature object: 14 days on a hairline. Done is brass, a freeze is rose, a repaired
- * day is a rose outline, today is ringed. Missed days stay visible and are never crossed out.
+ * The signature object: 14 days on a hairline. Done is forest, a freeze is coral, a repaired
+ * day is a coral outline, today is ringed. Missed days stay visible and are never crossed out.
  */
 export function StreakStrip({ days }: { days: StripDay[] }) {
   const summary = days.map((d) => `${d.day}, ${describe(d)}`).join('. ');
@@ -88,18 +88,18 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   cell: { flex: 1, alignItems: 'center', gap: space['2xs'] },
   mark: { width: mark, height: mark, borderRadius: mark / 2, alignItems: 'center', justifyContent: 'center' },
-  done: { backgroundColor: color.brass },
-  freeze: { backgroundColor: color.rose },
-  repaired: { borderWidth: 2, borderColor: color.roseInk, backgroundColor: color.paper },
+  done: { backgroundColor: color.primary },
+  freeze: { backgroundColor: color.accent },
+  repaired: { borderWidth: 2, borderColor: color.accentInk, backgroundColor: color.paper },
   missed: { borderWidth: 1.5, borderColor: color.muted, backgroundColor: color.paper },
   future: { borderWidth: 1, borderStyle: 'dashed', borderColor: color.muted, backgroundColor: color.paper },
   before: { width: 4, height: 4, borderRadius: 2, marginVertical: mark / 2 - 2, backgroundColor: color.rule },
-  ring: { borderWidth: 2, borderColor: color.brassInk, backgroundColor: color.paper },
+  ring: { borderWidth: 2, borderColor: color.primaryInk, backgroundColor: color.paper },
   ringFill: {
     width: mark - 8,
     height: mark - 8,
     borderRadius: (mark - 8) / 2,
-    backgroundColor: color.brass,
+    backgroundColor: color.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

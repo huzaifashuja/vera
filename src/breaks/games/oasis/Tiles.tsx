@@ -13,7 +13,7 @@ export type TileKind = 'empty' | 'sand' | 'block';
 export const SETTLE = { damping: 16, stiffness: 240, mass: 0.7 } as const;
 
 /**
- * One square. Sand carries a fine dune line, a block a brass face with a lighter top edge.
+ * One square. Sand carries a fine dune line, a block a forest face with a lighter top edge.
  * `settle` plays a short springy landing when the square first appears.
  */
 export const Tile = memo(function Tile({ kind, size, settle = false }: { kind: TileKind; size: number; settle?: boolean }) {
@@ -54,5 +54,5 @@ const styles = StyleSheet.create({
 const tileStyle = StyleSheet.create({
   empty: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.rule },
   sand: { backgroundColor: color.sandFill, borderWidth: 1.5, borderColor: color.sandEdge },
-  block: { backgroundColor: color.brass, borderWidth: 1.5, borderColor: color.brassInk, borderTopColor: color.brassGlow },
+  block: { backgroundColor: color.primary, borderWidth: 1.5, borderColor: color.primaryInk, borderTopColor: color.primaryGlow },
 });

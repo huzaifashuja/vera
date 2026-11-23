@@ -6,7 +6,7 @@ import { Aurora } from './Atmosphere';
 
 let next = 0;
 
-/** A Deep Oud hero card lit by soft brass and rose light, with fine dune lines. */
+/** A Deep Charcoal hero card lit by soft forest and coral light, with fine hill lines. */
 export function NightCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [id] = useState(() => `night${next++}`);

@@ -18,8 +18,8 @@ export function hasBreakVerse(game: BreakId, faithVerse: boolean): boolean {
 }
 
 /**
- * A small calm verse after Breathe with Suki or the stretch break, only when the user chose verses.
- * It sits at the top of the result, right under Suki's line, and fades in before the result card.
+ * A small calm verse after Breathe with Lumi or the stretch break, only when the user chose verses.
+ * It sits at the top of the result, right under Lumi's line, and fades in before the result card.
  */
 export function BreakVerse({ game }: { game: BreakId }) {
   const { settings } = useApp();

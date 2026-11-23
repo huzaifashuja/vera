@@ -236,7 +236,7 @@ export type FindRound = {
   /** Scene layout: dunes (heights 0..1 across the width) and palms (x positions). */
   dunes: number[];
   palms: number[];
-  /** What to find, in a 100 x 150 scene. Suki is always one of them. */
+  /** What to find, in a 100 x 150 scene. Lumi is always one of them. */
   items: HiddenItem[];
 };
 

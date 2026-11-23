@@ -58,7 +58,7 @@ function GoalTile({ behavior, selected, onToggle }: { behavior: Behavior; select
         <IconBadge icon={Icon} fg={tint.fg} bg={selected ? color.surface : tint.bg} size={40} />
         {selected ? (
           <View style={styles.check}>
-            <Check size={14} color={color.onBrass} strokeWidth={3} />
+            <Check size={14} color={color.onPrimary} strokeWidth={3} />
           </View>
         ) : null}
       </View>
@@ -78,13 +78,13 @@ const styles = StyleSheet.create({
   cell: { flex: 1 },
   tile: { minHeight: 132, gap: space['2xs'], borderWidth: 2 },
   tileOff: { borderColor: 'transparent' },
-  tileOn: { backgroundColor: color.brassSoft, borderColor: color.brass },
+  tileOn: { backgroundColor: color.primarySoft, borderColor: color.primary },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: space.xs },
   check: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: color.brass,
+    backgroundColor: color.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

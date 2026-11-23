@@ -3,8 +3,8 @@ import type { ReasonKey, STRETCHES } from '../breaks/engine';
 import { breaksGames } from './breaksGames';
 
 /**
- * Strings for the breaks: the hub where Suki suggests one, the shared play and result screens,
- * Breathe with Suki and the stretch break. Same rules as en.ts: sentence case, no exclamation
+ * Strings for the breaks: the hub where Lumi suggests one, the shared play and result screens,
+ * Breathe with Lumi and the stretch break. Same rules as en.ts: sentence case, no exclamation
  * marks, no emoji, no em dashes, no joined-dot strings, never a "brain training" claim.
  */
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -20,10 +20,10 @@ export const breaks = {
 
   /** Every break by id: its name and one short line about what you do. */
   names: {
-    oasis_blocks: { title: breaksGames.oasis.title, about: 'Fit blocks into the sand and clear rows.' },
-    breathe: { title: 'Breathe with Suki', about: 'Slow breaths in time with a glowing sphere.' },
+    oasis_blocks: { title: breaksGames.oasis.title, about: 'Fit blocks onto the moss and clear rows.' },
+    breathe: { title: 'Breathe with Lumi', about: 'Slow breaths in time with a glowing sphere.' },
     stretch: { title: 'Stretch break', about: 'Three gentle stretches you can do where you are.' },
-    find_suki: { title: breaksGames.find.title, about: 'Look over a calm desert scene and spot Suki.' },
+    find_suki: { title: breaksGames.find.title, about: 'Look over a calm forest valley and spot Lumi.' },
   } satisfies Record<BreakId, { title: string; about: string }>,
 
   /** Why a break is suggested, from the engine's reasons. The number is always measured. */
@@ -49,14 +49,14 @@ export const breaks = {
     recentTitle: 'Your recent breaks',
     recentRow: (level: number, finished: boolean, when: string) =>
       `${finished ? 'Finished' : 'Stopped early'} at level ${level}, ${when}.`,
-    /** What Suki says, by the break she picked. */
+    /** What Lumi says, by the break Lumi picked. */
     suki: {
       oasis_blocks: 'How about a small puzzle for a few minutes? Then see how the pull to scroll feels.',
       breathe: 'Let us slow down together for a couple of minutes.',
       stretch: 'How about a quick stretch, right where you are?',
-      find_suki: 'Rest your eyes on a calm desert scene. I am hiding somewhere in it.',
+      find_suki: 'Rest your eyes on a calm forest valley. I am hiding somewhere in it.',
     } satisfies Record<BreakId, string>,
-    sukiLabel: 'Suki picked this one',
+    sukiLabel: 'Lumi picked this one',
     noReason: 'A short break to reset after scrolling',
     minutes,
     level: (n: number) => `Level ${n}`,
@@ -65,7 +65,7 @@ export const breaks = {
     another: 'Try another',
     rowMeta: (n: number, level: number) => `${minutes(n)}, level ${level}`,
     rowHint: 'Starts this break',
-    loading: 'Suki is picking a break',
+    loading: 'Lumi is picking a break',
     errorTitle: 'Breaks did not load',
     errorBody: 'Something went wrong reading your data. Try again in a moment.',
     retry: 'Try again',
@@ -93,9 +93,9 @@ export const breaks = {
     steps: {
       oasis_blocks: [
         'Drag a block from the tray onto the board, or tap a block and then tap a spot for it.',
-        'Fill a whole row or column and it washes away.',
+        'Fill a whole row or column and it clears away.',
         'You get three blocks at a time. New ones come once all three are placed.',
-        'If nothing fits, a breeze moves some old sand away so you can keep going.',
+        'If nothing fits, a breeze clears some old moss away so you can keep going.',
       ],
       breathe: [
         'Sit or lie down comfortably and let your shoulders drop.',
@@ -108,14 +108,14 @@ export const breaks = {
         'Move slowly and stop if anything hurts. Skip any stretch that does not suit you.',
       ],
       find_suki: [
-        'Look slowly over the desert scene. Suki and a few small things are tucked into it, each with a dark outline.',
+        'Look slowly over the valley. Lumi and a few small things are tucked into it, each with a dark outline.',
         'Tap a thing when you spot it. The list under the scene shows what is left to find.',
-        'A wrong tap costs nothing. If nothing is found for a while, Suki whispers a hint.',
+        'A wrong tap costs nothing. If nothing is found for a while, Lumi whispers a hint.',
       ],
     } satisfies Record<BreakId, readonly string[]>,
     goal: {
       oasis_blocks: (lines: number, time: string) => `Clear ${lines} ${plural(lines, 'line', 'lines')} within ${time}.`,
-      find_suki: (n: number, time: string) => `Find ${n} ${plural(n, 'thing', 'things')}, Suki among them, within ${time}.`,
+      find_suki: (n: number, time: string) => `Find ${n} ${plural(n, 'thing', 'things')}, Lumi among them, within ${time}.`,
       breathe: (n: number, inS: number, outS: number, time: string) =>
         `${n} slow ${plural(n, 'breath', 'breaths')}, ${seconds(inS)} in and ${seconds(outS)} out. About ${time}.`,
       /** `names` is already a list in words ("neck tilt, reach up and side bend"). */
@@ -136,10 +136,10 @@ export const breaks = {
   result: {
     /** Warm one-liners, picked by the round's seed so they vary. */
     done: {
-      oasis_blocks: ['Nice work. Your thumbs had a different job for a while.', 'Good puzzling. The sand looks tidier now.'],
+      oasis_blocks: ['Nice work. Your thumbs had a different job for a while.', 'Good puzzling. The moss looks tidier now.'],
       breathe: ['That was calm. Take it with you.', 'Lovely slow breathing.'],
       stretch: ['That is better. Shoulders down, chin up.', 'Good stretching. Your body had a moment too.'],
-      find_suki: ['A calm minute in the desert. Thanks for looking.', 'Good eyes. Thanks for keeping me company.'],
+      find_suki: ['A calm minute in the valley. Thanks for looking.', 'Good eyes. Thanks for keeping me company.'],
     } satisfies Record<BreakId, readonly string[]>,
     quit: [
       'Stopping is fine. You still stepped away from the feed.',
@@ -167,7 +167,7 @@ export const breaks = {
   },
 
   breathe: {
-    title: 'Breathe with Suki',
+    title: 'Breathe with Lumi',
     ready: 'Get comfortable',
     in: 'Breathe in',
     out: 'Breathe out',

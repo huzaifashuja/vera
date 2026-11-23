@@ -1,4 +1,4 @@
-# Sukoon (resume-poc)
+# Vera (resume-poc, formerly Sukoon)
 
 ## What this is
 Hackathon app for sustaining healthy behaviours. It grew out of a POC that checked whether an Android AccessibilityService can read captions and titles from TikTok, Instagram and YouTube, with screenshot OCR as backup. Full plan: `C:\Users\PC\.claude\plans\pasted-content-id-f4cd-deep-oud-hashed-hamming.md`.
@@ -7,9 +7,9 @@ Hackathon app for sustaining healthy behaviours. It grew out of a POC that check
 1. The service only receives events from the target apps (a `packageNames` filter in `accessibility_service_config.xml` and `onServiceConnected`), so banking and other apps never reach it. Leaving a target app is noticed by `FrontCheck`: while a session runs, the service checks the window in front about once a second and ends the session after 2 s elsewhere.
 2. While a target app is in front, `CaptureSession` ticks every 1s: it reads the a11y text and takes a screenshot (kept in memory, 512px; the first 0.6s into a reel, at least 1 and at most 3 kept per reel), runs ML Kit OCR, and groups the results per reel. Ticking pauses after 4s idle and stops when the user leaves. A reel left and returned to within 15s continues as one reel.
    - Watch threshold: under `WATCH_MIN_SECONDS` (1s) a reel is skimmed; from 1s it can go to the model.
-3. When a reel is finished it gets an instant rules label, and Gemini Nano on the phone (Firebase AI Logic, `ONLY_ON_DEVICE`, `NanoClassifier.kt`) refines it when the phone has Nano. Never the cloud: what someone watches stays on the phone. Nano only runs while Sukoon is in front, so reels captured in other apps stay `queued` and are labelled from their text when Sukoon opens (screenshots are never kept for that). It is stored in `NativeStore` (SQLite `sukoon.db`) and emitted to JS if JS is alive. Captures survive the app being swiped away.
+3. When a reel is finished it gets an instant rules label, and Gemini Nano on the phone (Firebase AI Logic, `ONLY_ON_DEVICE`, `NanoClassifier.kt`) refines it when the phone has Nano. Never the cloud: what someone watches stays on the phone. Nano only runs while Vera is in front, so reels captured in other apps stay `queued` and are labelled from their text when Vera opens (screenshots are never kept for that). It is stored in `NativeStore` (SQLite `sukoon.db`) and emitted to JS if JS is alive. Captures survive the app being swiped away.
 4. Each app has a switch and there is a pause, both in SharedPreferences `sukoon_prefs`. A mascot overlay badge (`TYPE_ACCESSIBILITY_OVERLAY`) shows while capturing. There is a status notification but no foreground service.
-5. Debugging: `adb logcat -s SukoonA11y`. The JS `getDiagnostics()` returns screenshot error codes.
+5. Debugging: `adb logcat -s VeraA11y`. The JS `getDiagnostics()` returns screenshot error codes.
 
 ## Scope (build order)
 POC bug fixes, then screen time (UsageStats), the app shell and setup screen, streaks with Duolingo-style notifications, Health Connect, Firebase plus Gemini plan generation, and Gemini Nano on the phone. Only aggregates go to Firestore, plus the user's own `profiles` row (goals, setup answers, portable settings including the verse preference once answered), `user_actions` (daily tasks and whether they were done) and `break_sessions` (break levels and history) for restoring after a log out or on a new phone; never raw text or images. Phone-only settings (data sources, Health Connect types, the verse history) are kept per account in the local `phone_memory` through a log out, and the setup's phone steps show only what still needs the user (`src/auth/phoneSteps.ts`). No iOS code yet.
@@ -34,14 +34,17 @@ POC bug fixes, then screen time (UsageStats), the app shell and setup screen, st
 - YouTube: com.google.android.youtube
 
 ## Event schema (per reel)
-{ reelId, app, ts, startTs, endTs, dwellMs, texts, ocrTexts, frameOcrUsed, frameCount, behaviorHint, category, tone, confidence, model, thumbBase64? }
+{ reelId, app, ts, startTs, endTs, dwellMs, texts, ocrTexts, frameOcrUsed, frameCount, behaviorHint, category, tone, aiGenerated, sentiment, informational, isAd, clickbait, shopping, confidence, model, thumbBase64? }
+
+Content signals (`ContentSignals.kt`): sentiment (positive, negative, neutral), informational, ad, clickbait, shopping (pushes to buy or spend). Each video gets an instant keyword guess (English plus German, French, Spanish, Italian, Dutch, Portuguese, Polish), and Gemini Nano refines it in the same call that answers brainrot and AI-made (`NanoPrompt`, seven lines). Rules only ever say yes; an explicit ad label stays an ad. Stored per video (`content_items`, DB version 7) and as daily flags; shown on Insights ("What your feed was made of") and as chips on Capture.
 
 Tone (`Tones.kt`): brainrot, low_mood, distress, rage_bait, doom_news, comparison, uplifting, neutral. `WellbeingWatch.kt` sends scrolling check-ins when per-session tone minutes cross the `NUDGE_*` limits in `.env`. Distress minutes and check-ins never leave the phone.
 
 ## Design
-- Palette: Deep Oud #2C241B (text), Desert Rose #C28F83 (recovery states, fill only), Sand Dune #F4EFEA (background), Brushed Brass #B4905A (primary fill only; brass text uses #7A5A2B).
-- Every colour and size comes from `src/theme.ts`, including the card surfaces, the Deep Oud `night` hero surface and the per-goal tints (`goalTint`).
-- Layout: white cards on sand (`ui/Card`, `ui/Widgets`: StatTile, TileGrid, ListGroup, ListItem, Chip), with a dark hero card per screen (`NightCard`: soft brass and rose light plus fine dune lines from `Aurora`; the old star tiles read as formal) and a staggered `Reveal` on load. Never nest a card in a card.
+- Market: Europe (rebranded from Sukoon for the Middle East).
+- Palette: Deep Forest Green #1B4332 (primary fill, linen text on it), Nordic Sage #52796F (secondary, category badges), Terracotta Coral #D97A53 (accent: highlights, key figures, recovery states), Pale Mint #E8F1ED and Soft Peach #F6E3D8 (tints), Pure Linen #F9FBF9 (background), Soft Slate #E2E8E5 (borders), Deep Charcoal #152920 (text and the `night` hero), Muted Pine #4A5D54 (secondary text).
+- Every colour and size comes from `src/theme.ts` (role names: `primary`, `accent`, `sage`, `night`, ...), including the card surfaces, the per-goal tints (`goalTint`) and the feed lens colours. On the dark hero, the primary is `primaryGlow` (light sage); forest on charcoal does not read. The native check-in boxes (`BrainrotBox.kt`, `LyingBox.kt`, `OverlayBadge.kt`, `Lumi.kt`) copy the same hex values.
+- Layout: white cards on linen (`ui/Card`, `ui/Widgets`: StatTile, TileGrid, ListGroup, ListItem, Chip), with a dark hero card per screen (`NightCard`: soft forest and coral light plus fine hill lines from `Aurora`) and a staggered `Reveal` on load. Never nest a card in a card.
 - Type: Fraunces for display (200 for hero numerals, 300 for titles, 700 for headings), Figtree for body.
 - react-native-svg percentage sizes render wrong here, so give SVG layers measured sizes.
 - Rules kept from Hallmark (`.claude/skills/hallmark`):
@@ -49,18 +52,19 @@ Tone (`Tones.kt`): brainrot, low_mood, distress, rage_bait, doom_news, compariso
   - no text joined with middle dots, no em dashes, no emoji icons;
   - 48dp tap targets;
   - no invented numbers.
-- Logo: the Sukoon mark, a dark swoosh holding rose flame leaves and a bronze sphere, on sand. The source is the team's logo, `assets/brand/sukoon-logo.svg` (a VTracer trace; replace that file to change the logo).
-  - `node scripts/make-mark.mjs` cleans it into `assets/brand/sukoon-mark.json`: the background and edge specks dropped, the shapes kept in their stacking order, one dark and one rose colour, the sphere as a true circle. Never edit that JSON by hand.
-  - In the app it is `ui/Logo.tsx` (`LogoMark`, `Logo`, `LogoLockup` on the welcome screen).
-  - Launcher, adaptive and monochrome icons, the splash and the notification icon `ic_stat_sukoon` (PNG per density) are generated by `node scripts/make-brand.mjs`. Rebuild after changing them.
-- Mascot: Suki the camel (`assets/mascot/camel.png`) is a companion character, like Duolingo's owl, never the logo. Notifications speak as Suki.
+- Logo: the Vera mark, a forest ring of two swooshes holding four sage leaves around a coral dot, with the VERA wordmark. The source is the team's logo, `assets/brand/vera-logo-source.png` (replace it to change the logo).
+  - `python scripts/make-brand.py` traces it into smooth Bezier outlines (`assets/brand/vera-mark.json`, `vera-logo.svg`, transparent `vera-logo.png` and `vera-mark.png`) and renders the launcher, adaptive and monochrome icons, the splash, the favicon and the notification icon `ic_stat_vera` (PNG per density). Never edit those outputs by hand.
+  - In the app it is `ui/Logo.tsx` (`LogoMark`, `Wordmark`, `Logo`, `LogoLockup` on the welcome screen).
+- Mascot: Lumi the red panda is a companion character, like Duolingo's owl, never the logo. Notifications speak as Lumi.
+  - `python scripts/make-poses.py` cuts the ten poses out of `assets/mascot/source/lumi-poses.webp` (alpha matting, colour decontamination) into `assets/mascot/poses` (full and `-face` close-ups, 512 px), `assets/mascot/lumi.png` and the native `mascot*.png` drawables. `ui/MascotImage.tsx` maps older pose names (sleepy, proud, ...) to the closest of the ten.
   - It talks through `ui/MascotTip.tsx`: the Today nudge, the welcome, milestones and empty states.
   - It is also the large icon on notifications and the capture overlay badge.
+- Kept from Sukoon on purpose (renaming would wipe users' data): `sukoon.db`, `sukoon-app.db`, `sukoon_prefs`, `sukoon_recent`, the notification channel ids, the break ids `oasis_blocks` and `find_suki`, the find item id `suki`. The deep link scheme is now `vera://`.
 
 ## Research and breaks
 - Every study the app cites is verified on doi.org and Crossref and listed in `docs/RESEARCH.md` and `src/research/references.ts` (with DOI links shown in the app). Never add a claim without a verified entry; never cite from memory; keep wording inside what the study found. No "brain training" claims.
 - Quran verse (`src/faith`, opt-in; the show-or-not preference is in the profile once answered, the verses shown stay on the phone): a curated list from Tanzil and Pickthall (`scripts/make-verses.mjs`), on Today, after Breathe and Stretch and in the brainrot box. Tapping a verse opens `VerseScreen` with Mishary Alafasy's recitation, bundled and checksum-verified by `scripts/make-recitations.mjs` (the source states no redistribution license: get permission before a public release).
-- Breaks (`src/breaks`): four short games (Oasis Blocks, Breathe with Suki, Stretch break, Find Suki). Each opens with an intro (how to play, this round's goal, the studies) before Start. `engine.ts` suggests one from the user's own data (session brainrot, session length, time of day, goals, break history), sets an adaptive level from past rounds, and builds a fresh seeded round each time. History is in the `break_sessions` table. Entry points: the brainrot box and Suki's "Take a break" open `sukoon://breaks`, and Today has a row.
+- Breaks (`src/breaks`): four short games (Moss Blocks, Breathe with Lumi, Stretch break, Find Lumi in a forest valley). Each opens with an intro (how to play, this round's goal, the studies) before Start. `engine.ts` suggests one from the user's own data (session brainrot, session length, time of day, goals, break history), sets an adaptive level from past rounds, and builds a fresh seeded round each time. History is in the `break_sessions` table. Entry points: the brainrot box and Lumi's "Take a break" open `vera://breaks`, and Today has a row.
 
 ## Stack
 React Native, Expo SDK 58, Kotlin, ML Kit text-recognition, Firebase (AI Logic, Auth, Firestore, App Check, React Native Firebase 27), expo-file-system, expo-sharing

@@ -48,7 +48,7 @@ export async function requestNotifications(): Promise<boolean> {
 }
 
 /**
- * Current state of every permission Sukoon uses. Re-checks when the app returns to the
+ * Current state of every permission Vera uses. Re-checks when the app returns to the
  * foreground, because the user grants most of them in system settings.
  */
 export function usePermissions() {

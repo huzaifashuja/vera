@@ -10,7 +10,7 @@ import { BREAKS, type BreakId } from '../../breaks/catalog';
 import { loadBreakContext } from '../../breaks/context';
 import { levelFor, makeRound, type BreakContext, type BreakRecord, type Round } from '../../breaks/engine';
 import BreatheGame from '../../breaks/games/BreatheGame';
-import FindSukiGame from '../../breaks/games/FindSukiGame';
+import FindLumiGame from '../../breaks/games/FindLumiGame';
 import OasisBlocksGame from '../../breaks/games/OasisBlocksGame';
 import StretchGame from '../../breaks/games/StretchGame';
 import type { GameResult } from '../../breaks/types';
@@ -40,7 +40,7 @@ type Outcome = { record: BreakRecord; change: LevelChange };
  * One break. Builds a fresh round from the engine (level from the user's own history, seed from
  * the clock) and first shows its intro: how to play, this round's goal and why it helps. Start
  * renders the game, times it and stores the result on the phone, finished or not. Closing the
- * intro stores nothing. Stop and Android back during play count as a quit. Then Suki shows a
+ * intro stores nothing. Stop and Android back during play count as a quit. Then Lumi shows a
  * short, kind result.
  */
 export default function BreakScreen() {
@@ -146,7 +146,7 @@ export default function BreakScreen() {
   if (!play) {
     return (
       <View style={[styles.root, styles.centered]} accessible accessibilityRole="progressbar" accessibilityLabel={s.play.loading}>
-        <ActivityIndicator color={color.brass} size="large" />
+        <ActivityIndicator color={color.primary} size="large" />
         <Text style={styles.loading}>{s.play.loading}</Text>
       </View>
     );
@@ -218,11 +218,11 @@ function Game({
     case 'oasis_blocks':
       return <OasisBlocksGame round={round} onFinish={onFinish} onProgress={onProgress} />;
     case 'find_suki':
-      return <FindSukiGame round={round} onFinish={onFinish} onProgress={onProgress} />;
+      return <FindLumiGame round={round} onFinish={onFinish} onProgress={onProgress} />;
   }
 }
 
-/** Suki's short result: a kind line, the score in words, the time away and what comes next. */
+/** Lumi's short result: a kind line, the score in words, the time away and what comes next. */
 function Result({
   id,
   round,
@@ -260,7 +260,7 @@ function Result({
           </Text>
         </Animated.View>
 
-        {/* Opt-in only, after Breathe and Stretch (src/faith): the verse first, under Suki's line,
+        {/* Opt-in only, after Breathe and Stretch (src/faith): the verse first, under Lumi's line,
             then the result card. Siblings, never one card inside the other. */}
         <BreakVerse game={id} />
 
@@ -298,8 +298,8 @@ const styles = StyleSheet.create({
 
   result: { paddingHorizontal: space.md, paddingBottom: space.lg, gap: space.lg },
   suki: { alignItems: 'center', gap: space.xs },
-  mascot: { borderRadius: MASCOT / 2, borderWidth: 2, borderColor: color.brass, backgroundColor: color.brassSoft },
-  name: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk, marginTop: space.xs },
+  mascot: { borderRadius: MASCOT / 2, borderWidth: 2, borderColor: color.primary, backgroundColor: color.primarySoft },
+  name: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk, marginTop: space.xs },
   line: {
     fontFamily: font.display,
     fontSize: text.xl,

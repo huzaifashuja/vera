@@ -1,7 +1,7 @@
 import type { HiddenItem } from '../../engine';
 
 /**
- * Find Suki geometry, as pure functions: fitting the 100 x 150 scene into the measured space,
+ * Find Lumi geometry, as pure functions: fitting the 100 x 150 scene into the measured space,
  * converting taps to scene units, hit testing, the dune curves and the hint regions.
  */
 

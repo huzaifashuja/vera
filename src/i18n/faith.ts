@@ -11,13 +11,13 @@ export const faith = {
     yes: 'Yes, show me a verse',
     no: 'No thanks',
     privacy:
-      'Your answer is saved to your account only so another phone knows whether to show verses. It is used for nothing else, never sent to the plan writer and shared with no one. Sukoon never asks about anyone\'s religion.',
+      'Your answer is saved to your account only so another phone knows whether to show verses. It is used for nothing else, never sent to the plan writer and shared with no one. Vera never asks about anyone\'s religion.',
   },
 
   settings: {
     section: 'Daily Quran verse',
     toggle: 'Daily Quran verse',
-    toggleHint: "For Muslim users. A short verse on Today, after Breathe and Stretch, and in Suki's brainrot check-in. Tap a verse to hear its recitation.",
+    toggleHint: "For Muslim users. A short verse on Today, after Breathe and Stretch, and in Lumi's brainrot check-in. Tap a verse to hear its recitation.",
     about: 'About the verses',
     aboutBody:
       'Arabic text from the Tanzil Project (tanzil.net), Uthmani text, copied unchanged. English translation by Marmaduke Pickthall (1930), public domain. Recitation by Mishary Rashid Alafasy, from EveryAyah (everyayah.com), stored on this phone. Verses are picked on this phone from a short list, with no added commentary. Tap a verse to hear it.',

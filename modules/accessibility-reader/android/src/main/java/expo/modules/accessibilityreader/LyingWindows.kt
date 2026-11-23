@@ -10,7 +10,7 @@ import java.util.Calendar
  *    Kheirinejad and others 2022: every 10 min of phone use in bed went with about 9 min more awake).
  *  - Wind-down: the hour before the user's usual bedtime, only when that hour starts in the day,
  *    before 21:00. The same box, once an evening. Limit `winddown` (default 15, a product rule).
- *  - Day: any other time. A Suki notification to sit up and stretch, once a session, counted in the
+ *  - Day: any other time. A Lumi notification to sit up and stretch, once a session, counted in the
  *    daily cap. Limit `lying_day` (default 30, a product rule).
  *
  * The usual bedtime comes from JS (Health Connect average, else the setup answer) as minutes after

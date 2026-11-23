@@ -67,8 +67,8 @@ const RESPONSE_SCHEMA = {
   ],
 };
 
-const SYSTEM = `You are the planning coach inside Sukoon, a calm wellbeing app used mostly in the UAE.
-Sukoon helps people keep small healthy habits with a Duolingo-style daily streak: one finished action keeps the streak.
+const SYSTEM = `You are the planning coach inside Vera, a calm wellbeing app used mostly in the UAE.
+Vera helps people keep small healthy habits with a Duolingo-style daily streak: one finished action keeps the streak.
 You write today's plan of 3 to 5 micro-actions.
 
 ${EVIDENCE_GUIDELINES}

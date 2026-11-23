@@ -37,10 +37,10 @@ class AccessibilityReaderModule : Module() {
       }
     }
 
-    // Gemini Nano only runs while Sukoon is in front: the videos captured meanwhile go now.
+    // Gemini Nano only runs while Vera is in front: the videos captured meanwhile go now.
     OnActivityEntersForeground {
       AppVisibility.visible = true
-      AccessibilityReaderService.running?.get()?.onSukoonInFront()
+      AccessibilityReaderService.running?.get()?.onVeraInFront()
     }
 
     OnActivityEntersBackground {
@@ -91,7 +91,7 @@ class AccessibilityReaderModule : Module() {
       NanoModel.download(context)
     }
 
-    // AICore shares Nano with other apps, so Sukoon can neither pause nor delete it.
+    // AICore shares Nano with other apps, so Vera can neither pause nor delete it.
     AsyncFunction("pausePack") { _: String -> null }
 
     AsyncFunction("deletePack") { _: String -> null }
@@ -211,7 +211,7 @@ class AccessibilityReaderModule : Module() {
 
   /**
    * Opens a system settings screen. Some phones lack a screen or refuse it; an exception here would
-   * reach JS from a button press and close the app, so fall back to Sukoon's app info page.
+   * reach JS from a button press and close the app, so fall back to Vera's app info page.
    */
   private fun startSettings(intent: Intent) {
     val ctx = appContext.reactContext ?: return

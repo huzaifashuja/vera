@@ -189,7 +189,7 @@ describe('intro: the round goal', () => {
     expect(roundGoal(oasis)).toBe(`Clear ${oasis.target} lines within 3 minutes.`);
     const find = makeRound('find_suki', 2, 1, ctx);
     if (find.kind !== 'find_suki') throw new Error('kind');
-    expect(roundGoal(find)).toBe(`Find ${find.items.length} things, Suki among them, within 1 minute.`);
+    expect(roundGoal(find)).toBe(`Find ${find.items.length} things, Lumi among them, within 1 minute.`);
     const stretch = makeRound('stretch', 1, 7, ctx);
     if (stretch.kind !== 'stretch') throw new Error('kind');
     expect(roundGoal(stretch)).toMatch(/^3 stretches, held for 20 seconds each: .+, .+ and .+\.$/);

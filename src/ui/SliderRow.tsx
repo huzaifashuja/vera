@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   track: { position: 'absolute', start: '10%', end: '10%', height: 2, backgroundColor: color.paper3 },
   cell: { flex: 1, minHeight: hitTarget, alignItems: 'center', justifyContent: 'center' },
   dot: { width: DOT_ON, height: DOT_ON, borderRadius: DOT_ON / 2, backgroundColor: color.paper3 },
-  dotOn: { backgroundColor: color.brass },
+  dotOn: { backgroundColor: color.primary },
   anchors: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
   anchor: { flexShrink: 1 },
 });

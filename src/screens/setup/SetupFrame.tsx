@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../../i18n';
 import { color, font, hitTarget, leading, shadow, space, text, tracking } from '../../theme';
 import { Body, Button, Label } from '../../ui';
-import { DuneBackdrop, Reveal } from '../../ui/Atmosphere';
+import { HillBackdrop, Reveal } from '../../ui/Atmosphere';
 import { StepDots } from '../../ui/StepDots';
 
 type Props = {
@@ -46,7 +46,7 @@ export function SetupFrame({
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.root}>
-      <DuneBackdrop height={320} />
+      <HillBackdrop height={320} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: insets.top + space.lg }]}
         keyboardShouldPersistTaps="handled"
@@ -59,7 +59,7 @@ export function SetupFrame({
             ) : null}
             {skipLabel && onSkip ? (
               <Pressable accessibilityRole="button" accessibilityLabel={skipLabel} onPress={onSkip} style={styles.skip}>
-                <Label tone="brass">{skipLabel}</Label>
+                <Label tone="primary">{skipLabel}</Label>
               </Pressable>
             ) : null}
           </View>

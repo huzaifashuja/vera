@@ -26,7 +26,7 @@ const MASCOT_SIZE = 56;
 const DOT = 6;
 
 /**
- * The first-time guide: Suki points at each bottom tab once, with a title and a few short points.
+ * The first-time guide: Lumi points at each bottom tab once, with a title and a few short points.
  * It shows while `guideSeen` is false (first after setup, or again from Settings) and
  * sets it true on Skip or Start. Lives inside the tab navigator, over the tab bar.
  */
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderRadius: radius.tile,
     borderWidth: 3,
-    borderColor: color.brassGlow,
+    borderColor: color.primaryGlow,
   },
   bubbleWrap: { position: 'absolute' },
   bubble: {
@@ -198,15 +198,15 @@ const styles = StyleSheet.create({
     ...shadow.lift,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  mascot: { borderRadius: MASCOT_SIZE / 2, borderWidth: 2, borderColor: color.brass, backgroundColor: color.brassSoft },
+  mascot: { borderRadius: MASCOT_SIZE / 2, borderWidth: 2, borderColor: color.primary, backgroundColor: color.primarySoft },
   copy: { flex: 1, gap: space['3xs'] },
-  name: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk },
+  name: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk },
   title: { fontFamily: font.displayMedium, fontSize: text.md, lineHeight: leading.md, letterSpacing: tracking.head, color: color.ink },
   scroll: { flexGrow: 0, flexShrink: 1 },
   points: { gap: space.xs },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  // A small brass mark, centred on the first line of each point.
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: color.brass, marginTop: (leading.body - 2 - DOT) / 2 },
+  // A small forest mark, centred on the first line of each point.
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: color.primary, marginTop: (leading.body - 2 - DOT) / 2 },
   pointText: { flex: 1, fontFamily: font.body, fontSize: text.body - 1, lineHeight: leading.body - 2, color: color.ink2 },
   count: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.muted },
   actions: { flexDirection: 'row', gap: space.sm },

@@ -131,7 +131,7 @@ export default function EvalsScreen() {
         setMessage(e.sharingOff);
         return;
       }
-      const out = new File(Paths.cache, 'sukoon-evals.jsonl');
+      const out = new File(Paths.cache, 'vera-evals.jsonl');
       if (out.exists) out.delete();
       out.create();
       await out.write(rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
@@ -153,7 +153,7 @@ export default function EvalsScreen() {
       <Screen contentStyle={styles.content} padBottom={false}>
         <View style={styles.header}>
           <PageHeader title={e.title} subtitle={e.body} />
-          <Label tone="brass" accessibilityLiveRegion="polite">
+          <Label tone="primary" accessibilityLiveRegion="polite">
             {e.pending(pending)}
           </Label>
         </View>

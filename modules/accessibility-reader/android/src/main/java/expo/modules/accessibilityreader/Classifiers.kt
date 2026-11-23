@@ -16,11 +16,16 @@ data class FlagsOutcome(
   val totalMs: Long = 0,
   val backend: String = "",
   val frames: Int = 0,
-  /** The model could not run yet (Gemini Nano only runs while Sukoon is in front): try again later. */
-  val deferred: Boolean = false
+  /** The model could not run yet (Gemini Nano only runs while Vera is in front): try again later. */
+  val deferred: Boolean = false,
+  /** Mood, informational, ad, clickbait and shopping, when the model answered them. */
+  val content: ContentSignals? = null
 )
 
-/** An on-device model that answers the two questions the app acts on: brainrot and AI-made. */
+/**
+ * An on-device model that answers the questions the app acts on: brainrot and AI-made, plus the
+ * content signals (mood, informational, ad, clickbait, shopping).
+ */
 interface ReelModel {
   val id: String
   fun modelName(ctx: Context): String

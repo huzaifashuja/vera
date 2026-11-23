@@ -70,8 +70,8 @@ export default function WelcomeScreen({ navigation }: NativeStackScreenProps<Aut
               <Reveal key={f} index={i + 3} style={styles.feature}>
                 <IconBadge
                   icon={FEATURE_ICONS[i % FEATURE_ICONS.length]}
-                  fg={color.brassInk}
-                  bg={color.brassSoft}
+                  fg={color.primaryInk}
+                  bg={color.primarySoft}
                   size={40}
                 />
                 <Body tone="ink2" style={styles.featureText}>
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   footer: { paddingHorizontal: space.md, paddingTop: space.sm, backgroundColor: color.paper },
   hero: {
-    backgroundColor: color.brassSoft,
+    backgroundColor: color.primarySoft,
     borderBottomLeftRadius: radius.card + 12,
     borderBottomRightRadius: radius.card + 12,
     alignItems: 'center',
@@ -147,5 +147,5 @@ const styles = StyleSheet.create({
   ctas: { gap: space.xs },
   guest: { minHeight: hitTarget, alignItems: 'center', justifyContent: 'center' },
   guestPressed: { opacity: 0.6 },
-  guestText: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.brassInk, textDecorationLine: 'underline' },
+  guestText: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.primaryInk, textDecorationLine: 'underline' },
 });

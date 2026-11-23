@@ -42,7 +42,7 @@ type Props = {
 };
 
 /**
- * The streak card: Deep Oud with a brass glow, the count, today's ring, the last 7 days, the
+ * The streak card: Deep Charcoal with a forest glow, the count, today's ring, the last 7 days, the
  * freezes held and an info button that explains the streak (StreakInfoSheet).
  */
 export function StreakHero({ state, strip, done, total, progress: days = {} }: Props) {
@@ -89,7 +89,7 @@ export function StreakHero({ state, strip, done, total, progress: days = {} }: P
           style={({ pressed }) => [styles.headButton, styles.learn, pressed && styles.learnPressed]}
         >
           <Text style={styles.learnText}>{t.today.streakInfo.learnMore}</Text>
-          <ChevronRight size={16} color={color.brassGlow} strokeWidth={2.4} />
+          <ChevronRight size={16} color={color.primaryGlow} strokeWidth={2.4} />
         </Pressable>
       </View>
 
@@ -100,7 +100,7 @@ export function StreakHero({ state, strip, done, total, progress: days = {} }: P
           accessibilityLabel={`${t.today.current}: ${t.common.days(state.current)}. ${t.today.longest}: ${t.common.days(state.longest)}`}
         >
           <View style={styles.flame}>
-            <Flame size={22} color={color.night} strokeWidth={2.2} fill={color.brassGlow} />
+            <Flame size={22} color={color.night} strokeWidth={2.2} fill={color.accent} />
           </View>
           <View>
             <Text style={styles.number}>{state.current}</Text>
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     width: FLAME,
     height: FLAME,
     borderRadius: radius.tile,
-    backgroundColor: color.brass,
+    backgroundColor: color.primaryGlow,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
     fontFamily: font.bodyMedium,
     fontSize: text.sm,
     lineHeight: leading.sm,
-    color: color.brassGlow,
+    color: color.primaryGlow,
     marginTop: -space['2xs'],
   },
   ringText: {
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     marginEnd: -space.xs,
   },
   learnPressed: { backgroundColor: color.nightLine },
-  learnText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow },
+  learnText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryGlow },
   chips: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -64,8 +64,8 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
           <ListItem
             key={app}
             icon={APP_ICON[app]}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={t.apps[app]}
             subtitle={t.setup.apps.hints[app]}
             right={
@@ -74,7 +74,7 @@ export default function AppsScreen({ navigation }: NativeStackScreenProps<SetupP
                 accessibilityState={{ checked: enabled[app] }}
                 value={enabled[app]}
                 onValueChange={(v) => void toggle(app, v)}
-                trackColor={{ false: color.paper3, true: color.brass }}
+                trackColor={{ false: color.paper3, true: color.primary }}
                 thumbColor={color.surface}
               />
             }

@@ -90,6 +90,16 @@ export type ContentEvent = {
   tone: ContentTone;
   /** AI-generated: true, false, or null when unknown. */
   aiGenerated?: boolean | null;
+  /** Content signals (native ContentSignals.kt): each true, false, or null when unknown. */
+  sentiment?: ContentSentiment | null;
+  /** Teaches or informs: how-to, explainer, news, facts. */
+  informational?: boolean | null;
+  /** An advert or paid promotion: the platform's label, #ad, a paid partnership. */
+  isAd?: boolean | null;
+  /** Hooks with an exaggerated or withheld promise ("wait for the end"). */
+  clickbait?: boolean | null;
+  /** Pushes the viewer to buy or spend: discount codes, prices, "link in bio", hauls. */
+  shopping?: boolean | null;
   /** Which gate decided: glance, cache, signals, model, rules, queued, ad, not_video, rewatch. */
   triage?: TriageGate;
   confidence: number;
@@ -97,6 +107,13 @@ export type ContentEvent = {
   /** Optional JPEG thumbnail (base64) for local inspection only */
   thumbBase64?: string | null;
 };
+
+/** How a video tends to leave the viewer feeling. */
+export type ContentSentiment = 'positive' | 'negative' | 'neutral';
+
+/** The daily flags for the content signals, in the order the feed lens shows them. */
+export const FEED_LENS_FLAGS = ['positive', 'negative', 'informational', 'ad', 'clickbait', 'shopping'] as const;
+export type FeedLensFlag = (typeof FEED_LENS_FLAGS)[number];
 
 /** A stored item from the native database (no thumbnail; texts are accessibility texts only). */
 export type StoredItem = {
@@ -112,6 +129,16 @@ export type StoredItem = {
   category: ContentCategory;
   tone: ContentTone;
   aiGenerated?: boolean | null;
+  /** Content signals (native ContentSignals.kt): each true, false, or null when unknown. */
+  sentiment?: ContentSentiment | null;
+  /** Teaches or informs: how-to, explainer, news, facts. */
+  informational?: boolean | null;
+  /** An advert or paid promotion: the platform's label, #ad, a paid partnership. */
+  isAd?: boolean | null;
+  /** Hooks with an exaggerated or withheld promise ("wait for the end"). */
+  clickbait?: boolean | null;
+  /** Pushes the viewer to buy or spend: discount codes, prices, "link in bio", hauls. */
+  shopping?: boolean | null;
   triage?: TriageGate;
   /** Dataset fields: fast signals found, the model's raw answer and how long it took (ms). */
   signals?: string | null;
@@ -159,7 +186,8 @@ export type DailyAggregate = {
   /** ai_generated and glance (skimmed): minutes and videos that day. */
   /** rot: brainrot or AI-made videos, each counted once (the brainrot level). */
   /** in_bed: videos watched lying down between 21:00 and 06:00, estimated from how the phone was held. */
-  flags?: Partial<Record<'ai_generated' | 'glance' | 'rot' | 'in_bed', { minutes: number; reels: number }>>;
+  /** positive, negative, informational, ad, clickbait, shopping: the content signals (FeedLensFlag). */
+  flags?: Partial<Record<'ai_generated' | 'glance' | 'rot' | 'in_bed' | FeedLensFlag, { minutes: number; reels: number }>>;
   screenTime: Partial<Record<ContentApp, AppScreenTime>>;
   totalTargetMinutes: number;
   reels: number;
@@ -228,7 +256,7 @@ export type ModelStatus = {
 };
 
 /**
- * Suki's pose on a notification. Native shows drawable mascot_<mood> (cut by
+ * Lumi's pose on a notification. Native shows drawable mascot_<mood> (cut by
  * scripts/make-poses.mjs, close-ups; 'calm' is basic happy) and falls back to the default mascot.
  */
 export type MascotMood = 'calm' | 'happy' | 'sleepy' | 'celebrate' | 'proud';

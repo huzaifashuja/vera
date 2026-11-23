@@ -33,16 +33,17 @@ import kotlin.math.roundToInt
 
 /**
  * Gemini Nano on the phone, through Firebase AI Logic in ONLY_ON_DEVICE mode: labels a finished
- * video (brainrot, AI-made) from its caption, on-screen text and one screenshot.
+ * video from its caption, on-screen text and one screenshot: brainrot, AI-made, and what kind of
+ * content it is (mood, informational, ad, clickbait, shopping push).
  *
  * Never the cloud. What someone watches stays on the phone, so there is no cloud fallback here on
  * purpose: on phones without Nano, or while Nano cannot run, videos keep their instant rules label
- * (RuleClassifier, Triage). The daily plan is the part of Sukoon that uses cloud Gemini
+ * (RuleClassifier, Triage). The daily plan is the part of Vera that uses cloud Gemini
  * (src/plan/ai/generatePlan.ts), and it only sees daily totals.
  *
- * On-device inference only runs while Sukoon itself is in the foreground (an AICore rule). Videos
+ * On-device inference only runs while Vera itself is in the foreground (an AICore rule). Videos
  * are captured while another app is in front, so a call made then is deferred: the row keeps its
- * rules label and stays queued, and the text-only pass runs when the user opens Sukoon
+ * rules label and stays queued, and the text-only pass runs when the user opens Vera
  * (AccessibilityReaderModule, OnActivityEntersForeground). Screenshots are never kept for that
  * pass: they live in memory only and are released after the first try.
  */
@@ -74,7 +75,8 @@ object NanoClassifier : ReelModel {
       modelName = "gemini-3.5-flash-lite",
       onDeviceConfig = OnDeviceConfig(
         mode = InferenceMode.ONLY_ON_DEVICE,
-        maxOutputTokens = 24,
+        // Seven short lines ("CLICKBAIT: no" is about 4 tokens each), with room to spare.
+        maxOutputTokens = 64,
         temperature = 0f,
         modelOption = NanoModel.option(ctx)
       )
@@ -111,15 +113,16 @@ object NanoClassifier : ReelModel {
       Diagnostics.log("nano flags in ${total}ms image=${frame != null}: $raw")
       FlagsOutcome(
         flags = if (answer.brainrot == null && answer.ai == null) null else answer.brainrot to answer.ai,
-        raw = raw.take(120),
+        raw = raw.take(200),
+        content = answer.content.takeIf { it != ContentSignals.UNKNOWN },
         inferenceMs = total, totalMs = total, backend = "gemini-nano", frames = if (frame != null) 1 else 0
       )
     } catch (e: Throwable) {
-      val inFront = sukoonInFront(ctx)
-      Diagnostics.log("nano failed (sukoon in front=$inFront): ${e.message}")
+      val inFront = appInFront(ctx)
+      Diagnostics.log("nano failed (vera in front=$inFront): ${e.message}")
       if (!inFront) {
-        // Expected while another app is in front: try again when the user opens Sukoon.
-        FlagsOutcome(flags = null, raw = "deferred: sukoon not in front", totalMs = System.currentTimeMillis() - started, backend = "gemini-nano", deferred = true)
+        // Expected while another app is in front: try again when the user opens Vera.
+        FlagsOutcome(flags = null, raw = "deferred: vera not in front", totalMs = System.currentTimeMillis() - started, backend = "gemini-nano", deferred = true)
       } else {
         failed(started, "error: ${e.message}".take(300), frame)
       }
@@ -141,8 +144,8 @@ object NanoClassifier : ReelModel {
     )
   }
 
-  /** Sukoon's own screen is in front (its process is a foreground one). */
-  fun sukoonInFront(ctx: Context): Boolean {
+  /** Vera's own screen is in front (its process is a foreground one). */
+  fun appInFront(ctx: Context): Boolean {
     val info = ActivityManager.RunningAppProcessInfo()
     ActivityManager.getMyMemoryState(info)
     return info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND && AppVisibility.visible
@@ -155,14 +158,18 @@ object NanoClassifier : ReelModel {
   override fun unloadNow() = Unit
 }
 
-/** Whether Sukoon's screen is showing, set by AccessibilityReaderModule from the activity events. */
+/** Whether Vera's screen is showing, set by AccessibilityReaderModule from the activity events. */
 object AppVisibility {
   @Volatile var visible = false
 }
 
 /** The prompt and how its short answer is read. Pure, unit tested (NanoPromptTest). */
 object NanoPrompt {
-  data class Answer(val brainrot: Boolean?, val ai: Boolean?)
+  data class Answer(
+    val brainrot: Boolean?,
+    val ai: Boolean?,
+    val content: ContentSignals = ContentSignals.UNKNOWN
+  )
 
   /** The video's caption, hashtags and on-screen text, short enough for Nano's 4000 token limit. */
   fun text(reel: FinishedReel): String =
@@ -172,26 +179,54 @@ object NanoPrompt {
     append("You label one short video from a social media feed. ")
     if (hasImage) append("The image is a screenshot of the video. ")
     append("The video's caption and on-screen text: \"").append(videoText.replace("\"", "'")).append("\"\n\n")
-    append("Answer two questions.\n")
-    append("1. Is it brainrot: low-effort, overstimulating content made only to keep people scrolling ")
+    append("Answer seven questions.\n")
+    append("1. BRAINROT: is it low-effort, overstimulating content made only to keep people scrolling ")
     append("(random meme edits, nonsense trends, split-screen gameplay under unrelated audio, AI slop)? ")
     append("Tutorials, news, music, sport, comedy sketches and personal stories are not brainrot.\n")
-    append("2. Is it made with AI (AI-generated images, video or voice)?\n\n")
-    append("Reply with exactly two lines and nothing else:\nBRAINROT: yes or no\nAI: yes or no")
+    append("2. AI: is it made with AI (AI-generated images, video or voice)?\n")
+    append("3. MOOD: how does it tend to leave the viewer feeling? positive (kind, funny, calm, encouraging), ")
+    append("negative (sad, angry, alarming, mocking, envious) or neutral.\n")
+    append("4. INFO: does it mainly teach or inform (how-to, explainer, news, facts, recipe)?\n")
+    append("5. AD: is it an advert or paid promotion (sponsored, paid partnership, brand deal, #ad)?\n")
+    append("6. CLICKBAIT: does it hook with an exaggerated or withheld promise to keep you watching ")
+    append("('you won't believe', 'wait for the end', a shocking claim it does not back up)?\n")
+    append("7. SHOPPING: does it push the viewer to buy or spend (product links, discount codes, prices, ")
+    append("'link in bio', hauls, 'must-have' products)?\n\n")
+    append("Reply with exactly seven lines and nothing else:\n")
+    append("BRAINROT: yes or no\nAI: yes or no\nMOOD: positive, negative or neutral\n")
+    append("INFO: yes or no\nAD: yes or no\nCLICKBAIT: yes or no\nSHOPPING: yes or no")
   }
 
+  /** "NAME: yes" at the start of a line or after a space, so "explain: no" is not the AI line. */
+  private fun line(name: String) = Regex("""(?:^|\n|\s)""" + name + """\s*[:=-]\s*(yes|no)""", RegexOption.IGNORE_CASE)
+
   private val BRAINROT = Regex("""brain\s*rot\s*[:=-]?\s*(yes|no)""", RegexOption.IGNORE_CASE)
-  private val AI = Regex("""(?:^|\n|\s)ai\s*[:=-]\s*(yes|no)""", RegexOption.IGNORE_CASE)
+  private val AI = line("ai")
+  private val MOOD = Regex("""(?:^|\n|\s)mood\s*[:=-]\s*(positive|negative|neutral)""", RegexOption.IGNORE_CASE)
+  private val INFO = line("info(?:rmational)?")
+  private val AD = line("ad")
+  private val CLICKBAIT = Regex("""click\s*bait\s*[:=-]?\s*(yes|no)""", RegexOption.IGNORE_CASE)
+  private val SHOPPING = line("shopping")
 
   fun parse(raw: String): Answer {
     fun yes(m: MatchResult?): Boolean? = m?.groupValues?.get(1)?.lowercase()?.let { it == "yes" }
-    return Answer(yes(BRAINROT.find(raw)), yes(AI.find(raw)))
+    return Answer(
+      brainrot = yes(BRAINROT.find(raw)),
+      ai = yes(AI.find(raw)),
+      content = ContentSignals(
+        sentiment = MOOD.find(raw)?.groupValues?.get(1)?.lowercase(),
+        informational = yes(INFO.find(raw)),
+        ad = yes(AD.find(raw)),
+        clickbait = yes(CLICKBAIT.find(raw)),
+        shopping = yes(SHOPPING.find(raw))
+      )
+    )
   }
 }
 
 /**
  * Gemini Nano's state on this phone. AICore downloads and owns the model (it is shared by every
- * app on the phone), so Sukoon only checks it and asks for the download; there is nothing to
+ * app on the phone), so Vera only checks it and asks for the download; there is nothing to
  * pause or delete. The states match the old model pack so the Capture screen keeps working:
  * ready, downloading, absent (downloadable), unsupported (this phone has no Nano), error.
  */

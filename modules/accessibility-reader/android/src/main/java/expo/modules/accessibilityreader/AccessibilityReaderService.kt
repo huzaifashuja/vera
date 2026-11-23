@@ -97,7 +97,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     "home", "search", "reels", "shorts",
     "create", "you", "save", "remix", "more actions", "subscriptions",
     "notifications", "video progress", "please wait", "new content available",
-    "subscriptions: new content is available", "+", "sukoon is on"
+    "subscriptions: new content is available", "+", "vera is on"
   )
 
   // Screen off or locked: stop at once (no screenshots of the lock screen). The next window
@@ -397,7 +397,9 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     }
     // Ads are stored for review but not counted as videos and never sent to the model.
     if (VideoText.isAd(reel.texts)) {
-      storeReel(reel, RuleClassifier.Result("other", 0.9, "rules", Tones.NEUTRAL, ai = false, triage = "ad"), countable = false)
+      // Still counted as an ad seen (the "ad" daily flag), with any shopping push in its text.
+      val content = ContentSignals.fromText(reel.texts, reel.ocrTexts).copy(ad = true)
+      storeReel(reel, RuleClassifier.Result("other", 0.9, "rules", Tones.NEUTRAL, ai = false, triage = "ad", content = content), countable = false)
       return
     }
     // The same reel again (the app was reopened on it, or the user swiped back up): it was
@@ -431,7 +433,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       decision.cacheKey?.let { key ->
         if (result.triage == "signals") storeExecutor.execute {
           try {
-            NativeStore.get(this).cacheLabel(key, result.tone == "brainrot", result.ai, "signals")
+            NativeStore.get(this).cacheLabel(key, result.tone == "brainrot", result.ai, "signals", result.content)
           } catch (_: Exception) {
           }
         }
@@ -476,9 +478,9 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   }
 
   /**
-   * Gemini Nano could not run because Sukoon was not in front. The screenshots go now (they are
+   * Gemini Nano could not run because Vera was not in front. The screenshots go now (they are
    * never kept for later); the row keeps its instant label and stays queued for the text-only pass
-   * when the user opens Sukoon (onSukoonInFront).
+   * when the user opens Vera (onVeraInFront).
    */
   private fun deferRow(reel: FinishedReel, id: Long): () -> Unit = {
     reel.frames.forEach { it.recycle() }
@@ -490,8 +492,8 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     }
   }
 
-  /** The user opened Sukoon: Gemini Nano can run now, so the videos waiting for it go first. */
-  fun onSukoonInFront() {
+  /** The user opened Vera: Gemini Nano can run now, so the videos waiting for it go first. */
+  fun onVeraInFront() {
     storeExecutor.execute {
       try {
         recoverModelQueue()
@@ -768,6 +770,11 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       "category" to cls.category,
       "tone" to cls.tone,
       "aiGenerated" to cls.ai,
+      "sentiment" to cls.content.sentiment,
+      "informational" to cls.content.informational,
+      "isAd" to cls.content.ad,
+      "clickbait" to cls.content.clickbait,
+      "shopping" to cls.content.shopping,
       "triage" to cls.triage,
       "confidence" to cls.confidence,
       "model" to cls.model,
@@ -786,7 +793,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       manager.createNotificationChannel(
         NotificationChannel(CHANNEL_ID, "Capture status", NotificationManager.IMPORTANCE_LOW).apply {
-          description = "Shows whether Sukoon is reading short videos"
+          description = "Shows whether Vera is reading short videos"
         }
       )
     }
@@ -808,12 +815,12 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       PendingIntent.getActivity(this, 2, it, PendingIntent.FLAG_IMMUTABLE)
     }
     return NotificationCompat.Builder(this, CHANNEL_ID)
-      .setContentTitle(if (paused) "Sukoon is paused" else "Sukoon is on")
+      .setContentTitle(if (paused) "Vera is paused" else "Vera is on")
       .setContentText(
         if (paused) "Nothing is read until you resume."
         else "Reading short videos in the apps you chose. It stays on this phone."
       )
-      .setSmallIcon(R.drawable.ic_stat_sukoon)
+      .setSmallIcon(R.drawable.ic_stat_vera)
       .setLargeIcon(BitmapFactory.decodeResource(resources, R.drawable.mascot))
       .setOngoing(true)
       .setContentIntent(openApp)

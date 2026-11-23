@@ -33,7 +33,7 @@ import type { TileKind } from './oasis/Tiles';
 
 const PAD = space.xs;
 const GAP = space['2xs'];
-/** Room for the header, Suki's line and the gaps around the board and tray. */
+/** Room for the header, Lumi's line and the gaps around the board and tray. */
 const CHROME = 176;
 /** A pause before handing over, so the last wave and message land first. */
 const FINISH_MS = 900;

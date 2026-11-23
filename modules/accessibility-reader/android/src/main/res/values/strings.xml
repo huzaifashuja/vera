@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="accessibility_service_description">Sukoon reads the captions, titles and on-screen text of short videos in the apps you switch on (Instagram, YouTube, TikTok) to show what kind of content fills your scrolling time. It only works inside those apps: it receives nothing from any other app, such as banking or messaging apps. Screenshots are read on this phone and discarded straight away; nothing is uploaded.</string>
+  <string name="accessibility_service_description">Vera reads the captions, titles and on-screen text of short videos in the apps you switch on (Instagram, YouTube, TikTok) to show what kind of content fills your scrolling time. It only works inside those apps: it receives nothing from any other app, such as banking or messaging apps. Screenshots are read on this phone and discarded straight away; nothing is uploaded.</string>
 </resources>

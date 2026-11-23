@@ -4,7 +4,7 @@ import android.util.Log
 
 /** In-process counters so the Capture screen (and logcat) can show why capture is or isn't working. */
 object Diagnostics {
-  const val TAG = "SukoonA11y"
+  const val TAG = "VeraA11y"
 
   @Volatile var serviceConnected = false
   @Volatile var sessionApp: String? = null

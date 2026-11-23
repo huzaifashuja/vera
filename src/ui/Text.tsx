@@ -3,15 +3,15 @@ import { StyleSheet, Text as RNText, type StyleProp, type TextProps, type TextSt
 
 import { color, font, leading, text } from '../theme';
 
-export type Tone = 'ink' | 'ink2' | 'muted' | 'brass' | 'warn' | 'onBrass';
+export type Tone = 'ink' | 'ink2' | 'muted' | 'primary' | 'warn' | 'onPrimary';
 
 const toneColor: Record<Tone, string> = {
   ink: color.ink,
   ink2: color.ink2,
   muted: color.muted,
-  brass: color.brassInk,
+  primary: color.primaryInk,
   warn: color.warnInk,
-  onBrass: color.onBrass,
+  onPrimary: color.onPrimary,
 };
 
 type Props = Omit<TextProps, 'style'> & {

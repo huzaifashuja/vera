@@ -29,7 +29,7 @@ const BUBBLE_MS = 2000;
 /**
  * Seven rounded-top bars with a weekday letter under each. The last bar (today) is highlighted.
  * Long-press (or tap) a bar to see its day and number in a small bubble above it.
- * A day with 0 shows a flat grey stub, not a small brass bar, so it never reads as a value.
+ * A day with 0 shows a flat grey stub, not a small forest bar, so it never reads as a value.
  * Columns touch (the gap is padding inside each one) so every point on the chart is tappable.
  */
 export function WeekBars({ days, values, format = (v) => v.toLocaleString(), surface = 'light', height = 96, accessibilityLabel }: Props) {
@@ -62,11 +62,11 @@ export function WeekBars({ days, values, format = (v) => v.toLocaleString(), sur
             : color.paper3
           : today
             ? night
-              ? color.brassGlow
-              : color.brass
+              ? color.primaryGlow
+              : color.primary
             : night
-              ? color.brass
-              : color.brassGlow;
+              ? color.primary
+              : color.primaryGlow;
         const pct = empty ? 0 : Math.max(4, (v / max) * 100);
         const isActive = active === i;
         const edge = i === 0 ? styles.bubbleStart : i === days.length - 1 ? styles.bubbleEnd : styles.bubbleMid;
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   letter: { fontFamily: font.bodyMedium, fontSize: text.xs, lineHeight: leading.xs },
   letterNight: { color: color.onNightMuted },
   letterLight: { color: color.muted },
-  today: { color: color.brassInk },
-  // brassInk is too dark to read on the Deep Oud hero.
-  todayNight: { color: color.brassGlow },
+  today: { color: color.primaryInk },
+  // primaryInk is too dark to read on the Deep Charcoal hero.
+  todayNight: { color: color.primaryGlow },
 });

@@ -17,7 +17,9 @@ export type {
   ContentApp,
   ContentCategory,
   ContentEvent,
+  ContentSentiment,
   ContentTone,
+  FeedLensFlag,
   TriageGate,
   NudgeLogEntry,
   NudgeType,
@@ -34,6 +36,7 @@ export type {
   StoredItem,
   StreakNotification,
 } from './AccessibilityReader.types';
+export { FEED_LENS_FLAGS } from './AccessibilityReader.types';
 
 function addListener(eventName: 'onContentEvent', listener: (event: ContentEvent) => void): { remove(): void };
 function addListener(eventName: 'onModelProgress', listener: (status: ModelStatus) => void): { remove(): void };

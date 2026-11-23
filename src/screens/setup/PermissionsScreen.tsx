@@ -55,7 +55,7 @@ function Step({
         </View>
         {granted ? (
           <View accessible accessibilityLabel={`${title}: ${t.common.allowed}`}>
-            <Chip icon={Check} label={t.common.allowed} fg={color.brassInk} bg={color.brassSoft} />
+            <Chip icon={Check} label={t.common.allowed} fg={color.primaryInk} bg={color.primarySoft} />
           </View>
         ) : (
           <Pressable
@@ -124,8 +124,8 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
         <Chip
           icon={allowedCount > 0 ? Check : undefined}
           label={p.summary(allowedCount, 5)}
-          fg={color.brassInk}
-          bg={color.brassSoft}
+          fg={color.primaryInk}
+          bg={color.primarySoft}
         />
         <Step
           icon={Activity}
@@ -149,7 +149,7 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
         />
         <Step
           icon={HeartPulse}
-          fg={color.roseInk}
+          fg={color.accentInk}
           bg={color.smokingSoft}
           title={p.health.title}
           body={p.health.body}
@@ -183,7 +183,7 @@ export default function PermissionsScreen({ navigation }: NativeStackScreenProps
         </Step>
         <Step
           icon={Bell}
-          fg={color.brassInk}
+          fg={color.primaryInk}
           bg={color.movementSoft}
           title={p.notifications.title}
           body={p.notifications.body}
@@ -220,11 +220,11 @@ const styles = StyleSheet.create({
     minWidth: hitTarget + space.lg,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
-    backgroundColor: color.brass,
+    backgroundColor: color.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  allowText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.onBrass },
+  allowText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.onPrimary },
   pressed: { opacity: 0.82 },
   note: { marginTop: space.xs },
   picks: { marginTop: space.xs },

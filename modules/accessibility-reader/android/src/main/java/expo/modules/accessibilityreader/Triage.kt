@@ -9,7 +9,8 @@ import java.util.Collections
  *   glance   watched less than WATCH_MIN: swiped past, not watched. Counted, never sent.
  *   cache    the same caption was labelled before: reuse it.
  *   signals  the app's AI label, an AI tool watermark, explicit brainrot tags or very fast cuts.
- *   model    still unknown and watched at least MODEL_MIN: queued for Gemini Nano (brainrot and AI-made).
+ *   model    still unknown and watched at least MODEL_MIN: queued for Gemini Nano (brainrot, AI-made,
+ *            and the content signals: mood, informational, ad, clickbait, shopping).
  *
  * The model queue is tiny (MODEL_QUEUE_MAX) and keeps the longest-watched videos: when it is full
  * the shortest one is dropped and simply keeps its instant label. Nothing ever waits on the model.
@@ -31,8 +32,10 @@ object Triage {
   /** Instant decision. [cacheKey] is set when the labels should be cached once known. */
   data class Decision(val result: RuleClassifier.Result, val askModel: Boolean, val cacheKey: String?)
 
-  fun decide(ctx: Context, reel: FinishedReel, rules: RuleClassifier.Result): Decision {
+  fun decide(ctx: Context, reel: FinishedReel, ruleResult: RuleClassifier.Result): Decision {
     val cfg = config(ctx)
+    // Every video gets the instant content guess (mood, informational, ad, clickbait, shopping).
+    val rules = ruleResult.copy(content = ruleResult.content.merge(ContentSignals.fromText(reel.texts, reel.ocrTexts)))
     val sig = TriageSignals.flags(reel.texts, reel.ocrTexts, reel.dwellMs, reel.framesSeen, reel.cuts)
     val key = Classifiers.scopedKey(ctx, TriageSignals.contentKey(reel.app, VideoText.content(reel.texts, reel.ocrTexts)))
 
@@ -55,7 +58,9 @@ object Triage {
     if (key != null) {
       NativeStore.get(ctx).cachedLabel(key)?.let { (b, a) ->
         Stats.cacheHits++
-        return Decision(withFlags(b ?: sig.brainrot, a ?: sig.ai, "cache"), askModel = false, cacheKey = null)
+        val cached = withFlags(b ?: sig.brainrot, a ?: sig.ai, "cache")
+        val content = NativeStore.get(ctx).cachedContent(key)
+        return Decision(cached.copy(content = cached.content.merge(content)), askModel = false, cacheKey = null)
       }
     }
     // 3. Clear signals decide on their own. An explicit AI label or brainrot tag is enough.
@@ -165,7 +170,7 @@ object Triage {
       if (outcome.deferred) {
         // Gemini Nano cannot run while another app is in front. This video and every one waiting
         // behind it keep their instant label and stay queued in the store; the text-only pass runs
-        // when the user opens Sukoon (AccessibilityReaderService.recoverModelQueue).
+        // when the user opens Vera (AccessibilityReaderService.recoverModelQueue).
         val waiting = synchronized(queue) {
           running = false
           runningId = null
@@ -193,11 +198,14 @@ object Triage {
           b == false && job.stored.tone == "brainrot" -> Tones.NEUTRAL
           else -> job.stored.tone
         }
-        job.stored.copy(tone = tone, ai = a, model = job.model.modelName(ctx), triage = "model", modelRaw = raw, modelMs = ms)
-      } ?: job.stored.copy(triage = "model_failed", modelRaw = raw, modelMs = ms)
+        job.stored.copy(
+          tone = tone, ai = a, model = job.model.modelName(ctx), triage = "model", modelRaw = raw, modelMs = ms,
+          content = job.stored.content.merge(outcome.content)
+        )
+      } ?: job.stored.copy(triage = "model_failed", modelRaw = raw, modelMs = ms, content = job.stored.content.merge(outcome.content))
       if (flags != null && job.cacheKey != null) {
         try {
-          NativeStore.get(ctx).cacheLabel(job.cacheKey, flags.first, result.ai, "model")
+          NativeStore.get(ctx).cacheLabel(job.cacheKey, flags.first, result.ai, "model", result.content)
         } catch (_: Exception) {
         }
       }

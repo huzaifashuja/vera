@@ -11,7 +11,7 @@ export type DayProgress = { done: number; planned: number };
 export const DOT = 34;
 
 /**
- * One segment per planned action, brass for each one done, so a day with 1 or 2 of 3 done reads
+ * One segment per planned action, forest for each one done, so a day with 1 or 2 of 3 done reads
  * as part done. Sizes are measured numbers (percent sizes render wrong in react-native-svg here).
  */
 function Segments({ done, planned }: DayProgress) {
@@ -29,7 +29,7 @@ function Segments({ done, planned }: DayProgress) {
           cy={DOT / 2}
           r={r}
           fill="none"
-          stroke={i < done ? color.brass : color.nightLine}
+          stroke={i < done ? color.primaryGlow : color.nightLine}
           strokeWidth={stroke}
           strokeDasharray={`${step - gap} ${c}`}
           strokeDashoffset={-i * step}
@@ -43,9 +43,9 @@ function Segments({ done, planned }: DayProgress) {
 
 /**
  * One day's circle on the dark streak card (and in the "How your streak works" legend):
- * all done is solid brass with a tick, some done shows one segment per task (brass when done),
- * today always shows its segments, a freeze is solid rose, a repaired day has a rose ring, and a
- * day with nothing done is an empty circle. Brass only ever means done.
+ * all done is solid forest with a tick, some done shows one segment per task (forest when done),
+ * today always shows its segments, a freeze is solid coral, a repaired day has a coral ring, and a
+ * day with nothing done is an empty circle. Forest only ever means done.
  */
 export function StreakDot({ day, progress }: { day: StripDay; progress?: DayProgress }) {
   const s = day.status;
@@ -77,13 +77,13 @@ export function StreakDot({ day, progress }: { day: StripDay; progress?: DayProg
   );
 }
 
-/** Today is marked by a small brass dot below its circle, never by a brass ring (brass means done). */
+/** Today is marked by a small sage dot below its circle, never by a sage ring (sage means done). */
 export function TodayMark({ on }: { on: boolean }) {
   return <View style={[styles.todayMark, on && styles.todayMarkOn]} />;
 }
 
 const styles = StyleSheet.create({
-  // Every day with nothing done is an empty circle: only done (brass) and freeze (rose) are filled,
+  // Every day with nothing done is an empty circle: only done (light sage) and freeze (coral) are filled,
   // and a part-done day shows its segments.
   dot: {
     width: DOT,
@@ -95,17 +95,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotDone: { backgroundColor: color.brass, borderWidth: 0 },
-  dotFreeze: { backgroundColor: color.rose, borderWidth: 0 },
+  dotDone: { backgroundColor: color.primaryGlow, borderWidth: 0 },
+  dotFreeze: { backgroundColor: color.accent, borderWidth: 0 },
   dotRepaired: {
     backgroundColor: 'transparent',
     borderWidth: 2,
-    borderColor: color.rose,
+    borderColor: color.accent,
   },
   // Segments draw the edge; no border underneath.
   dotPartial: { backgroundColor: 'transparent', borderWidth: 0 },
   todayMark: { width: 5, height: 5, borderRadius: 2.5, marginTop: space['2xs'] },
-  todayMarkOn: { backgroundColor: color.brass },
+  todayMarkOn: { backgroundColor: color.primaryGlow },
   dotFuture: {
     backgroundColor: 'transparent',
     borderWidth: 1,

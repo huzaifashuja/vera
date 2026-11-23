@@ -78,7 +78,7 @@ object UsageStatsCollector {
 
   /**
    * Whole-phone screen time in minutes within [dayStart, dayEnd): foreground time of every app,
-   * rebuilt the same way as [screenTime]. The home screen, the system UI and Sukoon itself are left
+   * rebuilt the same way as [screenTime]. The home screen, the system UI and Vera itself are left
    * out. Null without usage access.
    */
   fun deviceScreenMinutes(ctx: Context, dayStart: Long, dayEnd: Long): Double? {

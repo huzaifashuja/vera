@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   chipOff: { backgroundColor: color.surface, borderColor: color.paper3 },
-  chipOn: { backgroundColor: color.brassSoft, borderColor: color.brass },
+  chipOn: { backgroundColor: color.primarySoft, borderColor: color.primary },
   text: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.muted },
   textOn: { color: color.ink },
 });

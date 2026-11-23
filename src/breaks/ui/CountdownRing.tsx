@@ -16,7 +16,7 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** A circular countdown: a brass arc that fills clockwise as `progress` goes from 0 to 1. */
+/** A circular countdown: a forest arc that fills clockwise as `progress` goes from 0 to 1. */
 export function CountdownRing({ progress, size = 128, stroke = 8, children, accessibilityLabel }: Props) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -34,7 +34,7 @@ export function CountdownRing({ progress, size = 128, stroke = 8, children, acce
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={color.brassInk}
+          stroke={color.primaryInk}
           strokeWidth={stroke}
           strokeLinecap="round"
           fill="none"

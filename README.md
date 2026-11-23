@@ -1,4 +1,4 @@
-# Sukoon
+# Vera
 
 An Android app for keeping small healthy habits, built with React Native, Expo SDK 58 and a Kotlin accessibility module. There is no iOS code yet.
 
@@ -46,7 +46,7 @@ If you edit `.env`, restart with `npx expo start -c` or rebuild.
 To see the native capture logs:
 
 ```bash
-adb logcat -s SukoonA11y
+adb logcat -s VeraA11y
 ```
 
 ## Make an APK
@@ -117,9 +117,9 @@ Data layout in Firestore: `users/{uid}` (the profile), and under it `daily_aggre
 
 `src/firebase/remoteConfig.ts` reads optional parameters from the Firebase console at start, over the `.env` defaults: `nudges_enabled`, `nudge_max_per_day`, `nudge_cooldown_min`, `nudge_low_mood_min`, `nudge_rage_bait_min`, `nudge_doom_news_min`, `nudge_comparison_min`, `nudge_distress_videos`, `nudge_long_session_min`, `nudge_late_night_min`, `model_queue_max`, `model_frames`, `nano_preview` and `gemini_model`. A missing or invalid value keeps the default. The brainrot limit is not among them: the daily plan sets it per user.
 
-## How Sukoon uses Firebase AI Logic
+## How Vera uses Firebase AI Logic
 
-Sukoon makes two kinds of AI calls. They are split on purpose, so that what someone watches never leaves the phone.
+Vera makes two kinds of AI calls. They are split on purpose, so that what someone watches never leaves the phone.
 
 | | Labelling videos | The daily plan |
 |---|---|---|
@@ -129,12 +129,12 @@ Sukoon makes two kinds of AI calls. They are split on purpose, so that what some
 | Code | [NanoClassifier.kt](modules/accessibility-reader/android/src/main/java/expo/modules/accessibilityreader/NanoClassifier.kt) | [src/plan/ai/generatePlan.ts](src/plan/ai/generatePlan.ts) |
 
 **Videos, on the phone only.** Gemini Nano runs through Firebase AI Logic in `ONLY_ON_DEVICE` mode, with no cloud fallback. The code also checks that each answer's `inferenceSource` is `ON_DEVICE` and throws the answer away otherwise. Phones without Nano label videos with keyword rules instead. Two things to know:
-- Android only runs on-device inference while Sukoon is in the foreground. Videos captured in other apps keep their instant rules label, stay marked queued, and are labelled from their text when the user opens Sukoon. Screenshots are never kept for that pass, so those videos have text only.
+- Android only runs on-device inference while Vera is in the foreground. Videos captured in other apps keep their instant rules label, stay marked queued, and are labelled from their text when the user opens Vera. Screenshots are never kept for that pass, so those videos have text only.
 - By default the app asks for Gemini Nano 4 (`OnDeviceModelOption.PREVIEW`), which needs the phone enrolled in the AICore developer preview. Android (AICore) downloads and stores the model, so the app has no pause or delete for it.
 
 **The daily plan, in the cloud.** Once a day the app asks cloud Gemini, through `@react-native-firebase/ai`, for three to five small actions and the check-in limits. The request carries only daily totals (minutes per topic and app, health numbers, habit counts) and the setup answers the app allows. It never carries captions, text read from the screen, screenshots or anything about heavy-topic videos. The planning logic (features, progression, validation, prompt, evidence guidelines, limits, model chain) is in `src/plan/ai/` and used to be a server function.
 
-**Why the split.** Video content is the most private thing Sukoon sees, so only the model on the phone ever handles it. The plan needs nothing but numbers, so a stronger cloud model is fine there. App Check ([src/firebase/init.ts](src/firebase/init.ts)) guards every Firebase AI Logic call from the app.
+**Why the split.** Video content is the most private thing Vera sees, so only the model on the phone ever handles it. The plan needs nothing but numbers, so a stronger cloud model is fine there. App Check ([src/firebase/init.ts](src/firebase/init.ts)) guards every Firebase AI Logic call from the app.
 
 ## Checks
 

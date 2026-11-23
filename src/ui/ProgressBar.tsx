@@ -14,7 +14,7 @@ type Props = {
 
 const BAR = 8;
 
-/** Brass progress bar. The fill is full width and scaled on the transform thread. */
+/** Forest progress bar. The fill is full width and scaled on the transform thread. */
 export function ProgressBar({ progress, accessibilityLabel, valueText }: Props) {
   const reduce = useReduceMotion();
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
@@ -53,5 +53,5 @@ export function ProgressBar({ progress, accessibilityLabel, valueText }: Props) 
 
 const styles = StyleSheet.create({
   track: { height: BAR, borderRadius: radius.pill, backgroundColor: color.paper3, overflow: 'hidden' },
-  fill: { ...StyleSheet.absoluteFill, backgroundColor: color.brass, borderRadius: radius.pill },
+  fill: { ...StyleSheet.absoluteFill, backgroundColor: color.primary, borderRadius: radius.pill },
 });

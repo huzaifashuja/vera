@@ -34,7 +34,7 @@ import android.widget.TextView
 object BrainrotBox {
   const val TITLE = "Time for a brain break"
 
-  fun body(minutes: Int) = "Suki here. About $minutes minutes of brainrot or AI-made clips in this session."
+  fun body(minutes: Int) = "Lumi here. About $minutes minutes of brainrot or AI-made clips in this session."
 
   private const val WHY =
     "Why it matters: in a study of 60 adults, 10 minutes of TikTok lowered how often people " +
@@ -42,19 +42,21 @@ object BrainrotBox {
       "with weaker attention."
   private const val SOURCE = "Chiossi and others, CHI 2023. Nguyen and others, Psychological Bulletin 2025."
 
-  private const val INK = 0xFF2C241B.toInt()
-  private const val INK2 = 0xFF4A3F33.toInt()
-  private const val MUTED = 0xFF6B5F52.toInt()
-  private const val SURFACE = 0xFFFFFCF8.toInt()
-  private const val BRASS = 0xFFB4905A.toInt()
-  private const val BRASS_INK = 0xFF7A5A2B.toInt()
-  private const val SCRIM = 0xB32C241B.toInt()
+  // Vera palette, as in src/theme.ts.
+  private const val INK = 0xFF152920.toInt() // Deep Charcoal
+  private const val INK2 = 0xFF2B4036.toInt()
+  private const val MUTED = 0xFF4A5D54.toInt() // Muted Pine
+  private const val SURFACE = 0xFFFFFFFF.toInt()
+  private const val PRIMARY = 0xFF1B4332.toInt() // Deep Forest Green
+  private const val PRIMARY_INK = 0xFF1B4332.toInt()
+  private const val ON_PRIMARY = 0xFFF9FBF9.toInt() // Pure Linen
+  private const val SCRIM = 0xB3152920.toInt()
 
   private val main = Handler(Looper.getMainLooper())
   private var shown: View? = null
 
   /**
-   * Opens the box if Sukoon's accessibility service is running and a target app is in front.
+   * Opens the box if Vera's accessibility service is running and a target app is in front.
    * Returns false when it cannot, so the caller sends a notification instead.
    */
   fun show(ctx: Context, minutes: Int, limit: Int, force: Boolean = false, onFailed: () -> Unit = {}): Boolean {
@@ -111,9 +113,9 @@ object BrainrotBox {
         setLineSpacing(0f, 1.25f)
       }
 
-    val camel = ImageView(service).apply {
-      // Round, with a brass ring, like Suki's avatar in the app.
-      setImageBitmap(Suki.face(service, R.drawable.mascot_bored))
+    val mascot = ImageView(service).apply {
+      // Round, with a sage ring, like Lumi's avatar in the app.
+      setImageBitmap(Lumi.face(service, R.drawable.mascot_bored))
       scaleType = ImageView.ScaleType.FIT_CENTER
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
@@ -124,7 +126,7 @@ object BrainrotBox {
     val limitLine = label("Your limit is $limit minutes per session.", 14f, MUTED)
     // Only for users who chose the daily Quran verse: the time-and-attention verse in English and its
     // reference, exactly as JS sent it (src/faith). Null when off, so the box is unchanged.
-    val verse = ServicePrefs.faithVerseLine(service)?.let { label(it, 14f, BRASS_INK, serif = true) }
+    val verse = ServicePrefs.faithVerseLine(service)?.let { label(it, 14f, PRIMARY_INK, serif = true) }
     val why = label(WHY, 14f, INK2)
     val source = label(SOURCE, 12f, MUTED)
 
@@ -133,13 +135,13 @@ object BrainrotBox {
       isAllCaps = false
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
       typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-      setTextColor(if (primary) INK else BRASS_INK)
+      setTextColor(if (primary) ON_PRIMARY else PRIMARY_INK)
       minHeight = dp(48)
       minimumHeight = dp(48)
       stateListAnimator = null
       background = GradientDrawable().apply {
         cornerRadius = dp(24).toFloat()
-        if (primary) setColor(BRASS) else setColor(0)
+        if (primary) setColor(PRIMARY) else setColor(0)
       }
       setOnClickListener { onClick() }
     }
@@ -157,8 +159,8 @@ object BrainrotBox {
     val takeBreak = button("Take a break", primary = true) {
       Diagnostics.log("brainrot box: take a break")
       close()
-      // Suki's break hub, where she suggests a short break; home screen if the app cannot open.
-      if (!Suki.openBreaks(service, "box")) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+      // Lumi's break hub, where Lumi suggests a short break; home screen if the app cannot open.
+      if (!Lumi.openBreaks(service, "box")) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
     }
     val keepWatching = button("Keep watching", primary = false) {
       Diagnostics.log("brainrot box: keep watching")
@@ -174,7 +176,7 @@ object BrainrotBox {
       }
       elevation = dp(8).toFloat()
       fun gap(v: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(v) }
-      addView(camel, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+      addView(mascot, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER_HORIZONTAL })
       addView(title, gap(12))
       addView(level, gap(8))
       addView(limitLine, gap(4))

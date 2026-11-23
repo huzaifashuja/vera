@@ -16,18 +16,18 @@ import { findScore, fitScene, hitRadius, hitTest, regionOf, toScreen } from './f
 import { haptic } from './oasis/haptics';
 import { TimeBar, useCountdown } from './oasis/TimeBar';
 
-/** Suki offers a hint after this long without a find. */
+/** Lumi offers a hint after this long without a find. */
 const HINT_AFTER_MS = 15000;
 const FINISH_MS = 1100;
 const PULSE_MS = 720;
 
 /**
- * Find Suki: a calm desert oasis drawn from the round, with Suki and a few small things tucked
+ * Find Lumi: a calm desert oasis drawn from the round, with Lumi and a few small things tucked
  * into the dunes. Tap what you spot; a find gets a soft pulse, a miss only a gentle shake, never
- * a penalty. Suki whispers a hint after a quiet spell. With a screen reader on, each hidden thing
+ * a penalty. Lumi whispers a hint after a quiet spell. With a screen reader on, each hidden thing
  * also gets its own button, found by exploring the scene by touch.
  */
-export default function FindSukiGame({ round, onFinish, onProgress }: GameProps<FindRound>) {
+export default function FindLumiGame({ round, onFinish, onProgress }: GameProps<FindRound>) {
   const s = t.breaks.find;
   const reduce = useReduceMotion();
   const reader = useScreenReader();
@@ -68,7 +68,7 @@ export default function FindSukiGame({ round, onFinish, onProgress }: GameProps<
 
   const left = useCountdown(round.timeLimitS, !over, () => finish(findScore(foundRef.current.size, total), s.timeUp));
 
-  // A quiet hint from Suki when nothing has been found for a while.
+  // A quiet hint from Lumi when nothing has been found for a while.
   useEffect(() => {
     if (over) return;
     const id = setTimeout(() => {
@@ -90,7 +90,7 @@ export default function FindSukiGame({ round, onFinish, onProgress }: GameProps<
     setFound(next);
     haptic.place();
     progressRef.current?.(findScore(next.size, total));
-    const line = item.id === 'suki' ? s.foundSuki : s.found(refOf(item.id));
+    const line = item.id === 'suki' ? s.foundLumi : s.found(refOf(item.id));
     setMessage(line);
     AccessibilityInfo.announceForAccessibility(s.foundAnnounce(nameOf(item.id), next.size, total));
     if (!reduce) {
@@ -198,7 +198,7 @@ export default function FindSukiGame({ round, onFinish, onProgress }: GameProps<
                 <ItemArt id={it.id} />
               </Svg>
               <Text style={styles.chipText}>{name}</Text>
-              {done ? <Check size={16} color={color.brassInk} strokeWidth={2.5} /> : null}
+              {done ? <Check size={16} color={color.primaryInk} strokeWidth={2.5} /> : null}
             </View>
           );
         })}
@@ -210,7 +210,7 @@ export default function FindSukiGame({ round, onFinish, onProgress }: GameProps<
 const nameOf = (id: string) => t.breaks.find.items[id] ?? t.breaks.find.itemFallback;
 const refOf = (id: string) => t.breaks.find.itemRefs[id] ?? t.breaks.find.itemRefFallback;
 
-/** A soft brass ring that widens and fades where something was found. */
+/** A soft forest ring that widens and fades where something was found. */
 function Pulse({ x, y, r }: { x: number; y: number; r: number }) {
   const p = useSharedValue(0);
   useEffect(() => {
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   stage: { flex: 1, minHeight: space['3xl'] * 2 },
   scene: { position: 'absolute', borderRadius: radius.panel, overflow: 'hidden', backgroundColor: color.paper2 },
   readerSpot: { position: 'absolute', width: hitTarget, height: hitTarget },
-  pulse: { position: 'absolute', borderWidth: 2, borderColor: color.brassInk, backgroundColor: color.brassSoft },
+  pulse: { position: 'absolute', borderWidth: 2, borderColor: color.primaryInk, backgroundColor: color.primarySoft },
   suki: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: space.xl },
   message: { flex: 1, fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.ink2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
@@ -269,6 +269,6 @@ const styles = StyleSheet.create({
     borderColor: color.sandEdge,
     backgroundColor: color.surface,
   },
-  chipDone: { backgroundColor: color.brassSoft, borderColor: color.brassInk },
+  chipDone: { backgroundColor: color.primarySoft, borderColor: color.primaryInk },
   chipText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.ink },
 });

@@ -20,10 +20,10 @@ type Props = {
 };
 
 /**
- * The oasis, drawn from the round: a warm dusk sky, three dune layers from its profile (each
- * with fine contour lines), palms on the middle dune with a small pool, and the hidden things
- * on top in the dunes' tones with a dark outline, so each one stands out from the sand once you
- * look at it (3:1 or more). Found things get a thin brass ring.
+ * The valley, drawn from the round: a soft peach dawn sky, three hill layers from its profile
+ * (each with fine contour lines), firs on the middle hill with a small lake, and the hidden things
+ * on top in the hills' tones with a dark outline, so each one stands out from the grass once you
+ * look at it (3:1 or more). Found things get a thin forest ring.
  */
 export const Scene = memo(function Scene({ round, found, width, height }: Props) {
   const far = round.dunes;
@@ -37,20 +37,20 @@ export const Scene = memo(function Scene({ round, found, width, height }: Props)
     <Svg width={width} height={height} viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}>
       <Defs>
         <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={color.roseSoft} />
+          <Stop offset="0" stopColor={color.accentSoft} />
           <Stop offset="0.45" stopColor={color.paper} />
         </LinearGradient>
         <LinearGradient id="near" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={color.brassSoft} />
+          <Stop offset="0" stopColor={color.primarySoft} />
           <Stop offset="1" stopColor={color.paper3} />
         </LinearGradient>
       </Defs>
 
       <Rect x={0} y={0} width={SCENE_W} height={SCENE_H} fill="url(#sky)" />
-      <Circle cx={74} cy={34} r={10} fill={color.brassGlow} opacity={0.28} />
-      <Circle cx={74} cy={34} r={6} fill={color.brassGlow} opacity={0.35} />
+      <Circle cx={74} cy={34} r={10} fill={color.primaryGlow} opacity={0.28} />
+      <Circle cx={74} cy={34} r={6} fill={color.primaryGlow} opacity={0.35} />
 
-      <Path d={dunePath(far, FAR.base, FAR.amp)} fill={color.roseSoft} />
+      <Path d={dunePath(far, FAR.base, FAR.amp)} fill={color.accentSoft} />
       {[3, 7].map((dy) => (
         <Path key={`f${dy}`} d={ridgeLine(far, FAR.base, FAR.amp, dy, 6, 94)} stroke={color.surface} strokeWidth={0.35} fill="none" opacity={0.7} />
       ))}
@@ -72,7 +72,7 @@ export const Scene = memo(function Scene({ round, found, width, height }: Props)
         </G>
       ) : null}
       {palms.map((x, i) => (
-        <Palm key={`p${i}`} x={x} y={ridgeY(mid, x, MID.base, MID.amp) + 3} tall={20 + (i % 2) * 5} lean={i % 2 ? -1 : 1} />
+        <Fir key={`p${i}`} x={x} y={ridgeY(mid, x, MID.base, MID.amp) + 3} tall={20 + (i % 2) * 5} />
       ))}
 
       <Path d={dunePath(near, NEAR.base, NEAR.amp)} fill="url(#near)" />
@@ -88,7 +88,7 @@ export const Scene = memo(function Scene({ round, found, width, height }: Props)
             <G transform={`scale(${s})`}>
               <ItemArt id={item.id} />
             </G>
-            {isFound ? <Circle r={ITEM_R * item.scale + 1.6} stroke={color.brassInk} strokeWidth={0.8} fill="none" /> : null}
+            {isFound ? <Circle r={ITEM_R * item.scale + 1.6} stroke={color.primaryInk} strokeWidth={0.8} fill="none" /> : null}
           </G>
         );
       })}
@@ -96,38 +96,19 @@ export const Scene = memo(function Scene({ round, found, width, height }: Props)
   );
 });
 
-/** A date palm: a gently curved trunk with rings and a crown of drooping fronds. */
-function Palm({ x, y, tall, lean }: { x: number; y: number; tall: number; lean: 1 | -1 }) {
-  const tx = x + lean * 3;
-  const ty = y - tall;
-  const fronds = [
-    [-9, 3],
-    [-6, -2],
-    [-1, -4],
-    [5, -2.5],
-    [9, 2.5],
-  ];
+/** A fir on the hill: a short trunk under three stacked tiers, darker at the edge. */
+function Fir({ x, y, tall }: { x: number; y: number; tall: number }) {
+  const w = tall * 0.42;
+  const tier = (top: number, bottom: number, half: number) =>
+    `M${x} ${y - top} L${x - half} ${y - bottom} L${x + half} ${y - bottom} Z`;
   return (
     <G>
-      <Path d={`M${x} ${y} Q${x + lean * 0.5} ${y - tall * 0.6} ${tx} ${ty}`} stroke={color.ink2} strokeWidth={1.3} strokeLinecap="round" fill="none" opacity={0.8} />
-      {[0.25, 0.45, 0.65].map((f) => (
-        <Path
-          key={f}
-          d={`M${x + lean * f * 2 - 0.7} ${y - tall * f} l1.4 -0.4`}
-          stroke={color.paper3}
-          strokeWidth={0.35}
-        />
-      ))}
-      {fronds.map(([dx, dy], i) => (
-        <Path
-          key={i}
-          d={`M${tx} ${ty} Q${tx + dx * 0.5} ${ty + dy - 3} ${tx + dx} ${ty + dy}`}
-          stroke={color.nutrition}
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          fill="none"
-        />
-      ))}
+      <Path d={`M${x} ${y} L${x} ${y - tall * 0.2}`} stroke={color.ink2} strokeWidth={1.2} strokeLinecap="round" opacity={0.8} />
+      <G fill={color.sage} stroke={color.primaryInk} strokeWidth={0.35} strokeLinejoin="round" opacity={0.9}>
+        <Path d={tier(tall * 0.62, tall * 0.18, w * 0.5)} />
+        <Path d={tier(tall * 0.82, tall * 0.4, w * 0.38)} />
+        <Path d={tier(tall, tall * 0.62, w * 0.26)} />
+      </G>
     </G>
   );
 }

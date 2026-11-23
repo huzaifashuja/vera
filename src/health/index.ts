@@ -113,9 +113,9 @@ const SHARING_DAYS = 3;
 
 /**
  * Whether any app (Samsung Health, Google Fit, the phone itself) has shared steps with Health
- * Connect in the last three days. Sukoon can only read steps another app has written there; Samsung
+ * Connect in the last three days. Vera can only read steps another app has written there; Samsung
  * Health writes them only once it is allowed to in Health Connect. Null when this cannot be known:
- * Health Connect missing, or step access not given to Sukoon.
+ * Health Connect missing, or step access not given to Vera.
  */
 export async function stepsShared(now = new Date()): Promise<boolean | null> {
   try {

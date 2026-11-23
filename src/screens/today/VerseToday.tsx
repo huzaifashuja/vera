@@ -9,7 +9,7 @@ import { dayKey } from '../../streak/dayKey';
 import { Reveal } from '../../ui/Atmosphere';
 
 /**
- * The opt-in daily verse under Suki's message. Renders nothing unless the user chose it.
+ * The opt-in daily verse under Lumi's message. Renders nothing unless the user chose it.
  * The theme follows the user's own data (src/faith/pick.ts); the first pick of the day is kept.
  */
 export function VerseToday({

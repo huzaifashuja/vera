@@ -38,7 +38,7 @@ export const TextField = forwardRef<TextFieldHandle, Props>(function TextField(
           autoCapitalize={input.autoCapitalize ?? 'none'}
           autoCorrect={input.autoCorrect ?? false}
           placeholderTextColor={color.muted}
-          selectionColor={color.brass}
+          selectionColor={color.primary}
           onFocus={(e) => {
             setFocused(true);
             input.onFocus?.(e);
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     borderColor: color.paper3,
     paddingStart: space.sm,
   },
-  boxFocused: { borderColor: color.brass },
+  boxFocused: { borderColor: color.primary },
   boxError: { borderColor: color.warnInk },
   input: {
     flex: 1,

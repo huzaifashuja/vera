@@ -32,7 +32,7 @@ object StreakNotifier {
     Diagnostics.log("streak notifications scheduled: ${future.size}")
   }
 
-  /** One more reminder on top of the schedule (Suki's "In 1 hour" button). */
+  /** One more reminder on top of the schedule (Lumi's "In 1 hour" button). */
   fun add(ctx: Context, item: Item) {
     save(ctx, load(ctx).filter { it.id != item.id } + item)
     arm(ctx, item)
@@ -64,13 +64,13 @@ object StreakNotifier {
         }
       )
     }
-    // Suki says it, with two answers: open the plan now, or hear from her again in an hour.
+    // Lumi says it, with two answers: open the plan now, or hear from Lumi again in an hour.
     val notificationId = id.hashCode()
-    val builder = Suki.builder(ctx, CHANNEL_ID, item.title, item.body, mascotFor(ctx, item.mood))
+    val builder = Lumi.builder(ctx, CHANNEL_ID, item.title, item.body, mascotFor(ctx, item.mood))
       .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-    Suki.openAction(ctx, "Open my plan")?.let { builder.addAction(it) }
+    Lumi.openAction(ctx, "Open my plan")?.let { builder.addAction(it) }
     builder.addAction(
-      Suki.action(ctx, "In 1 hour", SukiActionReceiver.ACTION_LATER, notificationId) {
+      Lumi.action(ctx, "In 1 hour", LumiActionReceiver.ACTION_LATER, notificationId) {
         putExtra("itemId", item.id)
         putExtra("title", item.title)
         putExtra("body", item.body)

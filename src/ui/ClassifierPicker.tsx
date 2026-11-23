@@ -130,7 +130,7 @@ export function ClassifierPicker() {
 const styles = StyleSheet.create({
   card: { overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: color.rule, marginStart: space.md },
-  rowOn: { backgroundColor: color.brassSoft },
+  rowOn: { backgroundColor: color.primarySoft },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -145,12 +145,12 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: color.brass,
+    borderColor: color.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioFill: { width: 12, height: 12, borderRadius: 6, backgroundColor: color.brass },
+  radioFill: { width: 12, height: 12, borderRadius: 6, backgroundColor: color.primary },
   extras: { gap: space.xs, paddingHorizontal: space.md, paddingBottom: space.sm },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  alert: { backgroundColor: color.roseSoft, borderRadius: radius.chip, padding: space.sm },
+  alert: { backgroundColor: color.accentSoft, borderRadius: radius.chip, padding: space.sm },
 });

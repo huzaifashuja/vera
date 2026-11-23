@@ -1,17 +1,17 @@
-# Sukoon: how it works
+# Vera: how it works
 
-Sukoon helps people keep small healthy habits. It notices what they watch on Instagram Reels, YouTube Shorts and TikTok, keeps a Duolingo-style daily streak of small actions, and nudges gently when scrolling turns heavy or endless. Everything about the videos themselves stays on the phone. Only daily totals go to the cloud, where Gemini writes the next day's plan.
+Vera helps people keep small healthy habits. It notices what they watch on Instagram Reels, YouTube Shorts and TikTok, keeps a Duolingo-style daily streak of small actions, and nudges gently when scrolling turns heavy or endless. Everything about the videos themselves stays on the phone. Only daily totals go to the cloud, where Gemini writes the next day's plan.
 
 AI is used in two places with very different jobs, and both run through Firebase AI Logic:
 
 | | On-device classifier (Gemini Nano) | Gemini (in the cloud) |
 |---|---|---|
 | Job | Label each video: brainrot and AI-generated | Write today's 3 to 5 small actions |
-| Runs | On the phone, in `ONLY_ON_DEVICE` mode, for each video that needs it. Android only allows it while Sukoon is in front | From the app, once a day, through Firebase AI Logic (`GoogleAIBackend`) |
+| Runs | On the phone, in `ONLY_ON_DEVICE` mode, for each video that needs it. Android only allows it while Vera is in front | From the app, once a day, through Firebase AI Logic (`GoogleAIBackend`) |
 | Sees | One video's text and one screenshot | Daily numbers and setup answers |
 | Never sees | Anything from other apps. It cannot reach the cloud at all | Captions, screenshots, app content, accounts |
 
-Sukoon uses one on-device model, Gemini Nano. On the Capture screen (Settings, then **Capture and model**) the user picks Gemini Nano or keyword Rules with no model; Rules is also the fallback on phones that do not have Nano. Videos are never sent to cloud Gemini, on purpose. Section 3 explains the on-device path from input to output.
+Vera uses one on-device model, Gemini Nano. On the Capture screen (Settings, then **Capture and model**) the user picks Gemini Nano or keyword Rules with no model; Rules is also the fallback on phones that do not have Nano. Videos are never sent to cloud Gemini, on purpose. Section 3 explains the on-device path from input to output.
 
 ## 1. The whole system
 
@@ -27,10 +27,10 @@ flowchart TD
     Rules["Instant signals only"]
     Store[("SQLite sukoon.db<br/>per video + daily totals")]
     Watch["Wellbeing watch<br/>session minutes, video count"]
-    Notify["Notifications with the camel<br/>check-ins, limits, streak"]
+    Notify["Notifications with Lumi<br/>check-ins, limits, streak"]
     Box["Brainrot box<br/>over the feed"]
-    App["Sukoon app<br/>5 tabs: Today, Insights, Feed, Breaks, Settings"]
-    Breaks["Breaks hub<br/>4 games, Suki's pick"]
+    App["Vera app<br/>5 tabs: Today, Insights, Feed, Breaks, Settings"]
+    Breaks["Breaks hub<br/>4 games, Lumi's pick"]
     Verse["Daily verse<br/>opt-in, with recitation"]
     Guest["Guest mode<br/>anonymous user"]
     HC["Health Connect<br/>steps, sleep, exercise"]
@@ -75,13 +75,13 @@ The cloud side is Firebase only: Auth, Firestore (rules in `firestore.rules`, so
 |---|---|
 | Welcome | Create account, I have an account, or Continue as a guest (section 6) |
 | Setup | Goals, Baseline, Readiness, an optional verse step (section 5b), Permissions, Model (asks Android to download Gemini Nano), Apps. Every Baseline and Readiness question must be answered; there is no skip. An account restored on a new phone with unanswered questions goes through them again. Permissions come before the download so it can keep running in the background |
-| Today | The streak card (the count, today's ring and the last 7 days, section 5), Suki's message, the verse card (opt-in), the daily plan with the user's goals as a row of chips (a check once a goal has a done action) and "Breaks with Suki" (section 5a). Done tasks stay raised white cards, with a check, a struck-through title and, when the app ticked it, a "Done automatically" chip. A measurable task shows its progress, such as "3,200 of 5,000 steps". Compact tiles (videos, video app time, brainrot, steps) share one height per row; with no app sharing steps with Health Connect, the Steps tile says so and opens Health Connect |
+| Today | The streak card (the count, today's ring and the last 7 days, section 5), Lumi's message, the verse card (opt-in), the daily plan with the user's goals as a row of chips (a check once a goal has a done action) and "Breaks with Lumi" (section 5a). Done tasks stay raised white cards, with a check, a struck-through title and, when the app ticked it, a "Done automatically" chip. A measurable task shows its progress, such as "3,200 of 5,000 steps". Compact tiles (videos, video app time, brainrot, steps) share one height per row; with no app sharing steps with Health Connect, the Steps tile says so and opens Health Connect |
 | Insights | The week: minutes and opens per app, the brainrot section (minutes of brainrot or AI-made videos per day, the session limit and whether the plan set it, brainrot boxes opened) and health (steps, sleep, active minutes, resting heart rate). When step access is given but no app shares steps, a card explains how to allow it in Health Connect |
 | Feed | All six limits (section 4) and the check-in switches that apply in focus mode |
-| Breaks | The Breaks hub: Suki's pick in a dark card with its reasons, the research and its Start button inside, then the other three games and recent breaks (section 5a) |
+| Breaks | The Breaks hub: Lumi's pick in a dark card with its reasons, the research and its Start button inside, then the other three games and recent breaks (section 5a) |
 | Settings | An Account section (guest or email), the verse switch with its sources, reminders, data and privacy. A crash screen offers Try again. **Capture and model** opens the Capture screen: capture status, the classifier picker and recent captures. Its **Model results** row opens the Evals screen |
 
-The look follows `CLAUDE.md`. The logo is the team's mark, a dark swoosh holding rose flame leaves and a bronze sphere. Its source is `assets/brand/sukoon-logo.svg` (a VTracer trace): `scripts/make-mark.mjs` cleans it into `assets/brand/sukoon-mark.json` (background and edge specks dropped, shapes kept in their stacking order, one dark and one rose colour, the sphere as a true circle with a bronze gradient), which `ui/Logo.tsx` draws in the app and `scripts/make-brand.mjs` renders into the launcher, adaptive and monochrome icons, the splash and the notification icon. To change the logo, replace the SVG and run both scripts. Dark hero cards use soft brass and rose light with fine dune lines (`Aurora` in `ui/Atmosphere.tsx`).
+The look follows `CLAUDE.md`. The logo is the team's Vera mark: a forest ring of two swooshes holding four sage leaves around a coral dot, with the VERA wordmark. Its source is `assets/brand/vera-logo-source.png`: `scripts/make-brand.py` traces it into smooth Bezier outlines (`assets/brand/vera-mark.json` and `vera-logo.svg`), which `ui/Logo.tsx` draws in the app, and renders the launcher, adaptive and monochrome icons, the splash, the favicon and the notification icon from the same curves. Lumi's poses come from `scripts/make-poses.py`. Dark hero cards use soft forest and coral light with fine hill lines (`Aurora` in `ui/Atmosphere.tsx`).
 
 ## 2. One video, step by step
 
@@ -94,7 +94,7 @@ sequenceDiagram
   participant D as sukoon.db
   participant W as Wellbeing watch
   U->>S: Instagram comes to the front
-  S->>C: start session (camel badge shows)
+  S->>C: start session (Lumi badge shows)
   loop every 1 s while scrolling
     C->>C: read caption text
     C->>C: from 1 s into a video, take a screenshot and OCR it
@@ -111,14 +111,14 @@ sequenceDiagram
     S->>D: update the label and daily totals
     S->>S: frames deleted from memory
   end
-  Note over S,G: Not in front: the row stays queued until Sukoon opens
+  Note over S,G: Not in front: the row stays queued until Vera opens
   W-->>U: brainrot box, check-in or limit notification if a limit is crossed
 ```
 
 ### When screenshots are taken
 
 - **Only** while Instagram, YouTube or TikTok is in front, that app's switch is on, and capture is not paused.
-- **The accessibility service only hears from those three apps.** Its `packageNames` filter lists Instagram, YouTube and TikTok and their Lite apps, so no other app, such as a banking app, ever sends it events. Banking apps often refuse to open while a service can watch them. Because the service cannot see other apps open, it notices leaving by checking the window in front about once a second while a capture session runs (`FrontCheck.kt`). After 2 seconds in another app the session ends. The notification shade, the keyboard and Sukoon's own overlays do not count as leaving.
+- **The accessibility service only hears from those three apps.** Its `packageNames` filter lists Instagram, YouTube and TikTok and their Lite apps, so no other app, such as a banking app, ever sends it events. Banking apps often refuse to open while a service can watch them. Because the service cannot see other apps open, it notices leaving by checking the window in front about once a second while a capture session runs (`FrontCheck.kt`). After 2 seconds in another app the session ends. The notification shade, the keyboard and Vera's own overlays do not count as leaving.
 - **Every 1 second** while the user scrolls. Ticking pauses after 4 seconds with no scrolling and stops when they leave the app or lock the screen.
 - **Never in a video's first 0.6 seconds** (`CaptureSession.FRAME_DELAY_MS`), and not while a swipe's new text has yet to appear (up to 2 s). A skipped video costs no screenshot, and a frame taken mid-swipe can no longer land on the previous video. The quick read right after a swipe still reads the text, to find where one video ends.
 - **The first screenshot is due 0.6 s in.** A tick is scheduled for that moment rather than the next whole second. If the video closes while that screenshot is still being read, its row waits for it (up to 2.5 s), so every video watched for 1 second or more reaches the model with at least one screenshot.
@@ -141,9 +141,9 @@ The user picks one mode on the Capture screen. The choice is stored in `sukoon_p
 | Which Nano | Gemini Nano 4 (`OnDeviceModelOption.PREVIEW`) by default, which needs the phone enrolled in the AICore developer preview. The stable option (Nano v2 or v3) is used when the `nano_preview` setting is off | None |
 | Sees the screenshot | Yes, one: the best frame `CaptureSession` kept | No |
 | Reads the text | Yes, up to 600 characters of caption, hashtags and on-screen text | Fixed word lists |
-| Questions asked | 2 in one prompt (brainrot, AI-made) | None |
-| Raw output | Two short lines, `BRAINROT: yes or no` and `AI: yes or no` | Matched signals |
-| Runs only | While Sukoon is in front (an AICore rule) | Always, instantly |
+| Questions asked | 7 in one prompt (brainrot, AI-made, mood, informational, ad, clickbait, shopping) | Keyword guesses for the five content signals |
+| Raw output | Seven short lines, `BRAINROT: yes or no` ... `SHOPPING: yes or no` | Matched signals |
+| Runs only | While Vera is in front (an AICore rule) | Always, instantly |
 | Needs | A phone with Gemini Nano, and battery at 20 % or more or charging | Nothing |
 
 ### 3.2 What is classified: two labels only
@@ -172,9 +172,9 @@ flowchart TD
   Gates["Triage gates<br/>skimmed, seen before, clear signals"]
   Decided["Stored with an instant label"]
   Ask{"Worth asking, and is the<br/>selected model ready?"}
-  Front{"Is Sukoon in front?"}
+  Front{"Is Vera in front?"}
   Deferred["Row stays queued with its<br/>instant label, screenshots freed"]
-  Open["User opens Sukoon"]
+  Open["User opens Vera"]
   Instant["Stored with an instant label<br/>row marked queued"]
   Queue["Model queue<br/>longest-watched first, at most 20"]
   Nano["Gemini Nano<br/>ON_DEVICE only"]
@@ -233,7 +233,7 @@ Models are slow, so `AccessibilityReaderService` and `Triage.kt` apply these che
 | More text appears around the same caption without a swipe (the comments open) | Same video |
 | The user leaves (Home, the shade, screen off) and comes back to the same video within 15 s | The video continues; the time away is left out |
 
-The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-watched first. When it is full, the shortest-watched video is dropped and keeps its instant label. When Gemini Nano cannot run because Sukoon is not in front, the video being tried and every video behind it keep their instant label and stay marked `queued` (section 3.9).
+The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-watched first. When it is full, the shortest-watched video is dropped and keeps its instant label. When Gemini Nano cannot run because Vera is not in front, the video being tried and every video behind it keep their instant label and stay marked `queued` (section 3.9).
 
 ### 3.6 Gemini Nano: inputs, processing, outputs
 
@@ -248,8 +248,13 @@ The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-wa
 |---|---|---|
 | `brainrot` | Is it brainrot: low-effort, overstimulating content made only to keep people scrolling (random meme edits, nonsense trends, split-screen gameplay under unrelated audio, AI slop)? Tutorials, news, music, sport, comedy sketches and personal stories are not brainrot | `BRAINROT: yes or no` |
 | `ai` | Is it made with AI (AI-generated images, video or voice)? | `AI: yes or no` |
+| `sentiment` | How does it tend to leave the viewer feeling: positive, negative or neutral? | `MOOD: positive, negative or neutral` |
+| `informational` | Does it mainly teach or inform (how-to, explainer, news, facts, recipe)? | `INFO: yes or no` |
+| `ad` | Is it an advert or paid promotion (sponsored, paid partnership, brand deal, #ad)? | `AD: yes or no` |
+| `clickbait` | Does it hook with an exaggerated or withheld promise to keep you watching? | `CLICKBAIT: yes or no` |
+| `shopping` | Does it push the viewer to buy or spend (product links, discount codes, prices, link in bio, hauls)? | `SHOPPING: yes or no` |
 
-The model is told to reply with exactly those two lines. Settings: `maxOutputTokens` 24, temperature 0, and a call is cut off after 30 s.
+The model is told to reply with exactly those seven lines. Settings: `maxOutputTokens` 64, temperature 0, and a call is cut off after 30 s. The five content signals (`ContentSignals.kt`) also get an instant keyword guess in eight European languages; the model's answer replaces it, except that an explicit ad label always stays an ad. They are stored per video and as daily flags (`positive`, `negative`, `informational`, `ad`, `clickbait`, `shopping`) and shown on Insights.
 
 **Processing**
 
@@ -305,10 +310,10 @@ Daily totals are corrected in the same database transaction, including the `rot`
 
 | Rule | Detail |
 |---|---|
-| Only while Sukoon is in front | Android lets on-device inference run only while the app making the call is in the foreground. Videos are captured while Instagram, YouTube or TikTok is in front, so a call made then fails. `NanoClassifier` tells that apart from a real failure by checking whether Sukoon's process is in the foreground and its screen is showing (`AppVisibility`) |
-| Deferred, not failed | A call that fails because Sukoon is not in front comes back `deferred`. `Triage` then empties its in-memory queue: the video and every video behind it keep their instant rules label and stay marked `queued` in the store (`deferRow`), and their screenshots are freed. They are not marked failed |
-| Labelled when Sukoon opens | When Sukoon comes to the foreground (`OnActivityEntersForeground` in the module), the service runs `recoverModelQueue`: videos waiting for the model are queued again from their stored text and labelled by Gemini Nano. Screenshots are never kept, so this pass has text only, no image |
-| A real failure | A failed call while Sukoon is in front, or a response not from the device, keeps the instant label and the row is marked `model_failed` |
+| Only while Vera is in front | Android lets on-device inference run only while the app making the call is in the foreground. Videos are captured while Instagram, YouTube or TikTok is in front, so a call made then fails. `NanoClassifier` tells that apart from a real failure by checking whether Vera's process is in the foreground and its screen is showing (`AppVisibility`) |
+| Deferred, not failed | A call that fails because Vera is not in front comes back `deferred`. `Triage` then empties its in-memory queue: the video and every video behind it keep their instant rules label and stay marked `queued` in the store (`deferRow`), and their screenshots are freed. They are not marked failed |
+| Labelled when Vera opens | When Vera comes to the foreground (`OnActivityEntersForeground` in the module), the service runs `recoverModelQueue`: videos waiting for the model are queued again from their stored text and labelled by Gemini Nano. Screenshots are never kept, so this pass has text only, no image |
+| A real failure | A failed call while Vera is in front, or a response not from the device, keeps the instant label and the row is marked `model_failed` |
 | Memory | AICore owns the model's memory and frees it itself. `unload` does nothing for Gemini Nano |
 | Switching to Rules | Videos waiting in the queue keep their instant label |
 | Phone support | Gemini Nano is available only when Android reports it as available or downloadable. Otherwise the phone is in Rules mode (the setup step says "Rules mode on this phone") |
@@ -318,7 +323,7 @@ Daily totals are corrected in the same database transaction, including the `rot`
 
 ### 3.10 Getting Gemini Nano
 
-The app does not download model files. `NanoModel` (in `NanoClassifier.kt`) asks Android's AICore: `FirebaseAIOnDevice.checkStatus()` for the state, and `FirebaseAIOnDevice.download()` to start the download, with progress shown on the Capture screen and in setup. AICore stores the model and shares it with every app on the phone, so Sukoon has nothing to pause, resume or delete, and deleting the account or logging out does not touch it.
+The app does not download model files. `NanoModel` (in `NanoClassifier.kt`) asks Android's AICore: `FirebaseAIOnDevice.checkStatus()` for the state, and `FirebaseAIOnDevice.download()` to start the download, with progress shown on the Capture screen and in setup. AICore stores the model and shares it with every app on the phone, so Vera has nothing to pause, resume or delete, and deleting the account or logging out does not touch it.
 
 | State on the Capture screen | Meaning |
 |---|---|
@@ -408,7 +413,7 @@ flowchart TD
 |---|---|---|---|
 | `steps` | at least | Health Connect | 1,000 to 20,000 |
 | `short_video_minutes` | at most | Instagram, YouTube and TikTok time from usage stats | 15 to 360 |
-| `screen_time_minutes` | at most | Whole-phone screen time from usage stats, leaving out the home screen, System UI and Sukoon | 60 to 720 |
+| `screen_time_minutes` | at most | Whole-phone screen time from usage stats, leaving out the home screen, System UI and Vera | 60 to 720 |
 
 The planner is asked to give a target to one movement task (when steps were measured) and one screen-time task (when screen time was measured), and to any task whose title states a number. If a plan still leaves the target out, the app takes it from the title (`targetFromTitle`): "Walk 1,500 steps today" becomes a steps target of 1,500, "Keep screen time under 7 hours" a whole-phone limit of 420 minutes, and a limit naming Instagram, YouTube, TikTok or scrolling a `short_video_minutes` limit. Only numbers inside the allowed range are taken, exactly as written.
 
@@ -493,7 +498,7 @@ Guards that apply to the long-session, late-night and tone check-ins together:
 | Master switch, per-type switch, pause | Any of them stops the check-in |
 | New session | After 10 min away from the three video apps |
 
-The brainrot box, the daily-limit notes and the in-bed note skip the daily cap. Each check-in is sent as Suki, with the buttons Take a break (opens `sukoon://breaks`) and Keep going.
+The brainrot box, the daily-limit notes and the in-bed note skip the daily cap. Each check-in is sent as Lumi, with the buttons Take a break (opens `vera://breaks`) and Keep going.
 
 ### One scrolling session
 
@@ -503,12 +508,12 @@ flowchart TD
   B --> C[Each video: text, screenshot, labels]
   C --> D{Brainrot minutes this session >= brainrot limit?}
   D -- yes, first time this session --> E[Brainrot box over the feed]
-  E -- Take a break --> F[Breaks hub, Suki's pick]
+  E -- Take a break --> F[Breaks hub, Lumi's pick]
   E -- Keep watching --> C
   D -- no --> G{Videos or minutes today >= 80% / 100% / over?}
   G -- yes --> H[Limit notification]
   G -- no --> I{Session >= long-session limit, or after 23:00 >= late-night limit, or in bed >= in-bed limit?}
-  I -- yes, within the cap of 3 a day and 20 min apart --> J[Suki notification: Take a break or Keep going]
+  I -- yes, within the cap of 3 a day and 20 min apart --> J[Lumi notification: Take a break or Keep going]
   I -- no --> C
   B --> K[User leaves the app: session ends after 10 min away]
 ```
@@ -523,7 +528,7 @@ The streak is replayed from scratch every time the app runs, from the days that 
 | The streak | Counted days in a row |
 | A freeze | Earned for every 7 counted days in a row; at most 2 held. The streak card always shows "N of 2 freezes" |
 | A missed day, with a freeze | The freeze covers it automatically; the streak is kept. That day shows a rose circle with a snowflake. No repair window opens |
-| A missed day, with no freeze | The streak pauses. The next 2 calendar days are the repair window: one task in it brings the streak back, the missed days count as repaired and the comeback day adds one. Suki says "Do one small action today to bring back your N days" |
+| A missed day, with no freeze | The streak pauses. The next 2 calendar days are the repair window: one task in it brings the streak back, the missed days count as repaired and the comeback day adds one. Lumi says "Do one small action today to bring back your N days" |
 | The window closes with nothing done | The streak goes to 0 on the next day. The longest streak and total active days are kept |
 
 Example: a 10-day streak on Sunday with one freeze. Missing Monday uses the freeze (still 10). Missing Tuesday too pauses it, with Wednesday and Thursday to repair. With nothing done by the end of Thursday, it is 0 on Friday. A task on Tuesday instead gives 11.
@@ -563,13 +568,13 @@ Tasks are never created for a day the app was not opened, so no data (steps walk
 | Quiet hours | 22:00 to 08:00 |
 | Each type | Has its own switch in Settings |
 
-Every notification speaks as Suki, with action buttons.
+Every notification speaks as Lumi, with action buttons.
 
-**The brainrot box** (`BrainrotBox.kt`) is the app's main check-in. When the session's brainrot minutes reach the limit, a card with the camel opens over Instagram, YouTube or TikTok and blocks the feed until the user picks one of two buttons:
+**The brainrot box** (`BrainrotBox.kt`) is the app's main check-in. When the session's brainrot minutes reach the limit, a card with Lumi opens over Instagram, YouTube or TikTok and blocks the feed until the user picks one of two buttons:
 
 | Button | Result |
 |---|---|
-| Take a break | Closes the box and opens the Breaks hub (`sukoon://breaks`), where Suki suggests a game (section 5a) |
+| Take a break | Closes the box and opens the Breaks hub (`vera://breaks`), where Lumi suggests a game (section 5a) |
 | Keep watching | Closes the box |
 
 The card shows the session's brainrot or AI-made minutes, the limit, and why 10 minutes is the starting point: in Chiossi et al. (CHI 2023, 60 adults), 10 minutes of TikTok lowered how often people remembered a planned task from 80 % to 49 %, and a review of 71 studies (Nguyen et al., Psychological Bulletin 2025) links heavy short-video use with weaker attention and self-control. It is an accessibility overlay, so it needs no extra permission. It closes when the user goes to another app or the service stops. If it cannot open, for example because no target app is in front, a notification is sent instead.
@@ -578,7 +583,7 @@ A video counts toward the level when it is brainrot or AI-made (`Labels.isRot`).
 
 All thresholds have a default in `.env`.
 
-## 5a. Breaks with Suki
+## 5a. Breaks with Lumi
 
 A break is a short game that gives the user something else to do with their hands and eyes after scrolling. The app calls them breaks, never brain training. Each game links to the verified studies behind it (`src/breaks/catalog.ts`, `docs/RESEARCH.md`). The code is in `src/breaks`: `engine.ts` holds the pure functions (suggestion, level, round), so it has unit tests and no I/O.
 
@@ -587,11 +592,11 @@ A break is a short game that gives the user something else to do with their hand
 | Game | What the user does | About |
 |---|---|---|
 | Oasis Blocks | Fit falling pieces into a grid and clear rows toward a target | 3 min |
-| Breathe with Suki | Follow a slow breathing guide (4 s in, 6 s out) | 2 min |
+| Breathe with Lumi | Follow a slow breathing guide (4 s in, 6 s out) | 2 min |
 | Stretch break | Three guided stretches, each held with a countdown | 2 min |
-| Find Suki | Find Suki and hidden items in a desert scene | 1 min |
+| Find Lumi | Find Lumi and hidden items in a desert scene | 1 min |
 
-### Which game Suki suggests
+### Which game Lumi suggests
 
 `suggestBreaks` adds points per game from the user's own numbers. The highest score wins, and the two strongest reasons are shown with the measured number behind each.
 
@@ -602,10 +607,10 @@ A break is a short game that gives the user something else to do with their hand
 | Session 15 min or longer (8 min: half) | Stretch | +3 (+1.5) |
 | Screen time at 80% or more of the limit | Stretch | +1.5 |
 | Movement goal | Stretch | +0.5 |
-| Late night, 23:00 to 05:00 | Breathe | +4 (Oasis Blocks -3, Stretch and Find Suki -1) |
+| Late night, 23:00 to 05:00 | Breathe | +4 (Oasis Blocks -3, Stretch and Find Lumi -1) |
 | Sleep goal and after 21:00 | Breathe | +2.5 |
-| Always | Breathe +0.5, Find Suki +0.3 | |
-| Session 10 min or longer with 5 or more brainrot minutes | Find Suki | +2 |
+| Always | Breathe +0.5, Find Lumi +0.3 | |
+| Session 10 min or longer with 5 or more brainrot minutes | Find Lumi | +2 |
 | Never played | That game | +0.4 |
 | Usually finished (70% or more of the last 8 rounds) | That game | +1.2 x rate |
 | Finished under 70% | That game | +2 x (rate - 0.5) |
@@ -623,7 +628,7 @@ Each game has a level from 1 to 10, starting at 2. The level is a staircase over
 |---|---|
 | Breathe | 5 + level breaths, at most 12. 4 s in, 6 s out |
 | Stretch | 3 stretches, held 20 s + 5 s for every 3 levels, at most 40 s. At night only gentle seated stretches |
-| Find Suki | 2 + level/2 hidden items, at most 7, in 60 s. The items shrink as the level rises |
+| Find Lumi | 2 + level/2 hidden items, at most 7, in 60 s. The items shrink as the level rises |
 | Oasis Blocks | A 6 x 6 grid (7 from level 4, 8 from level 8). Target of 2 + level/2 rows, at most 8. Some cells start filled. Harder pieces from level 3 and from level 7. 180 s |
 
 ### History
@@ -643,9 +648,9 @@ Every round is saved on the phone in the `break_sessions` table, and copied to t
 
 | Entry point | What happens |
 |---|---|
-| Brainrot box, Take a break | Opens `sukoon://breaks` on the Breaks hub (the app registers the `sukoon://` link, see `linking` in `App.tsx`) |
-| Suki's notifications, Take a break | Same link, with the trigger `notification` |
-| Today, "Breaks with Suki" | Suki's pick plus 3 shortcuts to the other games |
+| Brainrot box, Take a break | Opens `vera://breaks` on the Breaks hub (the app registers the `vera://` link, see `linking` in `App.tsx`) |
+| Lumi's notifications, Take a break | Same link, with the trigger `notification` |
+| Today, "Breaks with Lumi" | Lumi's pick plus 3 shortcuts to the other games |
 | Breaks tab | The hub inside the tab bar. A game opens with the trigger `tab` |
 
 ## 5b. Daily Quran verse
@@ -661,8 +666,8 @@ An optional verse for Muslim users. It is off by default.
 | How a verse is picked | `pickVerse` in `src/faith/pick.ts`, from today's data, first match wins: high brainrot (theme time), after 21:00 (rest), streak paused (patience, then hope), all actions done (gratitude), sleep goal (rest). Otherwise the theme rotates by day. The code only picks a verse; it never writes or changes verse text |
 | Fixed for the day | The first pick of the day is stored and kept, using a seed from the day |
 | No repeat | A verse shown is not shown again for 14 days (30 days of history kept) |
-| Where it shows | The Today card; the Breathe and Stretch result screens, where the verse comes first, right under Suki's line, and the result card follows; and one English line in the brainrot box |
-| Verse screen | Tapping the verse card on Today or after a break opens `VerseScreen` (route `Verse`, link `sukoon://verse/<key>`): the verse full screen on a night sky drawn in code (`src/faith/ui/NightSky.tsx`), the Arabic, the English and the reference, with the recitation below |
+| Where it shows | The Today card; the Breathe and Stretch result screens, where the verse comes first, right under Lumi's line, and the result card follows; and one English line in the brainrot box |
+| Verse screen | Tapping the verse card on Today or after a break opens `VerseScreen` (route `Verse`, link `vera://verse/<key>`): the verse full screen on a night sky drawn in code (`src/faith/ui/NightSky.tsx`), the Arabic, the English and the reference, with the recitation below |
 | Recitation | Mishary Rashid Alafasy, one file per ayah (44 ayat plus the basmala, 64 kbps, about 5 MB), bundled in `assets/recitations/` by `scripts/make-recitations.mjs` from EveryAyah (`everyayah.com/data/Alafasy_64kbps/`). Every file matches EveryAyah's published MD5 checksum and is copied unchanged; `--check` verifies the bundled files. The basmala is recited before the first ayah of a surah, from EveryAyah's `001001.mp3`, as Quran apps do |
 | License of the recitation | **Not stated by the source.** EveryAyah publishes no license or terms for redistributing its files. Permission from the Quran.com / Quran Foundation team is needed before any public release |
 | Player | `expo-audio` playlist, one track per ayah, shown as one passage (`src/faith/player.ts`, unit tested): play and pause, back and forward 5 s, a bar to tap or drag, elapsed and total time. The ayah being recited is highlighted. It starts on its own, except when the phone is on silent or vibrate (ringer mode from the native module): then it waits for play. It pauses when the app leaves the screen and stops when the screen closes. No microphone permission and no background playback (`app.json` plugin options) |
@@ -670,7 +675,7 @@ An optional verse for Muslim users. It is off by default.
 
 ## 6. Accounts and sign-in
 
-Sukoon needs a way in before setup. There are two: an account with **email and password** through Firebase Auth, or **guest mode**, an anonymous Firebase user. An account works as soon as it is created: there is no email confirmation step and no confirmation link. There is no social sign-in and no password reset in the app yet. Builds without a `google-services.json` (development) have no accounts and go straight to setup.
+Vera needs a way in before setup. There are two: an account with **email and password** through Firebase Auth, or **guest mode**, an anonymous Firebase user. An account works as soon as it is created: there is no email confirmation step and no confirmation link. There is no social sign-in and no password reset in the app yet. Builds without a `google-services.json` (development) have no accounts and go straight to setup.
 
 ### Pieces and where they run
 
@@ -815,7 +820,7 @@ Besides the profile, the account holds the user's plans and daily totals, every 
 | App Check | Play Integrity for Google Play builds; debug tokens for sideloaded builds |
 | `google-services.json` | Package `com.resumepoc.app`, in the repo root, git-ignored. Each developer supplies their own from the Firebase console |
 
-Anonymous sign-ins let anyone with the app create a user. Sukoon adds no rate limit of its own beyond App Check and Firebase's defaults.
+Anonymous sign-ins let anyone with the app create a user. Vera adds no rate limit of its own beyond App Check and Firebase's defaults.
 
 ### Build notes
 
@@ -828,7 +833,7 @@ Anonymous sign-ins let anyone with the app create a user. Sukoon adds no rate li
 | Screenshots | phone memory | seconds, deleted after labelling |
 | Captions and OCR text | phone (`sukoon.db`) | 14 days |
 | Labels and daily totals | phone | kept |
-| Gemini Nano | Android (AICore), shared by every app on the phone. Not in Sukoon's storage | managed by Android |
+| Gemini Nano | Android (AICore), shared by every app on the phone. Not in Vera's storage | managed by Android |
 | Evals rows (timings and short model answers) | phone (`sukoon.db`) | newest 5000, until cleared |
 | Account email and password hash | Firebase Auth; the app never stores the password | until the account is deleted |
 | Login session | phone, kept by the Firebase Auth SDK | until log out |
@@ -843,7 +848,7 @@ Anonymous sign-ins let anyone with the app create a user. Sukoon adds no rate li
 | Guest data (an anonymous Firebase user) | The same as a signed-in user: totals and plans in Firestore behind the security rules, the session kept on the phone. No email is stored | until the account is deleted. Saving progress adds an email to the same user |
 | Plan requests to Gemini | Daily totals and allowlisted setup answers only, sent through Firebase AI Logic. Never captions, screenshots or app content | not stored by the app |
 
-**Delete account** in Settings deletes the account and everything stored in it, then this phone's data. **Log out** clears this phone's personal data but keeps the account. Gemini Nano runs only on the phone (`ONLY_ON_DEVICE`, checked on every answer), so screenshots and captions never leave it for classification. Android keeps Gemini Nano itself; Sukoon does not delete it.
+**Delete account** in Settings deletes the account and everything stored in it, then this phone's data. **Log out** clears this phone's personal data but keeps the account. Gemini Nano runs only on the phone (`ONLY_ON_DEVICE`, checked on every answer), so screenshots and captions never leave it for classification. Android keeps Gemini Nano itself; Vera does not delete it.
 
 ## 7a. Release signing
 
@@ -880,13 +885,13 @@ The model queue and the list of recently seen reels live in memory, so each is b
 
 | Situation | What happens |
 |---|---|
-| Restart with videos waiting for the model | On start, and whenever Sukoon is opened (section 3.9), rows from the last 24 h still marked `queued` (at most 30, longest watched first) are queued again from their stored text |
+| Restart with videos waiting for the model | On start, and whenever Vera is opened (section 3.9), rows from the last 24 h still marked `queued` (at most 30, longest watched first) are queued again from their stored text |
 | Restart while the model was on a video (`model_running`) | That video gets one more try (`model_retry`) |
 | The retry dies too | Marked `model_failed`; it keeps its instant label, so one bad video cannot crash the service in a loop |
 | Waiting longer than 24 h, no model, battery low, or dropped from a full queue | Keeps its instant label (`rules`) instead of waiting forever |
 | Reopening an app on a reel seen before the restart | Still caught as a rewatch: the last 5 reel keys per app are saved in a private file (`sukoon_recent`), wiped with "delete all data" |
 | The reel on screen when the service died | It was not stored yet, so it is counted once when capture resumes; only the seconds before the restart are lost |
 | Work arrives after the service stopped (a model answer, a late screenshot) | It is dropped instead of crashing the app; seen when the service was turned off while a model was busy |
-| A system settings screen is missing on the phone | The button opens Sukoon's app info page instead of crashing |
+| A system settings screen is missing on the phone | The button opens Vera's app info page instead of crashing |
 
 Tested on the phone by killing the process during scrolling (4 waiting videos recovered and labelled) and twice during one video's model call (`model_running`, then `model_retry`, then `model_failed`).

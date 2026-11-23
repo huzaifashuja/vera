@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { color, space } from '../theme';
-import { DuneBackdrop } from './Atmosphere';
+import { HillBackdrop } from './Atmosphere';
 
 type Props = {
   children: ReactNode;
@@ -13,7 +13,7 @@ type Props = {
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
-  /** Warm dune wash behind the top of the page. Default true. */
+  /** Soft mint wash behind the top of the page. Default true. */
   backdrop?: boolean;
 };
 
@@ -31,11 +31,11 @@ export function Screen({ children, padTop = true, padBottom = true, refreshing, 
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
-          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={color.brass} colors={[color.brass]} />
+          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={color.primary} colors={[color.primary]} />
         ) : undefined
       }
     >
-      {backdrop ? <DuneBackdrop height={insets.top + 320} /> : null}
+      {backdrop ? <HillBackdrop height={insets.top + 320} /> : null}
       {children}
     </ScrollView>
   );

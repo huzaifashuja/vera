@@ -122,8 +122,8 @@ const styles = StyleSheet.create({
 
   steps: { gap: space.md },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  num: { width: NUM, height: NUM, borderRadius: NUM / 2, backgroundColor: color.brassSoft, alignItems: 'center', justifyContent: 'center' },
-  numText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk, fontVariant: ['tabular-nums'] },
+  num: { width: NUM, height: NUM, borderRadius: NUM / 2, backgroundColor: color.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  numText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk, fontVariant: ['tabular-nums'] },
   stepText: { flex: 1, fontFamily: font.body, fontSize: text.body, lineHeight: leading.body, color: color.ink },
 
   goal: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.ink },

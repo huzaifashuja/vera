@@ -88,7 +88,7 @@ function TabNavigator() {
             const Icon = ICONS[route.name];
             return {
               headerShown: false,
-              tabBarActiveTintColor: color.brassInk,
+              tabBarActiveTintColor: color.primaryInk,
               tabBarInactiveTintColor: color.muted,
               tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: text.xs, lineHeight: leading.xs, marginTop: space['3xs'] },
               tabBarItemStyle: { paddingTop: space['3xs'] },
@@ -104,7 +104,7 @@ function TabNavigator() {
               },
               tabBarIcon: ({ focused }) => (
                 <View style={[styles.iconPill, focused && styles.iconPillOn]}>
-                  <Icon size={20} color={focused ? color.brassInk : color.muted} strokeWidth={focused ? 2.4 : 2} />
+                  <Icon size={20} color={focused ? color.primaryInk : color.muted} strokeWidth={focused ? 2.4 : 2} />
                 </View>
               ),
             };
@@ -167,7 +167,7 @@ export function RootNavigator({ initial }: { initial: 'Auth' | 'Setup' | 'Tabs' 
 }
 
 const styles = StyleSheet.create({
-  // A small soft-brass pill behind the active icon only, centred in its tab and clear of the label.
+  // A small soft-mint pill behind the active icon only, centred in its tab and clear of the label.
   iconPill: {
     width: hitTarget,
     height: space.lg + space['2xs'],
@@ -175,6 +175,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconPillOn: { backgroundColor: color.brassSoft },
+  iconPillOn: { backgroundColor: color.primarySoft },
   fill: { flex: 1 },
 });

@@ -16,7 +16,7 @@ import { ListGroup, ListItem, SectionHeader } from '../../ui/Widgets';
 type Ranked = { list: Suggestion[]; levels: Record<BreakId, number> };
 
 /**
- * Suki's breaks on Today, so the games are easy to find and not only behind a check-in: her pick
+ * Lumi's breaks on Today, so the games are easy to find and not only behind a check-in: Lumi's pick
  * for this moment (ranked from the user's own data by src/breaks/engine.ts) with the reason and
  * level, then the other three as shortcuts.
  */
@@ -70,8 +70,8 @@ export function BreaksToday() {
         ) : (
           <ListItem
             icon={BREAK_VISUAL.breathe.icon}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={t.today.breakRow}
             subtitle={t.today.breakRowHint}
             onPress={all}

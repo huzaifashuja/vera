@@ -1,47 +1,46 @@
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
-import mark from '../../assets/brand/sukoon-mark.json';
-import { color, font } from '../theme';
+import mark from '../../assets/brand/vera-mark.json';
+import { color } from '../theme';
 
 /**
- * The Sukoon mark: a dark swoosh holding rose flame leaves and a bronze sphere, from the team's
- * logo (assets/brand/sukoon-logo.svg, turned into assets/brand/sukoon-mark.json by
- * scripts/make-mark.mjs). Same art as the launcher icon from scripts/make-brand.mjs.
+ * The Vera mark: a forest ring of two swooshes holding four sage leaves around a coral dot, and the
+ * VERA wordmark. Both are traced from the team's logo (assets/brand/vera-logo-source.png) into
+ * assets/brand/vera-mark.json by scripts/make-brand.py, which also renders the launcher icon from
+ * the same curves. Paths use the even-odd fill rule (letter counters are holes).
  */
 const B = mark.bounds;
 const C = mark.colors;
+const W = mark.word.bounds;
 
-let uid = 0;
+/** Colours for light (linen, white) and dark (charcoal hero) surfaces. */
+function inks(onNight: boolean) {
+  return onNight
+    ? { forest: color.onNight, sage: color.primaryGlow, coral: C.coral }
+    : { forest: C.forest, sage: C.sage, coral: C.coral };
+}
 
-function MarkArt({ fill, ink }: { fill: number; ink?: string }) {
-  const id = `mk${(uid = (uid + 1) % 100000)}`;
+function MarkArt({ fill, onNight }: { fill: number; onNight: boolean }) {
   const s = fill / B.w;
   const tx = 50 - (B.x + B.w / 2) * s;
   const ty = 50 - (B.y + B.h / 2) * s;
-  const dark = ink ?? C.dark;
+  const ink = inks(onNight);
   return (
     <G transform={`translate(${tx} ${ty}) scale(${s})`}>
-      <Defs>
-        <RadialGradient id={id} cx="38%" cy="32%" r="75%">
-          <Stop offset="0" stopColor={C.sphereLight} />
-          <Stop offset="1" stopColor={C.sphereDark} />
-        </RadialGradient>
-      </Defs>
-      {/* In order: the trace stacks shapes, so a later one may lie on top of an earlier one. */}
-      {mark.shapes.map((sh, i) => (
-        <Path key={i} d={sh.d} fill={sh.tone === 'dark' ? dark : C.rose} />
+      {mark.shapes.map((sh) => (
+        <Path key={sh.tone} d={sh.d} fillRule="evenodd" fill={sh.tone === 'forest' ? ink.forest : ink.sage} />
       ))}
-      <Circle cx={mark.sphere.cx} cy={mark.sphere.cy} r={mark.sphere.r} fill={`url(#${id})`} />
+      <Circle cx={mark.dot.cx} cy={mark.dot.cy} r={mark.dot.r} fill={ink.coral} />
     </G>
   );
 }
 
 type MarkProps = {
   size?: number;
-  /** Draw the rounded sand tile behind the mark (as on the launcher). */
+  /** Draw the rounded tile behind the mark (as on the launcher). */
   tile?: boolean;
-  /** Sand strokes for a dark surface. */
+  /** Light ring for a dark surface. */
   onNight?: boolean;
 };
 
@@ -50,41 +49,48 @@ export function LogoMark({ size = 40, tile = false, onNight = false }: MarkProps
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" accessibilityElementsHidden importantForAccessibility="no">
       {tile ? <Rect x={0} y={0} width={100} height={100} rx={24} fill={onNight ? color.night : color.paper} /> : null}
-      <MarkArt fill={tile ? 80 : 96} ink={onNight ? color.paper : undefined} />
+      <MarkArt fill={tile ? 80 : 96} onNight={onNight} />
     </Svg>
   );
 }
 
-/** The tile plus the "sukoon" wordmark in Fraunces. */
+/** The VERA wordmark, `height` tall (cap height), traced from the logo. */
+export function Wordmark({ height = 24, onNight = false }: { height?: number; onNight?: boolean }) {
+  const width = (height * W.w) / W.h;
+  return (
+    <Svg
+      width={width}
+      height={height}
+      viewBox={`${W.x} ${W.y} ${W.w} ${W.h}`}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Path d={mark.word.d} fillRule="evenodd" fill={onNight ? color.onNight : C.forest} />
+    </Svg>
+  );
+}
+
+/** The tile plus the wordmark, in a row (headers). */
 export function Logo({ size = 40, onNight = false }: { size?: number; onNight?: boolean }) {
   return (
-    <View style={styles.row} accessible accessibilityRole="image" accessibilityLabel="Sukoon">
+    <View style={styles.row} accessible accessibilityRole="image" accessibilityLabel="Vera">
       <LogoMark size={size} tile onNight={onNight} />
-      <Text
-        style={[
-          styles.word,
-          { fontSize: size * 0.72, lineHeight: size * 0.9, color: onNight ? color.onNight : color.ink },
-        ]}
-      >
-        sukoon
-      </Text>
+      <Wordmark height={size * 0.42} onNight={onNight} />
     </View>
   );
 }
 
-/** The welcome lockup: the mark large, with "sukoon" under it. */
+/** The welcome lockup: the mark large, with VERA under it, as on the brand sheet. */
 export function LogoLockup({ width = 180, onNight = false }: { width?: number; onNight?: boolean }) {
   return (
-    <View style={styles.lockup} accessible accessibilityRole="image" accessibilityLabel="Sukoon">
+    <View style={styles.lockup} accessible accessibilityRole="image" accessibilityLabel="Vera">
       <LogoMark size={width} onNight={onNight} />
-      <Text style={[styles.latin, { color: onNight ? color.onNight : color.ink }]}>sukoon</Text>
+      <Wordmark height={width * 0.17} onNight={onNight} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  word: { fontFamily: font.display, letterSpacing: -0.5 },
-  lockup: { alignItems: 'center', gap: 12 },
-  latin: { fontFamily: font.display, fontSize: 40, lineHeight: 46, letterSpacing: -0.5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  lockup: { alignItems: 'center', gap: 18 },
 });

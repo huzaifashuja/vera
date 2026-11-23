@@ -8,7 +8,7 @@ import type { Verse } from '../verses';
 
 /**
  * One verse: the Arabic (Amiri, right to left), the English under it and the reference.
- * `today` is the quiet card under Suki's message; `break` is the smaller one after a break.
+ * `today` is the quiet card under Lumi's message; `break` is the smaller one after a break.
  * Text is shown exactly as stored in verses.ts.
  */
 export function VerseCard({
@@ -66,7 +66,7 @@ export function VerseCard({
 
 const styles = StyleSheet.create({
   card: { gap: space.sm },
-  title: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk },
+  title: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk },
   arabic: {
     fontFamily: font.arabic,
     color: color.ink,
@@ -79,6 +79,6 @@ const styles = StyleSheet.create({
   english: { gap: space['2xs'] },
   englishLg: { fontFamily: font.body, fontSize: text.body, lineHeight: leading.body, color: color.ink2 },
   englishSm: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.ink2 },
-  ref: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk },
+  ref: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk },
   note: { fontFamily: font.body, fontSize: text.xs, lineHeight: leading.xs, color: color.muted },
 });

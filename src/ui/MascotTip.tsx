@@ -9,19 +9,19 @@ type Props = {
   /** Optional second line, smaller. */
   detail?: string;
   size?: number;
-  /** Suki's pose for this moment; happy by default. */
+  /** Lumi's pose for this moment; happy by default. */
   pose?: MascotPose;
   /** Gentle bob, for moments that celebrate. */
   bob?: boolean;
-  tone?: 'surface' | 'rose';
+  tone?: 'surface' | 'accent';
 };
 
 /**
- * The camel talking. It is the app's companion, not its logo: it appears where it has
+ * Lumi talking. It is the app's companion, not its logo: it appears where it has
  * something to say (a nudge on Today, a welcome, a milestone, an empty state, notifications).
  */
 export function MascotTip({ message, detail, size = 76, pose = 'happy', bob = false, tone = 'surface' }: Props) {
-  const bg = tone === 'rose' ? color.roseSoft : color.surface;
+  const bg = tone === 'accent' ? color.accentSoft : color.surface;
   return (
     <View
       style={styles.row}
@@ -42,7 +42,7 @@ export function MascotTip({ message, detail, size = 76, pose = 'happy', bob = fa
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  mascot: { borderWidth: 2, borderColor: color.brass, backgroundColor: color.brassSoft },
+  mascot: { borderWidth: 2, borderColor: color.primary, backgroundColor: color.primarySoft },
   bubble: {
     flex: 1,
     borderRadius: radius.tile,
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     borderTopColor: 'transparent',
     borderBottomColor: 'transparent',
   },
-  name: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk },
+  name: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk },
   message: { fontFamily: font.bodyMedium, fontSize: text.body - 1, lineHeight: leading.body - 2, color: color.ink },
   detail: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.muted },
 });

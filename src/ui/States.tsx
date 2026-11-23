@@ -12,7 +12,7 @@ type EmptyProps = {
   actionLabel?: string;
   onAction?: () => void;
   mascot?: boolean;
-  /** Suki's pose when `mascot` is on; happy by default. */
+  /** Lumi's pose when `mascot` is on; happy by default. */
   pose?: MascotPose;
   children?: ReactNode;
 };
@@ -34,7 +34,7 @@ export function EmptyState({ title, body, actionLabel, onAction, mascot, pose = 
 
 type ErrorProps = { title: string; body: string; retryLabel: string; onRetry: () => void };
 
-/** What broke and what to do about it, with a puzzled (never sad) Suki. */
+/** What broke and what to do about it, with a puzzled (never sad) Lumi. */
 export function ErrorState({ title, body, retryLabel, onRetry }: ErrorProps) {
   return (
     <View style={styles.wrap} accessibilityRole="alert">

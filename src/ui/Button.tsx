@@ -16,7 +16,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Pill button. Primary is brass with oud text, secondary a brass outline, danger warn red with light text. */
+/** Pill button. Primary is forest with linen text, secondary a forest outline, danger warn red with light text. */
 export function Button({
   label,
   onPress,
@@ -48,11 +48,11 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'danger' ? color.onWarn : color.onBrass} />
+        <ActivityIndicator color={variant === 'danger' ? color.onWarn : variant === 'primary' ? color.onPrimary : color.primaryInk} />
       ) : icon ? (
         <View style={styles.icon}>{icon}</View>
       ) : null}
-      <Label tone="ink" style={variant === 'danger' ? styles.onDanger : undefined}>
+      <Label tone={variant === 'primary' ? 'onPrimary' : 'ink'} style={variant === 'danger' ? styles.onDanger : undefined}>
         {label}
       </Label>
     </Pressable>
@@ -69,12 +69,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space.xs,
   },
-  primary: { backgroundColor: color.brass },
-  secondary: { borderWidth: 1, borderColor: color.brassInk, backgroundColor: color.paper },
+  primary: { backgroundColor: color.primary },
+  secondary: { borderWidth: 1, borderColor: color.primaryInk, backgroundColor: color.paper },
   danger: { backgroundColor: color.warnInk },
   onDanger: { color: color.onWarn },
   pressed: { opacity: 0.82 },
   disabled: { opacity: 0.5 },
-  focus: { borderWidth: 2, borderColor: color.ink },
+  // Coral reads against the forest fill, the outline and the linen around them.
+  focus: { borderWidth: 2, borderColor: color.accent },
   icon: { alignItems: 'center', justifyContent: 'center' },
 });

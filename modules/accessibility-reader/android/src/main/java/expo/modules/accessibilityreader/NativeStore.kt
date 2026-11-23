@@ -37,7 +37,12 @@ class NativeStore private constructor(ctx: Context) :
         triage TEXT,
         signals TEXT,
         model_raw TEXT,
-        model_ms INTEGER
+        model_ms INTEGER,
+        sentiment TEXT,
+        informational INTEGER,
+        is_ad INTEGER,
+        clickbait INTEGER,
+        shopping INTEGER
       )
       """.trimIndent()
     )
@@ -65,10 +70,18 @@ class NativeStore private constructor(ctx: Context) :
         try { db.execSQL("ALTER TABLE content_items ADD COLUMN $col") } catch (_: Exception) {}
       }
     }
+    // 7: content signals (mood, informational, ad, clickbait, shopping) per video and in the label cache.
+    if (oldVersion < 7) {
+      for (col in CONTENT_COLUMNS) {
+        try { db.execSQL("ALTER TABLE content_items ADD COLUMN $col") } catch (_: Exception) {}
+      }
+      try { db.execSQL("ALTER TABLE label_cache ADD COLUMN content TEXT") } catch (_: Exception) {}
+    }
   }
 
   /**
-   * daily_flags: minutes and videos per day for yes/no flags (ai_generated, glance, rot, in_bed).
+   * daily_flags: minutes and videos per day for yes/no flags (ai_generated, glance, rot, in_bed, and
+   * the content signals: positive, negative, informational, ad, clickbait, shopping).
    * label_cache: labels by content key, so a reel seen again is never sent to the model twice.
    */
   private fun createTriageTables(db: SQLiteDatabase) {
@@ -91,7 +104,8 @@ class NativeStore private constructor(ctx: Context) :
         brainrot INTEGER,
         ai INTEGER,
         source TEXT,
-        ts INTEGER NOT NULL
+        ts INTEGER NOT NULL,
+        content TEXT
       )
       """.trimIndent()
     )
@@ -120,9 +134,16 @@ class NativeStore private constructor(ctx: Context) :
       else (if (c.isNull(0)) null else c.getInt(0) == 1) to (if (c.isNull(1)) null else c.getInt(1) == 1)
     }
 
-  fun cacheLabel(key: String, brainrot: Boolean?, ai: Boolean?, source: String) {
+  /** The content signals cached with a label, or null when none were. */
+  fun cachedContent(key: String): ContentSignals? =
+    readableDatabase.rawQuery("SELECT content FROM label_cache WHERE key = ?", arrayOf(key)).use { c ->
+      if (!c.moveToFirst() || c.isNull(0)) null else ContentSignals.decode(c.getString(0))
+    }
+
+  fun cacheLabel(key: String, brainrot: Boolean?, ai: Boolean?, source: String, content: ContentSignals? = null) {
     val v = ContentValues().apply {
       put("key", key)
+      if (content == null) putNull("content") else put("content", content.encode())
       if (brainrot == null) putNull("brainrot") else put("brainrot", if (brainrot) 1 else 0)
       if (ai == null) putNull("ai") else put("ai", if (ai) 1 else 0)
       put("source", source)
@@ -197,6 +218,11 @@ class NativeStore private constructor(ctx: Context) :
     try {
       val id = insertItem(db, reel, cls)
       if (!countable) {
+        // Platform ads are not watched videos, but the day still counts the ads (and shop pushes) seen.
+        if (cls.triage == "ad") {
+          val minutes = reel.dwellMs / 60_000.0
+          for (flag in cls.content.flags()) addFlag(db, DayKeys.of(reel.startTs), reel.app, flag, minutes, 1)
+        }
         db.setTransactionSuccessful()
         return id
       }
@@ -226,6 +252,7 @@ class NativeStore private constructor(ctx: Context) :
       if (Labels.isRot(cls.tone, cls.ai)) addFlag(db, day, reel.app, "rot", minutes, 1)
       if (cls.triage == "glance") addFlag(db, day, reel.app, "glance", minutes, 1)
       if (inBed) addFlag(db, day, reel.app, "in_bed", minutes, 1)
+      for (flag in cls.content.flags()) addFlag(db, day, reel.app, flag, minutes, 1)
       db.setTransactionSuccessful()
       return id
     } finally {
@@ -267,6 +294,13 @@ class NativeStore private constructor(ctx: Context) :
       val oldRot = Labels.isRot(old.tone, old.ai)
       val newRot = Labels.isRot(new.tone, new.ai)
       if (oldRot != newRot) addFlag(db, day, reel.app, "rot", if (newRot) minutes else -minutes, if (newRot) 1 else -1)
+      // Content flags move like the others: off for what the model took back, on for what it added.
+      val oldFlags = old.content.flags().toSet()
+      val newFlags = new.content.flags().toSet()
+      for (flag in oldFlags - newFlags) addFlag(db, day, reel.app, flag, -minutes, -1)
+      for (flag in newFlags - oldFlags) addFlag(db, day, reel.app, flag, minutes, 1)
+      val cv = ContentValues().apply { putContent(this, new.content) }
+      db.update("content_items", cv, "id = ?", arrayOf(id.toString()))
       db.execSQL(
         "UPDATE content_items SET ai_generated = ?, triage = ?, model_raw = ?, model_ms = ? WHERE id = ?",
         arrayOf<Any?>(new.ai?.let { if (it) 1 else 0 }, new.triage, new.modelRaw, new.modelMs, id)
@@ -387,15 +421,34 @@ class NativeStore private constructor(ctx: Context) :
       put("signals", cls.signals)
       put("model_raw", cls.modelRaw)
       if (cls.modelMs == null) putNull("model_ms") else put("model_ms", cls.modelMs)
+      putContent(this, cls.content)
     }
     return db.insert("content_items", null, values)
+  }
+
+  private fun putContent(v: ContentValues, c: ContentSignals) {
+    fun bool(col: String, b: Boolean?) = if (b == null) v.putNull(col) else v.put(col, if (b) 1 else 0)
+    if (c.sentiment == null) v.putNull("sentiment") else v.put("sentiment", c.sentiment)
+    bool("informational", c.informational)
+    bool("is_ad", c.ad)
+    bool("clickbait", c.clickbait)
+    bool("shopping", c.shopping)
+  }
+
+  private fun android.database.Cursor.content(first: Int): ContentSignals {
+    fun bool(i: Int): Boolean? = if (isNull(i)) null else getInt(i) == 1
+    return ContentSignals(
+      sentiment = if (isNull(first)) null else getString(first),
+      informational = bool(first + 1), ad = bool(first + 2), clickbait = bool(first + 3), shopping = bool(first + 4)
+    )
   }
 
   fun items(sinceMs: Long, limit: Int): List<Map<String, Any?>> {
     val out = ArrayList<Map<String, Any?>>()
     readableDatabase.rawQuery(
       "SELECT reel_id, app, start_ts, end_ts, dwell_ms, texts, ocr_texts, frame_count, " +
-        "scroll_velocity, category, confidence, model, tone, ai_generated, triage, signals, model_raw, model_ms FROM content_items " +
+        "scroll_velocity, category, confidence, model, tone, ai_generated, triage, signals, model_raw, model_ms, " +
+        "sentiment, informational, is_ad, clickbait, shopping FROM content_items " +
         "WHERE start_ts >= ? ORDER BY start_ts DESC LIMIT ?",
       arrayOf(sinceMs.toString(), limit.toString())
     ).use { c ->
@@ -420,7 +473,15 @@ class NativeStore private constructor(ctx: Context) :
             "signals" to c.getString(15),
             "modelRaw" to c.getString(16),
             "modelMs" to (if (c.isNull(17)) null else c.getLong(17).toDouble())
-          )
+          ) + c.content(18).let { s ->
+            mapOf(
+              "sentiment" to s.sentiment,
+              "informational" to s.informational,
+              "isAd" to s.ad,
+              "clickbait" to s.clickbait,
+              "shopping" to s.shopping
+            )
+          }
         )
       }
     }
@@ -464,7 +525,8 @@ class NativeStore private constructor(ctx: Context) :
     val out = ArrayList<Pending>()
     db.rawQuery(
       "SELECT id, reel_id, app, start_ts, end_ts, dwell_ms, texts, ocr_texts, category, confidence, model, tone, " +
-        "ai_generated, triage, signals FROM content_items WHERE triage IN ('queued', 'model_running') " +
+        "ai_generated, triage, signals, sentiment, informational, is_ad, clickbait, shopping FROM content_items " +
+        "WHERE triage IN ('queued', 'model_running') " +
         "ORDER BY dwell_ms DESC LIMIT ?",
       arrayOf(limit.toString())
     ).use { c ->
@@ -480,7 +542,7 @@ class NativeStore private constructor(ctx: Context) :
         val stored = RuleClassifier.Result(
           category = c.getString(8), confidence = c.getDouble(9), model = c.getString(10) ?: "rules",
           tone = c.getString(11) ?: Tones.NEUTRAL, ai = if (c.isNull(12)) null else c.getInt(12) == 1,
-          triage = c.getString(13), signals = c.getString(14)
+          triage = c.getString(13), signals = c.getString(14), content = c.content(15)
         )
         out.add(Pending(c.getLong(0), reel, stored, wasRunning = c.getString(13) == "model_running"))
       }
@@ -517,7 +579,10 @@ class NativeStore private constructor(ctx: Context) :
 
   companion object {
     private const val DB_NAME = "sukoon.db"
-    private const val DB_VERSION = 6
+    private const val DB_VERSION = 7
+    private val CONTENT_COLUMNS = listOf(
+      "sentiment TEXT", "informational INTEGER", "is_ad INTEGER", "clickbait INTEGER", "shopping INTEGER"
+    )
     private const val RETENTION_MS = 14L * 24 * 60 * 60 * 1000
 
     @Volatile private var instance: NativeStore? = null

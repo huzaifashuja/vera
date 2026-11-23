@@ -273,7 +273,7 @@ function Ready({
   const doneCount = actions.filter((a) => a.done_at != null).length;
   const untilDay = state.repairUntilDay ? weekdayName(state.repairUntilDay) : null;
 
-  // Suki says one thing at a time: repair, a restored streak, a milestone, then the day's nudge.
+  // Lumi says one thing at a time: repair, a restored streak, a milestone, then the day's nudge.
   const m = t.today.mascot;
   const late = new Date().getHours() >= 20;
   const milestone = state.milestoneToday;
@@ -325,7 +325,7 @@ function Ready({
             message={tip}
             detail={tipDetail}
             pose={tipPose}
-            tone={paused || restored != null ? 'rose' : 'surface'}
+            tone={paused || restored != null ? 'accent' : 'surface'}
             bob={!paused && restored == null && !!milestone}
           />
         </Reveal>
@@ -343,7 +343,7 @@ function Ready({
         <Reveal index={2} style={[styles.sectionHead, styles.gap]}>
           <SectionHeader title={t.today.actionsTitle} />
           <Card>
-            {/* Suki appears once per screen: here only when she has nothing else to say. */}
+            {/* Lumi appears once per screen: here only when Lumi has nothing else to say. */}
             <EmptyState
               mascot={!tip}
               title={t.today.emptyTitle}
@@ -382,8 +382,8 @@ function Ready({
         <TileGrid>
           <StatTile
             icon={Clapperboard}
-            fg={reelsOver ? color.roseInk : color.screen}
-            bg={reelsOver ? color.roseSoft : color.screenSoft}
+            fg={reelsOver ? color.accentInk : color.screen}
+            bg={reelsOver ? color.accentSoft : color.screenSoft}
             label={t.reelLimit.today}
             value={reels != null ? String(reels) : t.today.noReading}
             unit={reels != null && reelLimit > 0 ? t.today.ofLimit(reelLimit) : undefined}
@@ -400,8 +400,8 @@ function Ready({
           />
           <StatTile
             icon={Repeat}
-            fg={rotOver ? color.roseInk : color.screen}
-            bg={rotOver ? color.roseSoft : color.screenSoft}
+            fg={rotOver ? color.accentInk : color.screen}
+            bg={rotOver ? color.accentSoft : color.screenSoft}
             label={t.today.brainrotTile}
             // No capture row for today means nothing was measured, so no zero either.
             value={hasCapture ? String(rot.minutes) : t.today.noReading}
@@ -424,7 +424,7 @@ function Ready({
           ) : null}
         </TileGrid>
       </Reveal>
-      {/* Suki's breaks: her pick for this moment plus the other games (src/screens/today). */}
+      {/* Lumi's breaks: Lumi's pick for this moment plus the other games (src/screens/today). */}
       <Reveal index={actions.length + 4} style={styles.gap}>
         <BreaksToday />
       </Reveal>
@@ -449,8 +449,8 @@ function GoalChips({ goals, actions }: { goals: GoalKey[]; actions: ActionRow[] 
             key={g}
             icon={done ? Check : GOAL_ICON[g]}
             label={label}
-            fg={done ? color.onBrass : tint.fg}
-            bg={done ? color.brass : tint.bg}
+            fg={done ? color.onPrimary : tint.fg}
+            bg={done ? color.primary : tint.bg}
           />
         );
       })}
@@ -517,20 +517,20 @@ function ActionCard({
           hitSlop={6}
           style={({ pressed }) => [styles.check, done && styles.checkOn, pressed && styles.pressed]}
         >
-          <Check size={22} color={done ? color.night : color.rule} strokeWidth={3} />
+          <Check size={22} color={done ? color.onPrimary : color.rule} strokeWidth={3} />
         </Pressable>
       </View>
       {open ? (
         <View style={styles.detail}>
           {action.why ? (
             <View style={styles.detailBlock}>
-              <Label tone="brass">{t.today.why}</Label>
+              <Label tone="primary">{t.today.why}</Label>
               <Body tone="ink2">{action.why}</Body>
             </View>
           ) : null}
           {action.technique ? (
             <View style={styles.detailBlock}>
-              <Label tone="brass">{t.today.technique}</Label>
+              <Label tone="primary">{t.today.technique}</Label>
               <Body tone="ink2">{action.technique}</Body>
             </View>
           ) : null}
@@ -582,13 +582,13 @@ const styles = StyleSheet.create({
     height: hitTarget,
     borderRadius: hitTarget / 2,
     borderWidth: 2,
-    // brassInk keeps the empty ring above 3:1 on the card, so it reads as something to tap.
-    borderColor: color.brassInk,
+    // primaryInk keeps the empty ring above 3:1 on the card, so it reads as something to tap.
+    borderColor: color.primaryInk,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: color.surface,
   },
-  checkOn: { backgroundColor: color.brass, borderColor: color.brass },
+  checkOn: { backgroundColor: color.primary, borderColor: color.primary },
   pressed: { opacity: 0.75 },
   detail: {
     marginTop: space.md,

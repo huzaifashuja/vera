@@ -33,14 +33,14 @@ class OverlayBadge(private val service: AccessibilityService) {
       scaleType = ImageView.ScaleType.CENTER_CROP
       background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setColor(SAND)
-        setStroke(ring, BRASS)
+        setColor(PAPER)
+        setStroke(ring, SAGE)
       }
       setPadding(ring, ring, ring, ring)
       outlineProvider = ViewOutlineProvider.BACKGROUND
       clipToOutline = true
       alpha = if (paused) ALPHA_PAUSED else ALPHA_ON
-      contentDescription = "Sukoon is on"
+      contentDescription = "Vera is on"
       importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
@@ -78,7 +78,7 @@ class OverlayBadge(private val service: AccessibilityService) {
   companion object {
     private const val ALPHA_ON = 0.95f
     private const val ALPHA_PAUSED = 0.4f
-    private const val SAND = 0xFFF4EFEA.toInt()
-    private const val BRASS = 0xFFB4905A.toInt()
+    private const val PAPER = 0xFFF9FBF9.toInt() // Pure Linen
+    private const val SAGE = 0xFF52796F.toInt() // Nordic Sage
   }
 }

@@ -4,7 +4,7 @@ import { Animated, Easing, Pressable, StyleSheet, View, type AccessibilityRole, 
 import { color, dur, radius, shadow, space } from '../theme';
 import { useReduceMotion } from './useReduceMotion';
 
-export type CardTone = 'surface' | 'night' | 'brass' | 'rose' | 'sunk';
+export type CardTone = 'surface' | 'night' | 'primary' | 'accent' | 'sunk';
 
 type Props = {
   children: ReactNode;
@@ -27,12 +27,12 @@ type Props = {
 const toneStyle: Record<CardTone, ViewStyle> = {
   surface: { backgroundColor: color.surface },
   night: { backgroundColor: color.night },
-  brass: { backgroundColor: color.brass },
-  rose: { backgroundColor: color.roseSoft },
+  primary: { backgroundColor: color.primary },
+  accent: { backgroundColor: color.accentSoft },
   sunk: { backgroundColor: color.surfaceSunk },
 };
 
-/** A rounded card on sand. Tappable cards press down slightly; non-tappable ones are plain views. */
+/** A rounded card on linen. Tappable cards press down slightly; non-tappable ones are plain views. */
 export function Card({
   children,
   tone = 'surface',

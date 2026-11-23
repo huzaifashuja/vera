@@ -1,61 +1,75 @@
 /**
- * Sukoon design tokens. Every colour, size, font and duration in the app comes from here.
- * Palette: Deep Oud, Desert Rose, Sand Dune, Brushed Brass.
- * Brass and rose are fills only (too light for text on sand); text on them is oud.
- * Contrast on paper: ink 14:1, muted 5.4:1, brassInk 5.5:1, roseInk 5:1.
+ * Vera design tokens. Every colour, size, font and duration in the app comes from here.
+ * Palette (brand sheet): Deep Forest Green, Nordic Sage, Terracotta Coral, Pale Mint, Soft Peach,
+ * Pure Linen, Soft Slate, Deep Charcoal, Muted Pine.
+ * Primary (forest) is the fill for buttons, selection and active states, with linen text on it.
+ * Accent (coral) is for highlights, key figures and recovery states (freeze, repair); text on it is
+ * charcoal. On the dark hero surface the primary turns to its light glow (sage mint), since forest
+ * on charcoal would not read.
+ * Contrast on paper: ink 14.7:1, muted 6.8:1, primaryInk 10.7:1, accentInk 4.8:1; linen on primary 10.7:1;
+ * sage glow on night 7.8:1. Feed lens fills are 4.8:1 or more on white.
  */
 export const color = {
-  paper: '#F4EFEA', // Sand Dune
-  paper2: '#EDE6DE',
-  paper3: '#E5DCD2',
-  rule: '#DED4C9',
-  ink: '#2C241B', // Deep Oud
-  ink2: '#4A3F33',
-  muted: '#6B5F52',
-  brass: '#B4905A', // Brushed Brass: primary fill, selection, focus
-  brassInk: '#7A5A2B', // brass for text, links and rings on paper
-  onBrass: '#2C241B',
-  roseInk: '#97594C', // rose darkened for outlines and icons that need 3:1 on paper
-  rose: '#C28F83', // Desert Rose: recovery states (freeze, repair)
-  roseSoft: '#EBD8D2',
-  onRose: '#2C241B',
-  warnInk: '#8A3B2E',
-  /** Text on a warnInk fill (the destructive button), 7.5:1. */
-  onWarn: '#FFFCF8',
-  scrim: 'rgba(44, 36, 27, 0.4)',
+  paper: '#F9FBF9', // Pure Linen: app background
+  paper2: '#F0F5F2',
+  paper3: '#E2E8E5', // Soft Slate: inactive tracks, sunk wells
+  rule: '#E2E8E5', // Soft Slate: borders, dividers
+  ink: '#152920', // Deep Charcoal: body text
+  ink2: '#2B4036',
+  muted: '#4A5D54', // Muted Pine: secondary text, captions, labels
+  primary: '#1B4332', // Deep Forest Green: primary fill, selection, focus
+  primaryInk: '#1B4332', // primary for text, links and rings on paper
+  onPrimary: '#F9FBF9',
+  accentInk: '#B4532E', // coral darkened for outlines and icons that need 3:1 on paper
+  accent: '#D97A53', // Terracotta Coral: highlights, key figures, recovery states (freeze, repair)
+  accentSoft: '#F6E3D8', // Soft Peach: warm containers
+  onAccent: '#152920',
+  warnInk: '#A3362A',
+  /** Text on a warnInk fill (the destructive button), 6.7:1. */
+  onWarn: '#FFFFFF',
+  scrim: 'rgba(21, 41, 32, 0.4)',
 
   // Cards and widgets
-  surface: '#FFFCF8', // card face on sand
-  surfaceSunk: '#F8F2EB', // well inside a card
-  hairline: '#EFE6DC', // divider inside a card
-  brassSoft: '#F1E5D1', // brass tint for chips and selected tiles
-  brassGlow: '#D9B77E', // highlight end of the brass gradient
+  surface: '#FFFFFF', // card face on linen
+  surfaceSunk: '#F2F6F3', // well inside a card
+  hairline: '#E8EEEA', // divider inside a card
+  primarySoft: '#E8F1ED', // Pale Mint: chips, selected tiles, tag fills
+  primaryGlow: '#8FC4AC', // light sage: the primary on dark surfaces, and the light end of its gradient
+  sage: '#52796F', // Nordic Sage: secondary actions, category badges
 
-  // Hero surface (Deep Oud)
-  night: '#2C241B',
-  night2: '#3D3226',
-  nightLine: 'rgba(244, 239, 234, 0.14)',
-  onNight: '#F4EFEA',
-  onNightMuted: '#CDBFAE',
+  // Hero surface (Deep Charcoal)
+  night: '#152920',
+  night2: '#1F3A2D',
+  nightLine: 'rgba(249, 251, 249, 0.14)',
+  onNight: '#F9FBF9',
+  onNightMuted: '#B7CBC1',
 
   // Goal accents (fills and icons), each with a soft tint for its badge
-  movement: '#B4905A',
-  movementSoft: '#F1E5D1',
-  sleep: '#6E7896',
-  sleepSoft: '#E3E5EE',
-  nutrition: '#7E9271',
-  nutritionSoft: '#E4EADF',
-  smoking: '#C28F83',
-  smokingSoft: '#F3E3DE',
-  screen: '#5E4E3D',
-  screenSoft: '#EAE2D8',
+  movement: '#52796F',
+  movementSoft: '#E8F1ED',
+  sleep: '#5D6E91',
+  sleepSoft: '#E4E8F0',
+  nutrition: '#7C8F3E',
+  nutritionSoft: '#EDF1DE',
+  smoking: '#D97A53',
+  smokingSoft: '#F6E3D8',
+  screen: '#4A5D54',
+  screenSoft: '#E2E8E5',
 
-  // Break games: outlines and pieces that must read at 3:1 or more against the sand.
-  /** Nutrition green darkened for outlines and leaves on sand (3.8:1 on paper3, 5:1 on surface). */
-  nutritionInk: '#5F7253',
-  /** Sand already on the Oasis Blocks board, and its edge (3.1:1 on the open squares). */
-  sandFill: '#D3C1A8',
-  sandEdge: '#A68B6A',
+  // Feed lens: what the videos were (src/screens/InsightsScreen.tsx). Fills on white cards.
+  positive: '#52796F',
+  negative: '#B4532E',
+  informational: '#5D6E91',
+  ad: '#8A6D3B',
+  clickbait: '#A3362A',
+  shopping: '#7A4E8C',
+
+  // Break games: outlines and pieces that must read at 3:1 or more against the background.
+  /** Nutrition green darkened for outlines and leaves (4.7:1 on paper3, 5.8:1 on surface). */
+  nutritionInk: '#5C6B2C',
+  /** Squares already filled on the blocks board, and their edge (3:1 on the open squares). */
+  sandFill: '#C5D6CD',
+  sandEdge: '#6F8A7D',
 } as const;
 
 export type GoalKey = 'movement' | 'sleep' | 'nutrition' | 'smoking' | 'screen_time';
@@ -69,17 +83,17 @@ export const goalTint: Record<GoalKey, { fg: string; bg: string }> = {
   screen_time: { fg: color.screen, bg: color.screenSoft },
 };
 
-/** The one elevation style: a soft warm shadow under cards. */
+/** The one elevation style: a soft green-grey shadow under cards. */
 export const shadow = {
   card: {
-    shadowColor: '#5A4630',
+    shadowColor: '#1B4332',
     shadowOpacity: 0.08,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
   lift: {
-    shadowColor: '#2C241B',
+    shadowColor: '#152920',
     shadowOpacity: 0.18,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 10 },

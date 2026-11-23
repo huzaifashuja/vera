@@ -185,8 +185,8 @@ const styles = StyleSheet.create({
   of: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.muted },
   dots: { flexDirection: 'row', gap: space.xs },
   dot: { width: space.lg, height: space['2xs'] + 2, borderRadius: radius.pill, backgroundColor: color.paper3 },
-  dotPast: { backgroundColor: color.brassInk },
-  dotNow: { backgroundColor: color.brass },
+  dotPast: { backgroundColor: color.primaryInk },
+  dotNow: { backgroundColor: color.primary },
   item: { alignItems: 'center', gap: space.xs, maxWidth: 340 },
   name: {
     fontFamily: font.display,
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
   line: { fontFamily: font.body, fontSize: text.body, lineHeight: leading.body, color: color.ink2, textAlign: 'center' },
   timer: { alignItems: 'center', gap: space.xs },
   seconds: { fontFamily: font.hero, fontSize: text.hero, lineHeight: leading.hero, color: color.ink, fontVariant: ['tabular-nums'] },
-  status: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.brassInk, minHeight: leading.body },
+  status: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.primaryInk, minHeight: leading.body },
   footer: { paddingHorizontal: space.md, paddingTop: space.sm },
   cta: { minHeight: hitTarget + space.xs },
 });

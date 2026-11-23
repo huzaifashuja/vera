@@ -7,7 +7,7 @@ import { color, font, hitTarget, leading, space, text } from '../../theme';
 
 type Props = {
   refs: readonly Reference[];
-  /** Light text for a Deep Oud card, brass ink on paper and white cards. */
+  /** Light text for a Deep Charcoal card, forest ink on paper and white cards. */
   surface?: 'night' | 'paper';
 };
 
@@ -18,7 +18,7 @@ type Props = {
 export function StudyLinks({ refs, surface = 'paper' }: Props) {
   const s = t.breaks.study;
   if (!refs.length) return null;
-  const ink = surface === 'night' ? color.brassGlow : color.brassInk;
+  const ink = surface === 'night' ? color.primaryGlow : color.primaryInk;
   const open = (ref: Reference) => {
     Linking.openURL(doiUrl(ref)).catch(() => {});
   };

@@ -2,7 +2,7 @@ import type { BreakId } from '../breaks/catalog';
 import type { BreakRecord } from '../breaks/engine';
 import { getDb, serialTransaction } from './index';
 
-/** What opened the break: the brainrot box, a Suki notification, or the user from Today. */
+/** What opened the break: the brainrot box, a Lumi notification, or the user from Today. */
 export type BreakTrigger = 'box' | 'notification' | 'today' | 'tab';
 
 /** Stores one break, finished or not. Saved to the account by src/sync/breaks.ts. */

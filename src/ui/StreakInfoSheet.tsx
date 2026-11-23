@@ -23,7 +23,7 @@ function nowText(state: StreakState, today: string): string {
 function Rule({ icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
   return (
     <View style={styles.rule} accessible accessibilityLabel={`${title}. ${body}`}>
-      <IconBadge icon={icon} fg={color.brassInk} bg={color.brassSoft} size={40} />
+      <IconBadge icon={icon} fg={color.primaryInk} bg={color.primarySoft} size={40} />
       <View style={styles.ruleText}>
         <Text style={styles.ruleTitle}>{title}</Text>
         <Text style={styles.body}>{body}</Text>
@@ -95,7 +95,7 @@ export function StreakInfoSheet({
 }
 
 const styles = StyleSheet.create({
-  kicker: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk },
+  kicker: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk },
   now: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.ink, marginTop: space['2xs'] },
   rules: { gap: space.md },
   rule: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   body: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.ink2 },
   example: { gap: space['3xs'], paddingHorizontal: space['2xs'] },
   legend: { backgroundColor: color.night, borderRadius: radius.tile, padding: space.md, gap: space.sm },
-  legendTitle: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow },
+  legendTitle: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryGlow },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   legendDot: { width: 40, alignItems: 'center' },
   legendText: { flex: 1, fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNight },

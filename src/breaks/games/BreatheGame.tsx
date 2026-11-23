@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-import mark from '../../../assets/brand/sukoon-mark.json';
 import { t } from '../../i18n';
 import { color, dur, font, leading, space, text, tracking } from '../../theme';
 import { useReduceMotion } from '../../ui/useReduceMotion';
@@ -17,9 +16,9 @@ const STILL = 0.75;
 const TICK_MS = 100;
 
 /**
- * Breathe with Suki: the bronze sphere from the logo in a soft ring that grows on the inhale and
+ * Breathe with Lumi: the coral dot from the logo in a soft ring that grows on the inhale and
  * shrinks on the exhale, at the round's pace (4 s in, 6 s out: six breaths a minute). The pace
- * runs on its own; holding the sphere during the inhale adds a rose glow, nothing more.
+ * runs on its own; holding the sphere during the inhale adds a coral glow, nothing more.
  * Under reduce motion nothing scales: the words change and a seconds count shows instead.
  */
 export default function BreatheGame({ round, onFinish, onProgress }: GameProps<BreatheRound>) {
@@ -149,8 +148,8 @@ export default function BreatheGame({ round, onFinish, onProgress }: GameProps<B
                 r={sphereSize * 0.7}
                 gradientUnits="userSpaceOnUse"
               >
-                <Stop offset="0" stopColor={mark.colors.sphereLight} />
-                <Stop offset="1" stopColor={mark.colors.sphereDark} />
+                <Stop offset="0" stopColor={color.accentSoft} />
+                <Stop offset="1" stopColor={color.accent} />
               </RadialGradient>
             </Defs>
             <Circle cx={sphereSize / 2} cy={sphereSize / 2} r={sphereSize / 2} fill="url(#breatheSphere)" />
@@ -174,9 +173,9 @@ const styles = StyleSheet.create({
   top: { minHeight: leading.md, alignItems: 'center' },
   count: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.muted, fontVariant: ['tabular-nums'] },
   layer: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  halo: { backgroundColor: color.brassSoft },
-  glow: { backgroundColor: color.roseSoft },
-  ring: { borderWidth: 2, borderColor: color.brassInk },
+  halo: { backgroundColor: color.primarySoft },
+  glow: { backgroundColor: color.accentSoft },
+  ring: { borderWidth: 2, borderColor: color.primaryInk },
   bottom: { alignItems: 'center', gap: space.xs, minHeight: leading.display + leading.sm * 3 },
   phase: {
     fontFamily: font.display,
@@ -186,6 +185,6 @@ const styles = StyleSheet.create({
     color: color.ink,
     textAlign: 'center',
   },
-  left: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.brassInk, fontVariant: ['tabular-nums'] },
+  left: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.primaryInk, fontVariant: ['tabular-nums'] },
   hint: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.muted, textAlign: 'center', maxWidth: 280 },
 });

@@ -1,7 +1,7 @@
 import { config } from '../config';
 
 /**
- * Strings for the first-time guide: Suki shows each bottom tab once after setup (src/ui/GuideTour.tsx).
+ * Strings for the first-time guide: Lumi shows each bottom tab once after setup (src/ui/GuideTour.tsx).
  * Same rules as en.ts: sentence case, no exclamation marks, no emoji, no em dashes, no joined-dot
  * strings. Each step has a short title and two or three points, each under 80 characters.
  */
@@ -58,5 +58,5 @@ export const guide = {
   skipHint: 'Closes the guide. You can see it again in Settings.',
   /** Settings row that starts the guide again. */
   replay: 'Show me around again',
-  replayHint: 'Suki shows you each tab once more.',
+  replayHint: 'Lumi shows you each tab once more.',
 } as const;

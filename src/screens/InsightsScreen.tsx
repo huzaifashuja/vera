@@ -20,10 +20,12 @@ import {
 import type { LucideIcon } from 'lucide-react-native';
 
 import AccessibilityReader, {
+  FEED_LENS_FLAGS,
   type ContentApp,
   type ContentCategory,
   type ContentTone,
   type DailyAggregate,
+  type FeedLensFlag,
 } from '../../modules/accessibility-reader';
 import { config } from '../config';
 import { getDailyHealth, type DailyHealth } from '../db/health';
@@ -52,7 +54,7 @@ const CATEGORY_FILL: Record<ContentCategory, string> = {
   food_nutrition: color.nutrition,
   fitness_movement: color.movement,
   sleep_disrupting_late_night: color.sleep,
-  motivational_educational: color.brass,
+  motivational_educational: color.primary,
   passive_entertainment: color.screen,
   smoking_vaping: color.smoking,
   other: color.muted,
@@ -71,7 +73,7 @@ const BAR_TONES: ContentTone[] = [
 const TONE_FILL: Record<ContentTone, string> = {
   brainrot: color.screen,
   low_mood: color.sleep,
-  distress: color.rose,
+  distress: color.accent,
   rage_bait: color.warnInk,
   doom_news: color.ink2,
   comparison: color.smoking,
@@ -80,6 +82,16 @@ const TONE_FILL: Record<ContentTone, string> = {
 };
 
 type AppTotals = { minutes: number; opens: number; lateNight: number };
+
+/** Feed lens colours: one per content signal, all 4.8:1 or more on a white card. */
+const LENS_FILL: Record<FeedLensFlag, string> = {
+  positive: color.positive,
+  negative: color.negative,
+  informational: color.informational,
+  ad: color.ad,
+  clickbait: color.clickbait,
+  shopping: color.shopping,
+};
 
 type Data = {
   days: string[];
@@ -96,6 +108,8 @@ type Data = {
   inBedToday: number;
   brainrotBoxes: number;
   reels: number;
+  /** Videos per content signal over the 7 days (ads include the platform's own ad slots). */
+  lens: Record<FeedLensFlag, number>;
   health: DailyHealth[];
   healthConnected: boolean;
   /** False when step access is given but no app has shared steps with Health Connect lately. */
@@ -152,8 +166,10 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
   const tones: Partial<Record<ContentTone, number>> = {};
   const brainrotDay = new Map<string, number>();
   let brainrotBoxes = 0;
+  const lens = Object.fromEntries(FEED_LENS_FLAGS.map((f) => [f, 0])) as Record<FeedLensFlag, number>;
   for (const agg of aggs) {
     reels += agg.reels ?? 0;
+    for (const f of FEED_LENS_FLAGS) lens[f] += agg.flags?.[f]?.reels ?? 0;
     brainrotDay.set(agg.day, (brainrotDay.get(agg.day) ?? 0) + rotMinutes(agg));
     brainrotBoxes += agg.nudges?.brainrot ?? 0;
     for (const [tone, m] of Object.entries(agg.toneMinutes ?? {}) as [ContentTone, number][]) {
@@ -208,6 +224,7 @@ async function loadData(wantUsage: boolean, wantHealth: boolean): Promise<Data> 
     inBedToday,
     brainrotBoxes,
     reels,
+    lens,
     health,
     healthConnected,
     stepsShared: shared,
@@ -301,6 +318,7 @@ export default function InsightsScreen() {
           {settings.sources.capture && config.focusTwoLabels ? (
             <BrainrotSection data={view.data} quietEmpty={screenTimeEmpty(view.data, settings.sources.usage)} />
           ) : null}
+          {settings.sources.capture ? <FeedLensSection lens={view.data.lens} reels={view.data.reels} /> : null}
           {settings.sources.health ? <HealthSection data={view.data} onConnect={connectHealth} /> : null}
         </>
       )}
@@ -326,7 +344,7 @@ function NoticeCard({
   return (
     <Card>
       <View style={styles.notice}>
-        {mascot ? null : <IconBadge icon={icon} fg={color.brassInk} bg={color.brassSoft} size={56} shape="circle" />}
+        {mascot ? null : <IconBadge icon={icon} fg={color.primaryInk} bg={color.primarySoft} size={56} shape="circle" />}
         <EmptyState mascot={mascot} pose="study" title={title} body={body} actionLabel={actionLabel} onAction={onAction} />
       </View>
     </Card>
@@ -554,9 +572,9 @@ function BrainrotSection({ data, quietEmpty }: { data: Data; quietEmpty: boolean
           >
             <Text style={styles.whyText}>{b.whyToggle}</Text>
             {whyOpen ? (
-              <ChevronUp size={18} color={color.brassInk} />
+              <ChevronUp size={18} color={color.primaryInk} />
             ) : (
-              <ChevronDown size={18} color={color.brassInk} />
+              <ChevronDown size={18} color={color.primaryInk} />
             )}
           </Pressable>
           {whyOpen ? (
@@ -631,6 +649,56 @@ function TodayRot({ rot, limit, inBedMinutes }: { rot: BrainrotToday; limit: num
         </View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * What the week's videos were: how they left you feeling, whether they informed, and how many were
+ * ads, clickbait or pushing you to buy. Counts come straight from the phone's daily flags.
+ */
+function FeedLensSection({ lens, reels }: { lens: Record<FeedLensFlag, number>; reels: number }) {
+  const s = t.insights.lens;
+  const any = FEED_LENS_FLAGS.some((f) => lens[f] > 0);
+  const max = Math.max(reels, ...FEED_LENS_FLAGS.map((f) => lens[f]), 1);
+  // Ads and shop pushes can overlap; the larger of the two is a floor for "selling something".
+  const selling = Math.max(lens.ad, lens.shopping);
+  const sellingPct = reels > 0 && selling <= reels ? Math.round((selling / reels) * 100) : null;
+  return (
+    <Reveal index={3} style={styles.gap}>
+      <View style={styles.sectionHead}>
+        <SectionHeader title={s.title} />
+        <Label>{s.hint}</Label>
+      </View>
+      <Card>
+        {!any ? (
+          <Body tone="ink2">{s.empty}</Body>
+        ) : (
+          <View style={styles.catList}>
+            {FEED_LENS_FLAGS.map((f) => (
+              <View key={f} accessible accessibilityLabel={s.a11y(s.names[f], lens[f], reels)} style={styles.barBlock}>
+                <View style={styles.barHead}>
+                  <View style={styles.catName}>
+                    <View style={[styles.dot, { backgroundColor: LENS_FILL[f] }]} />
+                    <Body>{s.names[f]}</Body>
+                  </View>
+                  <Text style={styles.catMinutes}>{s.count(lens[f])}</Text>
+                </View>
+                <View style={styles.barTrack}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      { width: `${lens[f] > 0 ? Math.max(2, (lens[f] / max) * 100) : 0}%`, backgroundColor: LENS_FILL[f] },
+                    ]}
+                  />
+                </View>
+              </View>
+            ))}
+            {sellingPct != null && sellingPct > 0 ? <Body tone="ink2">{s.share(sellingPct)}</Body> : null}
+            <Label>{s.how}</Label>
+          </View>
+        )}
+      </Card>
+    </Reveal>
   );
 }
 
@@ -760,8 +828,8 @@ function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void 
         {hr.length > 0 ? (
           <StatTile
             icon={HeartPulse}
-            fg={color.roseInk}
-            bg={color.roseSoft}
+            fg={color.accentInk}
+            bg={color.accentSoft}
             label={t.insights.restingHr}
             value={t.insights.bpm(avg(hr) ?? 0)}
           />
@@ -787,7 +855,7 @@ function HealthSection({ data, onConnect }: { data: Data; onConnect: () => void 
       {!has ? (
         <Card tone="sunk" flat>
           <View style={styles.appLine}>
-            <IconBadge icon={HeartPulse} fg={color.brassInk} bg={color.brassSoft} size={36} />
+            <IconBadge icon={HeartPulse} fg={color.primaryInk} bg={color.primarySoft} size={36} />
             <Body tone="ink2" style={styles.appText}>
               {t.insights.healthSyncing}
             </Body>
@@ -817,7 +885,7 @@ const styles = StyleSheet.create({
     color: color.onNight,
     fontVariant: ['tabular-nums'],
   },
-  heroUnit: { fontFamily: font.bodyMedium, fontSize: text.body, color: color.brassGlow },
+  heroUnit: { fontFamily: font.bodyMedium, fontSize: text.body, color: color.primaryGlow },
   heroCaption: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
   heroChart: {
     paddingTop: space.md,
@@ -840,7 +908,7 @@ const styles = StyleSheet.create({
   catList: { gap: space.md },
   todayBlock: { gap: space.xs },
   studyLink: { minHeight: hitTarget, justifyContent: 'center', alignSelf: 'flex-start' },
-  studyText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk, textDecorationLine: 'underline' },
+  studyText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk, textDecorationLine: 'underline' },
   rotRow: { flexDirection: 'row', gap: space.lg },
   rotFigure: { flex: 1, gap: space['3xs'] },
   weekChart: { paddingTop: space.xs },
@@ -878,13 +946,13 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: space['2xs'],
   },
-  whyText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassInk },
+  whyText: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryInk },
   barBlock: { gap: space.xs },
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   catName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   dot: { width: 10, height: 10, borderRadius: 5 },
   catMinutes: { fontFamily: font.bodyMedium, fontSize: text.sm, color: color.ink2, fontVariant: ['tabular-nums'] },
   barTrack: { height: 10, borderRadius: radius.pill, backgroundColor: color.surfaceSunk, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: radius.pill, backgroundColor: color.brass },
+  barFill: { height: '100%', borderRadius: radius.pill, backgroundColor: color.primary },
   stepsHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
 });

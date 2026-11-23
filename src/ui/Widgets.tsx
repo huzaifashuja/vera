@@ -19,7 +19,7 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
       </Text>
       {action && onAction ? (
         <Pressable accessibilityRole="button" accessibilityLabel={action} onPress={onAction} hitSlop={12} style={styles.headerAction}>
-          <Label tone="brass">{action}</Label>
+          <Label tone="primary">{action}</Label>
         </Pressable>
       ) : null}
     </View>

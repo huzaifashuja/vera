@@ -64,7 +64,7 @@ const CATEGORY_CHIP: Record<ContentCategory, { fg: string; bg: string }> = {
   food_nutrition: { fg: color.ink2, bg: color.nutritionSoft },
   fitness_movement: { fg: color.ink2, bg: color.movementSoft },
   sleep_disrupting_late_night: { fg: color.ink2, bg: color.sleepSoft },
-  motivational_educational: { fg: color.ink2, bg: color.brassSoft },
+  motivational_educational: { fg: color.ink2, bg: color.primarySoft },
   passive_entertainment: { fg: color.ink2, bg: color.screenSoft },
   smoking_vaping: { fg: color.ink2, bg: color.smokingSoft },
   other: { fg: color.ink2, bg: color.paper2 },
@@ -231,7 +231,7 @@ export default function CaptureScreen() {
                 </View>
               )}
             </View>
-            <IconBadge icon={Activity} fg={color.night} bg={color.brass} size={48} />
+            <IconBadge icon={Activity} fg={color.night} bg={color.primaryGlow} size={48} />
           </View>
           {serviceEnabled === false ? <Text style={styles.statusHint}>{t.capture.serviceOffHint}</Text> : null}
           {serviceEnabled === false ? (
@@ -248,8 +248,8 @@ export default function CaptureScreen() {
         <ListGroup style={paused ? styles.pausedGroup : undefined}>
           <ListItem
             icon={PauseCircle}
-            fg={paused ? color.night : color.brassInk}
-            bg={paused ? color.rose : color.brassSoft}
+            fg={paused ? color.night : color.primaryInk}
+            bg={paused ? color.accent : color.primarySoft}
             title={t.capture.pauseAll}
             accessibilityLabel={t.capture.pauseA11y}
             toggle={{ value: paused, onValueChange: (v) => void togglePaused(v) }}
@@ -280,8 +280,8 @@ export default function CaptureScreen() {
         <ListGroup>
           <ListItem
             icon={Gauge}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={t.capture.classifier.compare}
             chevron
             onPress={() => navigationRef.navigate('Evals')}
@@ -340,7 +340,7 @@ export default function CaptureScreen() {
           {!diag.ignoringBatteryOptimizations ? (
             <Card>
               <View style={styles.pauseRow}>
-                <IconBadge icon={BatteryCharging} fg={color.brassInk} bg={color.brassSoft} size={44} />
+                <IconBadge icon={BatteryCharging} fg={color.primaryInk} bg={color.primarySoft} size={44} />
                 <View style={styles.statusText}>
                   <Body>{t.capture.fields.battery}</Body>
                   <Label>{t.capture.batteryOn}</Label>
@@ -373,16 +373,16 @@ export default function CaptureScreen() {
         <ListGroup>
           <ListItem
             icon={Share2}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={t.capture.shareItems}
             chevron
             onPress={guard(onShareItems)}
           />
           <ListItem
             icon={ImageIcon}
-            fg={color.brassInk}
-            bg={color.brassSoft}
+            fg={color.primaryInk}
+            bg={color.primarySoft}
             title={t.capture.shareThumbs}
             chevron
             onPress={guard(onShareThumbs)}
@@ -402,7 +402,7 @@ export default function CaptureScreen() {
             <ListItem
               icon={Trash2}
               fg={color.warnInk}
-              bg={color.roseSoft}
+              bg={color.accentSoft}
               tone="warn"
               title={t.capture.deleteCaptured}
               subtitle={t.capture.deleteCapturedHint}
@@ -450,8 +450,14 @@ export default function CaptureScreen() {
                   <Chip label={categoryLabel} fg={chip.fg} bg={chip.bg} />
                   {item.tone && item.tone !== 'neutral' ? <Chip label={t.tones[item.tone] ?? item.tone} /> : null}
                   {item.aiGenerated ? (
-                    <Chip label={t.capture.aiGenerated} fg={color.ink2} bg={color.roseSoft} />
+                    <Chip label={t.capture.aiGenerated} fg={color.ink2} bg={color.accentSoft} />
                   ) : null}
+                  {item.sentiment === 'positive' ? <Chip label={t.capture.signal.positive} fg={color.ink2} bg={color.primarySoft} /> : null}
+                  {item.sentiment === 'negative' ? <Chip label={t.capture.signal.negative} fg={color.ink2} bg={color.accentSoft} /> : null}
+                  {item.informational ? <Chip label={t.capture.signal.informational} /> : null}
+                  {item.isAd ? <Chip label={t.capture.signal.ad} fg={color.ink2} bg={color.accentSoft} /> : null}
+                  {item.clickbait ? <Chip label={t.capture.signal.clickbait} fg={color.ink2} bg={color.accentSoft} /> : null}
+                  {item.shopping ? <Chip label={t.capture.signal.shopping} fg={color.ink2} bg={color.accentSoft} /> : null}
                   {item.triage === 'glance' ? <Chip label={t.capture.skimmed} /> : null}
                   {notVideo ? null : <Chip label={t.capture.classifiedValue(item.model, item.confidence.toFixed(2))} />}
                 </View>
@@ -514,8 +520,8 @@ const styles = StyleSheet.create({
   statusLabel: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
   statusLine: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   statusDot: { width: 12, height: 12, borderRadius: 6 },
-  dotOn: { backgroundColor: color.brassGlow },
-  dotOff: { backgroundColor: color.rose },
+  dotOn: { backgroundColor: color.primaryGlow },
+  dotOff: { backgroundColor: color.accent },
   statusValue: {
     fontFamily: font.hero,
     fontSize: text.hero,
@@ -525,7 +531,7 @@ const styles = StyleSheet.create({
   },
   statusHint: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.onNightMuted },
 
-  pausedGroup: { backgroundColor: color.roseSoft },
+  pausedGroup: { backgroundColor: color.accentSoft },
   pauseRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: hitTarget },
   cardButton: { marginTop: space.sm },
 

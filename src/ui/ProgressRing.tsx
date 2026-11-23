@@ -15,14 +15,14 @@ type Props = {
   size?: number;
   stroke?: number;
   track?: string;
-  /** Solid colour, or omit for the brass gradient. */
+  /** Solid colour, or omit for the sage gradient (reads on white cards and on the dark hero). */
   fill?: string;
   children?: ReactNode;
   accessibilityLabel?: string;
 };
 
 /**
- * Circular progress with a brass gradient arc. Children sit in the middle.
+ * Circular progress with a light-sage to sage gradient arc. Children sit in the middle.
  * Without an accessibilityLabel the ring is decoration and its parent should describe it.
  */
 export function ProgressRing({ progress, size = 72, stroke = 7, track = color.paper3, fill, children, accessibilityLabel }: Props) {
@@ -61,8 +61,8 @@ export function ProgressRing({ progress, size = 72, stroke = 7, track = color.pa
       <Svg width={size} height={size}>
         <Defs>
           <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={color.brassGlow} />
-            <Stop offset="1" stopColor={color.brass} />
+            <Stop offset="0" stopColor={color.primaryGlow} />
+            <Stop offset="1" stopColor={color.sage} />
           </LinearGradient>
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={track} strokeWidth={stroke} fill="none" />

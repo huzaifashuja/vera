@@ -38,7 +38,7 @@ export type RootParamList = {
   EditGoals: undefined;
   /** Capture status, model picker and recent captures (opened from Settings). */
   Capture: undefined;
-  /** Suki suggests a break (src/screens/breaks). */
+  /** Lumi suggests a break (src/screens/breaks). */
   Breaks: { trigger?: BreakTrigger } | undefined;
   /** One break game, its round built fresh by the engine. */
   Break: { id: BreakId; trigger?: BreakTrigger };

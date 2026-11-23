@@ -14,7 +14,7 @@ object FrontCheck {
 
   /**
    * [front] is the package of the window in front, or null when Android does not say. The
-   * notification shade, a keyboard and Sukoon's own overlays (badge, brainrot box) are ignored:
+   * notification shade, a keyboard and Vera's own overlays (badge, brainrot box) are ignored:
    * the user has not left the feed.
    */
   fun verdict(front: String?, app: String, ignored: Set<String>): Verdict = when {

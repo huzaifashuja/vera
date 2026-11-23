@@ -94,7 +94,7 @@ export default function VerseScreen() {
 /**
  * The verse, with the ayah being recited at full brightness and the others softer. With `word`
  * (the index of the word being recited in the current ayah, -1 before its first word), that ayah is
- * drawn word by word: recited words full, the current one on a soft brass highlight, the rest soft.
+ * drawn word by word: recited words full, the current one on a soft forest highlight, the rest soft.
  */
 const VerseText = memo(function VerseText({
   verse,
@@ -263,7 +263,7 @@ function Recitation({ verse, track, bottomInset }: { verse: Verse; track: Track;
             onPress={toggle}
             style={({ pressed }) => [styles.play, pressed && styles.playPressed]}
           >
-            <PlayIcon size={32} color={color.onBrass} fill={color.onBrass} strokeWidth={1.5} />
+            <PlayIcon size={32} color={color.night} fill={color.night} strokeWidth={1.5} />
           </Pressable>
           <Control label={s.forward} onPress={() => seek(skip(track, position, SKIP_MS))}>
             <RotateCw size={26} color={color.onNight} strokeWidth={2} />
@@ -379,24 +379,24 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   dim: { color: color.onNightMuted, opacity: 0.55 },
-  // The word being recited: same font, size and weight as the rest, only a soft brass highlight behind it.
-  // The word being recited: brass-gold text, no box behind it.
-  word: { color: color.brassGlow },
-  ref: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow, textAlign: 'center' },
+  // The word being recited: same font, size and weight as the rest, only a soft forest highlight behind it.
+  // The word being recited: forest text, no box behind it.
+  word: { color: color.primaryGlow },
+  ref: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryGlow, textAlign: 'center' },
   note: { fontFamily: font.body, fontSize: text.xs, lineHeight: leading.xs, color: color.onNightMuted, textAlign: 'center' },
   center: { paddingHorizontal: space.lg },
 
   player: { paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xs },
   track: { height: hitTarget, justifyContent: 'center' },
   rail: { height: 4, borderRadius: radius.pill, backgroundColor: color.nightLine, overflow: 'hidden' },
-  fill: { height: 4, backgroundColor: color.brassGlow },
+  fill: { height: 4, backgroundColor: color.primaryGlow },
   knob: {
     position: 'absolute',
     width: KNOB,
     height: KNOB,
     marginLeft: -KNOB / 2,
     borderRadius: KNOB / 2,
-    backgroundColor: color.brassGlow,
+    backgroundColor: color.primaryGlow,
   },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space.xs },
   time: { fontFamily: font.bodyMedium, fontSize: text.xs, lineHeight: leading.xs, color: color.onNightMuted, fontVariant: ['tabular-nums'] },
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     borderRadius: PLAY / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: color.brass,
+    backgroundColor: color.primaryGlow,
   },
-  playPressed: { backgroundColor: color.brassGlow },
+  playPressed: { backgroundColor: color.primarySoft },
 });

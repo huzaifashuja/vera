@@ -19,8 +19,8 @@ function rng(seed: number) {
 const STARS = 70;
 
 /**
- * The verse screen's background: a Deep Oud night sky with faint stars, soft brass light rising
- * from the horizon, a little rose low on one side, and dune ridges with fine brass contour lines.
+ * The verse screen's background: a Deep Charcoal night sky with faint stars, soft forest light rising
+ * from the horizon, a little coral low on one side, and dune ridges with fine forest contour lines.
  * The app's own night palette, drawn at the measured size (percent sizes render wrong here).
  */
 export const NightSky = memo(function NightSky({ width, height, seed }: { width: number; height: number; seed: string }) {
@@ -52,13 +52,13 @@ export const NightSky = memo(function NightSky({ width, height, seed }: { width:
           ry={height * 0.38}
           gradientUnits="userSpaceOnUse"
         >
-          <Stop offset="0" stopColor={color.brassGlow} stopOpacity={0.42} />
-          <Stop offset="0.5" stopColor={color.brass} stopOpacity={0.14} />
-          <Stop offset="1" stopColor={color.brass} stopOpacity={0} />
+          <Stop offset="0" stopColor={color.primaryGlow} stopOpacity={0.42} />
+          <Stop offset="0.5" stopColor={color.primary} stopOpacity={0.14} />
+          <Stop offset="1" stopColor={color.primary} stopOpacity={0} />
         </RadialGradient>
         <RadialGradient id="vsRose" cx={0} cy={horizon} rx={width * 0.7} ry={height * 0.3} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={color.rose} stopOpacity={0.28} />
-          <Stop offset="1" stopColor={color.rose} stopOpacity={0} />
+          <Stop offset="0" stopColor={color.accent} stopOpacity={0.28} />
+          <Stop offset="1" stopColor={color.accent} stopOpacity={0} />
         </RadialGradient>
       </Defs>
 
@@ -73,9 +73,9 @@ export const NightSky = memo(function NightSky({ width, height, seed }: { width:
       </G>
 
       <Path d={`${far} L${width} ${height} L0 ${height} Z`} fill={color.night2} />
-      <Path d={far} stroke={color.brassGlow} strokeWidth={1} opacity={0.35} fill="none" />
+      <Path d={far} stroke={color.primaryGlow} strokeWidth={1} opacity={0.35} fill="none" />
       <Path d={`${near} L${width} ${height} L0 ${height} Z`} fill={color.night} />
-      <G fill="none" stroke={color.brassGlow} strokeWidth={1} strokeLinecap="round">
+      <G fill="none" stroke={color.primaryGlow} strokeWidth={1} strokeLinecap="round">
         <Path d={near} opacity={0.28} />
         <Path d={ridge(horizon + height * 0.12, 16, 20)} opacity={0.14} />
         <Path d={ridge(horizon + height * 0.15, 14, 18)} opacity={0.08} />

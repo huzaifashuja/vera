@@ -1,5 +1,5 @@
 /**
- * Every study Sukoon cites, checked against the DOI registry (doi.org) and Crossref on
+ * Every study Vera cites, checked against the DOI registry (doi.org) and Crossref on
  * 2026-11-14: titles, authors, venues, years and DOIs below are as registered. Each entry
  * says what it supports in the app. Do not add a claim without a verified entry here, and keep
  * the in-app wording within what the study found (see docs/RESEARCH.md).

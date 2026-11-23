@@ -25,7 +25,7 @@ export function PageHeader({ title, kicker, subtitle, back }: Props) {
           accessibilityLabel={back.accessibilityLabel ?? back.label}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}
         >
-          <ChevronLeft size={22} color={color.brassInk} />
+          <ChevronLeft size={22} color={color.primaryInk} />
           <Text style={styles.backText}>{back.label}</Text>
         </Pressable>
       ) : null}
@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   pressed: { opacity: 0.6 },
-  backText: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.brassInk },
+  backText: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.primaryInk },
   text: { gap: space['3xs'] },
   title: {
     fontFamily: font.display,

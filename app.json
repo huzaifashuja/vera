@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Sukoon",
+    "name": "Vera",
     "slug": "resume-poc",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,7 +13,7 @@
       "package": "com.resumepoc.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#F4EFEA",
+        "backgroundColor": "#F9FBF9",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -64,7 +64,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "backgroundColor": "#F4EFEA",
+          "backgroundColor": "#F9FBF9",
           "imageWidth": 240,
           "resizeMode": "contain"
         }
@@ -72,6 +72,6 @@
       "./plugins/withKotlinMetadataSkip",
       "./plugins/withArm64Only"
     ],
-    "scheme": "sukoon"
+    "scheme": "vera"
   }
 }

@@ -29,7 +29,7 @@ export const IN_BED_DEFAULT_MIN = 10;
  */
 export const WINDDOWN_DEFAULT_MIN = 15;
 
-/** Lying down in the day before Suki suggests sitting up: a posture break, a product rule. */
+/** Lying down in the day before Lumi suggests sitting up: a posture break, a product rule. */
 export const LYING_DAY_DEFAULT_MIN = 30;
 
 /** The latest plan's limits; older plans may lack the ones added later. */

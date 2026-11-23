@@ -5,7 +5,7 @@ import { color } from '../../theme';
 
 /**
  * A simple line figure for each stretch (100 x 100 frame): the body in oud, the movement cue
- * (arrows, circles, a line of sight) in brass. Unknown ids fall back to standing tall.
+ * (arrows, circles, a line of sight) in forest. Unknown ids fall back to standing tall.
  */
 type Pose = { head: [number, number]; body: string; cue?: string; dashed?: string; floor?: boolean };
 
@@ -82,7 +82,7 @@ export function StretchFigure({ id, size = 168 }: { id: string; size?: number })
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.brassSoft, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.primarySoft, alignItems: 'center', justifyContent: 'center' }}
     >
       <Svg width={size * 0.78} height={size * 0.78} viewBox="0 0 100 100">
         {pose.floor ? <Path d="M24 92 L76 92" stroke={color.rule} strokeWidth={2} strokeLinecap="round" /> : null}
@@ -91,10 +91,10 @@ export function StretchFigure({ id, size = 168 }: { id: string; size?: number })
           <Circle cx={pose.head[0]} cy={pose.head[1]} r={7} fill={color.ink2} />
         </G>
         {pose.dashed ? (
-          <Path d={pose.dashed} fill="none" stroke={color.brassInk} strokeWidth={2.5} strokeDasharray="4 4" strokeLinecap="round" />
+          <Path d={pose.dashed} fill="none" stroke={color.primaryInk} strokeWidth={2.5} strokeDasharray="4 4" strokeLinecap="round" />
         ) : null}
         {pose.cue ? (
-          <Path d={pose.cue} fill="none" stroke={color.brassInk} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={pose.cue} fill="none" stroke={color.primaryInk} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
         ) : null}
       </Svg>
     </View>

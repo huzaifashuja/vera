@@ -96,7 +96,7 @@ describe('rounds', () => {
     expect(60 / (r.inhaleS + r.exhaleS)).toBe(6);
   });
 
-  test('find-the-camel always hides Suki, with items spread apart', () => {
+  test('find-Lumi always hides Lumi, with items spread apart', () => {
     const r = makeRound('find_suki', 8, 11, ctx);
     if (r.kind !== 'find_suki') throw new Error('kind');
     expect(r.items.some((i) => i.id === 'suki')).toBe(true);

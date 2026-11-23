@@ -23,12 +23,12 @@ import type { MascotPose } from '../../ui/MascotImage';
 type Nav = NativeStackNavigationProp<RootParamList, 'Breaks'>;
 
 /**
- * Suki suggests a break. The engine ranks the four from the user's own data (the open session,
+ * Lumi suggests a break. The engine ranks the four from the user's own data (the open session,
  * today's totals, the hour, goals and how past breaks went); the top one gets the hero card with
  * its reasons and the research behind it, the others sit below as rows. Starting a break replaces
  * this screen, so Done on the result returns to wherever the user came from.
  */
-/** Suki's pose for the suggested break: singing for Breathe, running for Stretch, playful for the games. */
+/** Lumi's pose for the suggested break: singing for Breathe, running for Stretch, playful for the games. */
 const HUB_POSE: Record<BreakId, MascotPose> = {
   oasis_blocks: 'playful',
   breathe: 'singing',
@@ -207,7 +207,7 @@ function TopCard({ suggestion, level, onStart }: { suggestion: Suggestion; level
       <View style={styles.reasons}>
         {reasons.map((r) => (
           <View key={r} style={styles.reason}>
-            <Sparkles size={16} color={color.brassGlow} strokeWidth={2} />
+            <Sparkles size={16} color={color.primaryGlow} strokeWidth={2} />
             <Text style={styles.reasonText}>{r}</Text>
           </View>
         ))}
@@ -221,7 +221,7 @@ function TopCard({ suggestion, level, onStart }: { suggestion: Suggestion; level
         <StudyLinks refs={info.evidence.refs} surface="night" />
       </View>
 
-      {/* Start belongs to the break Suki picked, so it sits in her card rather than at the screen's foot. */}
+      {/* Start belongs to the break Lumi picked, so it sits in Lumi's card rather than at the screen's foot. */}
       <Button
         label={s.hub.start}
         accessibilityLabel={s.hub.startA11y(s.names[suggestion.id].title, info.minutes)}
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   chips: { flexDirection: 'row', gap: space.xs },
   cardHead: { gap: space['3xs'] },
-  cardKicker: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.brassGlow },
+  cardKicker: { fontFamily: font.bodyMedium, fontSize: text.sm, lineHeight: leading.sm, color: color.primaryGlow },
   cardTitle: { fontFamily: font.display, fontSize: text.display, lineHeight: leading.display, letterSpacing: tracking.title, color: color.onNight },
   cardAbout: { fontFamily: font.body, fontSize: text.body, lineHeight: leading.body, color: color.onNightMuted },
   reasons: { gap: space.xs },

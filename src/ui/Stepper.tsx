@@ -122,10 +122,10 @@ const styles = StyleSheet.create({
     width: hitTarget,
     height: hitTarget,
     borderRadius: radius.pill,
-    backgroundColor: color.brassSoft,
+    backgroundColor: color.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { backgroundColor: color.brassGlow },
+  pressed: { backgroundColor: color.primaryGlow },
   off: { opacity: 0.45 },
 });

@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { color, space } from '../theme';
 
-/** Slim segmented progress for setup: filled brass pills, the current one longer. */
+/** Slim segmented progress for setup: filled forest pills, the current one longer. */
 export function StepDots({
   step,
   total,
@@ -29,6 +29,6 @@ const styles = StyleSheet.create({
   seg: { height: 6, borderRadius: 3 },
   short: { width: 18 },
   current: { width: 40 },
-  on: { backgroundColor: color.brass },
+  on: { backgroundColor: color.primary },
   off: { backgroundColor: color.paper3 },
 });

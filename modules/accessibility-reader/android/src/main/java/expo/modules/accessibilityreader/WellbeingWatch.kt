@@ -377,7 +377,7 @@ object WellbeingWatch {
     return h >= 23 || h < 5
   }
 
-  /** No em dashes, exclamation marks or shaming words; the camel is the large icon. */
+  /** No em dashes, exclamation marks or shaming words; Lumi is the large icon. */
   private fun copy(type: String, n: Int): Pair<String, String> = when (type) {
     "brainrot" -> BrainrotBox.TITLE to BrainrotBox.body(n)
     "low_mood" -> "Checking in" to
@@ -400,7 +400,7 @@ object WellbeingWatch {
       "About $n minutes of videos lying down, and your usual bedtime is in under an hour. A few calm minutes can help you settle."
     // Day: a posture break only, no sleep claim and no study.
     "lying_day" -> LYING_DAY_TITLE to
-      "Suki here. About $n minutes of videos lying down in this session. A short stretch sitting up makes a nice change."
+      "Lumi here. About $n minutes of videos lying down in this session. A short stretch sitting up makes a nice change."
     else -> "$n minutes of scrolling" to
       "A good moment to stretch or drink some water. Your streak counts small steps like that."
   }
@@ -419,16 +419,16 @@ object WellbeingWatch {
         }
       )
     }
-    // Suki checks in while the user scrolls, with two answers: a break (home screen) or keep going.
+    // Lumi checks in while the user scrolls, with two answers: a break (home screen) or keep going.
     val notificationId = NOTIFICATION_BASE + type.hashCode().mod(1000)
-    val notification = Suki.builder(ctx, CHANNEL_ID, title, body)
-      // Opens Suki's break hub, where she picks a short break for this moment.
+    val notification = Lumi.builder(ctx, CHANNEL_ID, title, body)
+      // Opens Lumi's break hub, where Lumi picks a short break for this moment.
       // The day lying note opens Stretch directly; the others the break hub.
       .addAction(
         if (type == LyingWindows.DAY) stretchAction(ctx, notificationId)
-        else Suki.breakAction(ctx, "Take a break", notificationId)
+        else Lumi.breakAction(ctx, "Take a break", notificationId)
       )
-      .addAction(Suki.action(ctx, "Keep going", SukiActionReceiver.ACTION_OK, notificationId))
+      .addAction(Lumi.action(ctx, "Keep going", LumiActionReceiver.ACTION_OK, notificationId))
       .build()
     try {
       manager.notify(notificationId, notification)
@@ -445,16 +445,16 @@ object WellbeingWatch {
   fun debugLyingDay(ctx: Context, minutes: Int) = post(ctx, LyingWindows.DAY, minutes)
 
   /**
-   * "Take a break" on the day lying note opens Stretch directly (sukoon://break/stretch), or the
-   * break hub (sukoon://breaks) when nothing in the app takes that link.
+   * "Take a break" on the day lying note opens Stretch directly (vera://break/stretch), or the
+   * break hub (vera://breaks) when nothing in the app takes that link.
    */
   private fun stretchAction(ctx: Context, notificationId: Int): NotificationCompat.Action {
-    val direct = Intent(Intent.ACTION_VIEW, Uri.parse("sukoon://break/stretch?trigger=notification"))
+    val direct = Intent(Intent.ACTION_VIEW, Uri.parse("vera://break/stretch?trigger=notification"))
       .setPackage(ctx.packageName)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     if (direct.resolveActivity(ctx.packageManager) == null) {
       Diagnostics.log("lying_day: stretch link not handled, using the break hub")
-      return Suki.breakAction(ctx, "Take a break", notificationId)
+      return Lumi.breakAction(ctx, "Take a break", notificationId)
     }
     val pending = PendingIntent.getActivity(
       ctx,
@@ -462,6 +462,6 @@ object WellbeingWatch {
       direct,
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
-    return NotificationCompat.Action.Builder(R.drawable.ic_stat_sukoon, "Take a break", pending).build()
+    return NotificationCompat.Action.Builder(R.drawable.ic_stat_vera, "Take a break", pending).build()
   }
 }

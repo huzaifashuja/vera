@@ -21,7 +21,9 @@ object RuleClassifier {
     /** For building a dataset: the fast signals found, the model's raw answer and its time. */
     val signals: String? = null,
     val modelRaw: String? = null,
-    val modelMs: Long? = null
+    val modelMs: Long? = null,
+    /** Mood, informational, ad, clickbait and shopping (see [ContentSignals]). */
+    val content: ContentSignals = ContentSignals.UNKNOWN
   )
 
   private val rules: Map<String, List<String>> = linkedMapOf(

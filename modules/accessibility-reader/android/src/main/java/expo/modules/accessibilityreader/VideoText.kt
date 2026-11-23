@@ -69,7 +69,7 @@ object VideoText {
     "audio is muted", "tap to unmute", "remix this short", "save music",
     // Instagram Lite
     "direct", "... more", "see your algorithm", "likes"
-  )
+  ) + ContentSignals.PLATFORM_AD_LABELS // the platforms' advert labels are chrome too, in every language
 
   /** App interface text (tabs, buttons, counters) rather than anything about the video itself. */
   fun isChrome(text: String): Boolean {
@@ -139,9 +139,12 @@ object VideoText {
     return lines.any { COUNTER.matches(it) || it == "... more" || it == "Likes" }
   }
 
-  /** Ads are videos in the feed; they count but are labelled `other`. */
+  /**
+   * The platform's own advert label on a line by itself, in any of the app's languages ("Sponsored",
+   * "Anzeige", "Sponsorisé", "Publicidad" ...; see ContentSignals.PLATFORM_AD_LABELS).
+   */
   fun isAd(texts: List<String>): Boolean =
-    texts.any { it.trim().equals("Ad", ignoreCase = true) || it.trim().equals("Sponsored", ignoreCase = true) }
+    texts.any { it.trim().lowercase(java.util.Locale.ROOT) in ContentSignals.PLATFORM_AD_LABELS }
 
   /** Caption, hashtags, song and on-screen text, without app chrome and duplicates. */
   fun content(texts: List<String>, ocr: List<String>, maxChars: Int = 600): String {
