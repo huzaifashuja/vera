@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { loadSettings } from '../db/settings';
 import { t } from '../i18n';
 import { useApp } from '../state/AppState';
 import { color, dur, font, leading, radius, shadow, space, text, tracking } from '../theme';
@@ -31,20 +32,44 @@ const DOT = 6;
  * sets it true on Skip or Start. Lives inside the tab navigator, over the tab bar.
  */
 export function GuideTour() {
-  const { settings, update } = useApp();
+  const { settings, update, reloadSettings } = useApp();
   const visible = !settings.guideSeen;
   const [step, setStep] = useState(0);
   const [closing, setClosing] = useState(false);
+  /** Skipped or finished while this guide was mounted. */
+  const finished = useRef(false);
 
-  // A replay from Settings starts again at the first tab.
   useEffect(() => {
-    if (visible) {
+    if (!visible) return;
+    if (!finished.current) {
       setStep(0);
       setClosing(false);
+      return;
     }
-  }, [visible]);
+    // Shown as "not seen" again after it was skipped or finished here. Only a real replay from
+    // Settings, which saves "not seen", starts it again at the first tab. Anything else (an out
+    // of date copy of the settings) leaves it closed and the copy is read again from storage.
+    let live = true;
+    void loadSettings()
+      .then((saved) => {
+        if (!live) return;
+        if (saved.guideSeen) {
+          void reloadSettings();
+          return;
+        }
+        finished.current = false;
+        setStep(0);
+        setClosing(false);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [visible, reloadSettings]);
 
+  // Skip and Start (the last step) both end here.
   const finish = useCallback(() => {
+    finished.current = true;
     setClosing(true);
     void update('guideSeen', true);
   }, [update]);

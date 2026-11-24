@@ -194,15 +194,17 @@ export function AppStateProvider({ initial, children }: { initial: Settings; chi
             ? { brainrotLimitMin: limit }
             : null;
         })();
+      // The cycle can take a while (Health Connect, uploads, Gemini), and the user may change a
+      // setting meanwhile (finishing the tab guide, a switch in Settings). So the plan's limits go
+      // on top of the settings as they are now, never on top of the snapshot `s` from the start,
+      // which would undo those changes.
       if (patch) {
         for (const [k, v] of Object.entries(patch)) await saveSetting(k as keyof Settings, v as never);
-        const next = { ...s, ...patch };
-        setSettings(next);
-        pushNudgeConfig(next);
-      } else {
-        // New sleep data can move the usual bedtime behind the wind-down check-in.
-        pushNudgeConfig(s);
+        setSettings((prev) => ({ ...prev, ...patch }));
       }
+      // New sleep data can move the usual bedtime behind the wind-down check-in. Read fresh, for
+      // the same reason.
+      pushNudgeConfig(await loadSettings());
       await recomputeStreak();
       await rescheduleNotifications();
       // The account's copy of the last days' tasks: new plans, automatic ticks and settled days.
