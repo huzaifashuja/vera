@@ -62,6 +62,7 @@ supabase/functions/.env
 video/node_modules/
 video/out/
 video/public/clips/
+video/public/demo/
 
 # Model eval: screenshots and captions captured from real feeds stay local
 tools/model-eval/data/
