@@ -466,7 +466,7 @@ class CaptureSession(private val handler: Handler, private val host: Host) {
     private const val IDLE_MS = 4_000L
     private const val IDLE_CHECK_MS = 500L
     private const val FAST_REEL_MS = 2_000L
-    private const val MAX_FRAMES = 3
+    private const val MAX_FRAMES = 4
     private const val MAX_OCR_LINES = 60
     private const val DHASH_SAME = 6
     // Reel key thresholds live in ReelKeys.

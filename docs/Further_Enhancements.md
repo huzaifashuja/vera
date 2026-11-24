@@ -30,6 +30,6 @@ Things to do:
 | Automatic ticks for steps, short-video time and whole-phone screen time | `src/plan/autoComplete.ts`; "at most" targets settle the next day and count for their own day's streak |
 | Brainrot counter at P(brainrot) >= 0.35, P(AI) >= 0.45, AI counted as brainrot | `Labels.isRot`, `WellbeingWatch.kt`. These cut-offs were written for SmolVLM2, which is gone: Gemini Nano answers yes or no, so only yes or no counts now |
 | The plan agent sets the brainrot box limit | `brainrot_limit_minutes` (5 to 20, default 10), applied in `src/state/AppState.tsx` |
-| All frames to the model | Capture keeps up to 3 frames (the first 0.6 s in, then every 1 s), but Gemini Nano takes a single image, so it gets the best one |
+| All frames to the model | Done: capture keeps up to 4 frames and Gemini Nano gets them as one 2x2 grid image, since it takes a single image per call |
 
 Details: `docs/ARCHITECTURE.md`, section 4, "The day-to-day planning loop".

@@ -3,6 +3,10 @@ package expo.modules.accessibilityreader
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -33,8 +37,9 @@ import kotlin.math.roundToInt
 
 /**
  * Gemini Nano on the phone, through Firebase AI Logic in ONLY_ON_DEVICE mode: labels a finished
- * video from its caption, on-screen text and one screenshot: brainrot, AI-made, and what kind of
- * content it is (mood, informational, ad, clickbait, shopping push).
+ * video from its caption, on-screen text and up to four screenshots: brainrot, AI-made, and what
+ * kind of content it is (mood, informational, ad, clickbait, shopping push). Nano takes a single
+ * image per call, so two to four screenshots go as one 2x2 grid ([nanoImage]).
  *
  * Never the cloud. What someone watches stays on the phone, so there is no cloud fallback here on
  * purpose: on phones without Nano, or while Nano cannot run, videos keep their instant rules label
@@ -43,15 +48,18 @@ import kotlin.math.roundToInt
  *
  * On-device inference only runs while Vera itself is in the foreground (an AICore rule). Videos
  * are captured while another app is in front, so a call made then is deferred: the row keeps its
- * rules label and stays queued, and the text-only pass runs when the user opens Vera
- * (AccessibilityReaderModule, OnActivityEntersForeground). Screenshots are never kept for that
- * pass: they live in memory only and are released after the first try.
+ * rules label and stays queued, and it is labelled when the user opens Vera
+ * (AccessibilityReaderModule, OnActivityEntersForeground). Its screenshots wait for that pass in
+ * Vera's private storage (FrameStash) and are deleted once the model is done with the video.
  */
 @OptIn(PublicPreviewAPI::class)
 object NanoClassifier : ReelModel {
   override val id = NanoModel.PACK
 
   private const val LONG_EDGE = 512
+  /** Nano takes one image per call, so up to this many screenshots go as one 2x2 grid. */
+  const val GRID_CELLS = 4
+  private const val GRID_GAP = 4
   private const val CALL_TIMEOUT_MS = 30_000L
 
   private val executor = Executors.newSingleThreadExecutor { task ->
@@ -89,9 +97,12 @@ object NanoClassifier : ReelModel {
 
   private fun score(ctx: Context, reel: FinishedReel, maxFrames: Int): FlagsOutcome {
     val started = System.currentTimeMillis()
-    // Nano takes a single image: the best frame CaptureSession kept (frames are best-first).
-    val frame = if (maxFrames > 0) reel.frames.firstOrNull()?.let { scaled(it) } else null
-    val prompt = NanoPrompt.build(NanoPrompt.text(reel), hasImage = frame != null)
+    // Nano takes a single image: the best frames CaptureSession kept (best first), one alone or
+    // up to four in a 2x2 grid.
+    val shots = reel.frames.filterNot { it.isRecycled }.take(maxFrames.coerceIn(0, GRID_CELLS))
+    val frame = nanoImage(shots)
+    val images = if (frame != null) shots.size else 0
+    val prompt = NanoPrompt.build(NanoPrompt.text(reel), images)
     return try {
       val response = runBlocking {
         withTimeout(CALL_TIMEOUT_MS) {
@@ -106,16 +117,16 @@ object NanoClassifier : ReelModel {
       // never quietly send someone's videos off the phone.
       if (response.inferenceSource != InferenceSource.ON_DEVICE) {
         Diagnostics.log("nano answered from ${response.inferenceSource}: ignored")
-        return failed(started, "error: not on device", frame)
+        return failed(started, "error: not on device", images)
       }
       val answer = NanoPrompt.parse(raw)
       val total = System.currentTimeMillis() - started
-      Diagnostics.log("nano flags in ${total}ms image=${frame != null}: $raw")
+      Diagnostics.log("nano flags in ${total}ms images=$images: $raw")
       FlagsOutcome(
         flags = if (answer.brainrot == null && answer.ai == null) null else answer.brainrot to answer.ai,
         raw = raw.take(200),
         content = answer.content.takeIf { it != ContentSignals.UNKNOWN },
-        inferenceMs = total, totalMs = total, backend = "gemini-nano", frames = if (frame != null) 1 else 0
+        inferenceMs = total, totalMs = total, backend = "gemini-nano", frames = images
       )
     } catch (e: Throwable) {
       val inFront = appInFront(ctx)
@@ -124,16 +135,16 @@ object NanoClassifier : ReelModel {
         // Expected while another app is in front: try again when the user opens Vera.
         FlagsOutcome(flags = null, raw = "deferred: vera not in front", totalMs = System.currentTimeMillis() - started, backend = "gemini-nano", deferred = true)
       } else {
-        failed(started, "error: ${e.message}".take(300), frame)
+        failed(started, "error: ${e.message}".take(300), images)
       }
     } finally {
-      if (frame != null && reel.frames.firstOrNull() !== frame) frame.recycle()
+      if (frame != null && shots.none { it === frame }) frame.recycle()
     }
   }
 
-  private fun failed(started: Long, raw: String, frame: Bitmap?): FlagsOutcome {
+  private fun failed(started: Long, raw: String, images: Int): FlagsOutcome {
     val total = System.currentTimeMillis() - started
-    return FlagsOutcome(flags = null, raw = raw, totalMs = total, inferenceMs = total, backend = "gemini-nano", frames = if (frame != null) 1 else 0)
+    return FlagsOutcome(flags = null, raw = raw, totalMs = total, inferenceMs = total, backend = "gemini-nano", frames = images)
   }
 
   private fun scaled(frame: Bitmap): Bitmap {
@@ -142,6 +153,36 @@ object NanoClassifier : ReelModel {
     return Bitmap.createScaledBitmap(
       frame, (frame.width * scale).roundToInt().coerceAtLeast(1), (frame.height * scale).roundToInt().coerceAtLeast(1), true
     )
+  }
+
+  /**
+   * The one image Nano gets: the screenshot itself when there is one, or two to four of them in a
+   * 2x2 grid, best first, left to right then top to bottom. Every cell is the size of the best
+   * frame at 512 px on its long side, so each screenshot keeps the detail one alone had; a cell
+   * without a screenshot stays black. Null when there is no screenshot.
+   */
+  private fun nanoImage(shots: List<Bitmap>): Bitmap? {
+    if (shots.isEmpty()) return null
+    if (shots.size == 1) return scaled(shots[0])
+    val scale = minOf(1.0, LONG_EDGE.toDouble() / max(shots[0].width, shots[0].height))
+    val cellW = (shots[0].width * scale).roundToInt().coerceAtLeast(1)
+    val cellH = (shots[0].height * scale).roundToInt().coerceAtLeast(1)
+    val grid = Bitmap.createBitmap(2 * cellW + GRID_GAP, 2 * cellH + GRID_GAP, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(grid)
+    canvas.drawColor(Color.BLACK)
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    shots.take(GRID_CELLS).forEachIndexed { i, shot ->
+      val left = (i % 2) * (cellW + GRID_GAP)
+      val top = (i / 2) * (cellH + GRID_GAP)
+      // Fit inside the cell, centred, so a frame of another shape is never stretched.
+      val fit = minOf(cellW.toDouble() / shot.width, cellH.toDouble() / shot.height)
+      val w = (shot.width * fit).roundToInt().coerceAtLeast(1)
+      val h = (shot.height * fit).roundToInt().coerceAtLeast(1)
+      val x = left + (cellW - w) / 2
+      val y = top + (cellH - h) / 2
+      canvas.drawBitmap(shot, null, Rect(x, y, x + w, y + h), paint)
+    }
+    return grid
   }
 
   /** Vera's own screen is in front (its process is a foreground one). */
@@ -175,9 +216,15 @@ object NanoPrompt {
   fun text(reel: FinishedReel): String =
     VideoText.content(reel.texts, reel.ocrTexts, maxChars = 600).replace("\n", " / ").ifBlank { "(no text)" }
 
-  fun build(videoText: String, hasImage: Boolean): String = buildString {
+  /** [images] is how many screenshots the image holds: 0 (no image), 1, or 2 to 4 in a 2x2 grid. */
+  fun build(videoText: String, images: Int): String = buildString {
     append("You label one short video from a social media feed. ")
-    if (hasImage) append("The image is a screenshot of the video. ")
+    when {
+      images == 1 -> append("The image is a screenshot of the video. ")
+      images > 1 ->
+        append("The image is a 2x2 grid of $images screenshots of the same video, taken at different moments ")
+          .append("(read left to right, then top to bottom; an empty cell is black). ")
+    }
     append("The video's caption and on-screen text: \"").append(videoText.replace("\"", "'")).append("\"\n\n")
     append("Answer seven questions.\n")
     append("1. BRAINROT: is it low-effort, overstimulating content made only to keep people scrolling ")

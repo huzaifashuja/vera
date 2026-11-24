@@ -26,12 +26,23 @@ class NanoPromptTest {
   }
 
   @Test fun promptMentionsTheImageOnlyWhenThereIsOne() {
-    assertTrue(NanoPrompt.build("cat video", hasImage = true).contains("screenshot"))
-    assertFalse(NanoPrompt.build("cat video", hasImage = false).contains("screenshot"))
+    assertTrue(NanoPrompt.build("cat video", images = 1).contains("screenshot"))
+    assertFalse(NanoPrompt.build("cat video", images = 0).contains("screenshot"))
+  }
+
+  @Test fun oneScreenshotIsNotCalledAGrid() {
+    assertFalse(NanoPrompt.build("cat video", images = 1).contains("grid"))
+  }
+
+  @Test fun severalScreenshotsAreDescribedAsAGrid() {
+    val p = NanoPrompt.build("cat video", images = 4)
+    assertTrue(p.contains("2x2 grid of 4 screenshots"))
+    assertTrue(p.contains("same video"))
+    assertTrue(NanoPrompt.build("cat video", images = 3).contains("2x2 grid of 3 screenshots"))
   }
 
   @Test fun quotesInTheVideoTextCannotBreakThePrompt() {
-    assertFalse(NanoPrompt.build("say \"hi\"", hasImage = false).contains("\"hi\""))
+    assertFalse(NanoPrompt.build("say \"hi\"", images = 0).contains("\"hi\""))
   }
 
   @Test fun readsTheContentLines() {
@@ -61,7 +72,7 @@ class NanoPromptTest {
   }
 
   @Test fun promptAsksAllSevenQuestions() {
-    val p = NanoPrompt.build("cat video", hasImage = false)
+    val p = NanoPrompt.build("cat video", images = 0)
     for (name in listOf("BRAINROT:", "AI:", "MOOD:", "INFO:", "AD:", "CLICKBAIT:", "SHOPPING:")) {
       assertTrue(name, p.contains(name))
     }

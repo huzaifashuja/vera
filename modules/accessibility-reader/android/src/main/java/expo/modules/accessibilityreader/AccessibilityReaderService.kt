@@ -457,6 +457,8 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   private fun modelRefiner(reel: FinishedReel, id: Long, stored: RuleClassifier.Result): (RuleClassifier.Result?) -> Unit = { better ->
     reel.frames.forEach { it.recycle() }
     storeExecutor.execute {
+      // The model is done with this video (labelled, failed or dropped): its saved screenshots go.
+      FrameStash.delete(this, id)
       try {
         if (better != null) {
           val cls = withDistressNet(reel, better)
@@ -478,16 +480,19 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   }
 
   /**
-   * Gemini Nano could not run because Vera was not in front. The screenshots go now (they are
-   * never kept for later); the row keeps its instant label and stays queued for the text-only pass
-   * when the user opens Vera (onVeraInFront).
+   * Gemini Nano could not run because Vera was not in front. The row keeps its instant label and
+   * stays queued for the pass when the user opens Vera (onVeraInFront). Its screenshots are saved
+   * for that pass in Vera's private storage (FrameStash), then released from memory.
    */
   private fun deferRow(reel: FinishedReel, id: Long): () -> Unit = {
-    reel.frames.forEach { it.recycle() }
     storeExecutor.execute {
       try {
+        val saved = FrameStash.save(this, id, reel.frames)
+        if (saved > 0) Diagnostics.log("frames kept for later: row=$id frames=$saved")
         NativeStore.get(this).setPendingState(id, "queued")
       } catch (_: Exception) {
+      } finally {
+        reel.frames.forEach { it.recycle() }
       }
     }
   }
@@ -520,7 +525,10 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
    */
   private fun recoverModelQueue() {
     val store = NativeStore.get(this)
-    val pending = store.takePending(System.currentTimeMillis() - RECOVER_WINDOW_MS, RECOVER_LIMIT)
+    val now = System.currentTimeMillis()
+    val pending = store.takePending(now - RECOVER_WINDOW_MS, RECOVER_LIMIT)
+    // Rows older than the window were just settled on their rules label: their screenshots go.
+    FrameStash.prune(this, now)
     if (pending.isEmpty()) return
     val deviceOk = Classifiers.active(this)?.available(this) == true
     val inFlight = Triage.inFlightIds()
@@ -529,6 +537,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       if (p.id in inFlight) continue
       if (!deviceOk) {
         store.setPendingState(p.id, "rules")
+        FrameStash.delete(this, p.id)
         continue
       }
       val key = Classifiers.scopedKey(this, TriageSignals.contentKey(p.reel.app, VideoText.content(p.reel.texts, p.reel.ocrTexts)))
@@ -541,9 +550,10 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       queued++
     }
     Diagnostics.log("model queue recovered: ${pending.size} waiting, $queued queued again, model ready=$deviceOk")
+    // The screenshots saved for these rows are read one video at a time when the model reaches it
+    // (Triage.pump), so a long queue never holds them all in memory.
   }
 
-  /** Frames are released here: they never outlive classification and are never written to disk. */
   /** Safety net: keyword-detected distress wins even if a model called it something milder. */
   private fun withDistressNet(reel: FinishedReel, result: RuleClassifier.Result): RuleClassifier.Result {
     val keywordTone = Tones.fromText((reel.texts + reel.ocrTexts).joinToString(" ").lowercase())
@@ -845,7 +855,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     private const val FRONT_CHECK_MS = 1_000L
     private const val FRAME_WIDTH = 512
     /** After a restart, videos from this long ago that still wait for the model are queued again. */
-    private const val RECOVER_WINDOW_MS = 24 * 60 * 60_000L
+    private const val RECOVER_WINDOW_MS = FrameStash.MAX_AGE_MS
     private const val RECOVER_LIMIT = 30
     /** Model label for a stored screen that was not a video (never classified or counted). */
     const val NOT_VIDEO = "not_video"

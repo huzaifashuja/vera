@@ -811,7 +811,7 @@ export const en = {
       names: { nano: 'Gemini Nano', rules: 'Rules' },
       sizes: { nano: 'Downloaded by Android' },
       hints: {
-        nano: 'Reads a screenshot and the text, on this phone only. Labels videos when you open Vera.',
+        nano: 'Reads up to four screenshots and the text, on this phone only. Labels videos when you open Vera.',
         rules: 'Keywords only. Nothing to download. Used on phones without Gemini Nano.',
       },
     },

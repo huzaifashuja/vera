@@ -30,7 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     watchMinSeconds: env('WATCH_MIN_SECONDS', '1'),
     modelMinSeconds: env('MODEL_MIN_SECONDS', '1'),
     modelQueueMax: env('MODEL_QUEUE_MAX', '20'),
-    modelFrames: env('MODEL_FRAMES', '3'),
+    modelFrames: env('MODEL_FRAMES', '4'),
     nanoPreview: env('NANO_PREVIEW', 'true'),
     // Accounts and data need Firebase: true when ./google-services.json was supplied for this build.
     firebaseConfigured: existsSync(join(__dirname, 'google-services.json')) ? 'true' : 'false',

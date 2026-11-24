@@ -8,7 +8,7 @@ AI is used in two places with very different jobs, and both run through Firebase
 |---|---|---|
 | Job | Label each video: brainrot and AI-generated | Write today's 3 to 5 small actions |
 | Runs | On the phone, in `ONLY_ON_DEVICE` mode, for each video that needs it. Android only allows it while Vera is in front | From the app, once a day, through Firebase AI Logic (`GoogleAIBackend`) |
-| Sees | One video's text and one screenshot | Daily numbers and setup answers |
+| Sees | One video's text and up to four screenshots (one 2x2 grid image) | Daily numbers and setup answers |
 | Never sees | Anything from other apps. It cannot reach the cloud at all | Captions, screenshots, app content, accounts |
 
 Vera uses one on-device model, Gemini Nano. On the Capture screen (Settings, then **Capture and model**) the user picks Gemini Nano or keyword Rules with no model; Rules is also the fallback on phones that do not have Nano. Videos are never sent to cloud Gemini, on purpose. Section 3 explains the on-device path from input to output.
@@ -106,7 +106,7 @@ sequenceDiagram
   S->>D: store instant label, add minutes to daily totals
   S->>W: update session minutes and today's video count
   opt Triage says the model is needed
-    S->>G: text + one screenshot
+    S->>G: text + up to 4 screenshots in one 2x2 grid
     G-->>S: brainrot and AI-generated flags
     S->>D: update the label and daily totals
     S->>S: frames deleted from memory
@@ -122,9 +122,9 @@ sequenceDiagram
 - **Every 1 second** while the user scrolls. Ticking pauses after 4 seconds with no scrolling and stops when they leave the app or lock the screen.
 - **Never in a video's first 0.6 seconds** (`CaptureSession.FRAME_DELAY_MS`), and not while a swipe's new text has yet to appear (up to 2 s). A skipped video costs no screenshot, and a frame taken mid-swipe can no longer land on the previous video. The quick read right after a swipe still reads the text, to find where one video ends.
 - **The first screenshot is due 0.6 s in.** A tick is scheduled for that moment rather than the next whole second. If the video closes while that screenshot is still being read, its row waits for it (up to 2.5 s), so every video watched for 1 second or more reaches the model with at least one screenshot.
-- Each screenshot is shrunk to **512 px wide** and kept **in memory only**. OCR reads the text burned into the video.
+- Each screenshot is shrunk to **512 px wide** and kept **in memory** while the video is on screen. OCR reads the text burned into the video.
 - Each frame gets a score (`FramePick.kt`): more detail scores higher, on-screen text adds points, and blank frames (black, white, a fade) score lowest. Near-duplicates are skipped by image hash. A video keeps its **3 best distinct frames** across its whole time on screen, and they are sorted best first. Scoring took about 3 ms per frame on a Realme RMX3930.
-- When the user moves to the next video, the best frame goes to Gemini Nano together with the text. **Right after labelling, or after the first try when Gemini Nano cannot run yet, they are deleted.** No screenshot is ever written to storage or uploaded.
+- When the user moves to the next video, its best frames (up to 4, as one 2x2 grid image) go to Gemini Nano together with the text, and are freed right after labelling. Gemini Nano only runs while Vera is in front, so when the call has to wait, the frames are saved as small JPEGs in Vera's private no-backup storage (`FrameStash`: no other app can read them, never in a cloud backup) until Vera is opened, then deleted as soon as the model is done with the video, and after 24 hours at the latest. **No screenshot is ever uploaded.**
 
 ## 3. On-device classification
 
@@ -139,7 +139,7 @@ The user picks one mode on the Capture screen. The choice is stored in `sukoon_p
 | Runtime | Android AICore, called through Firebase AI Logic (`FirebaseAIOnDevice`, `InferenceMode.ONLY_ON_DEVICE`) in `NanoClassifier.kt` | None |
 | Model files | None in the app. Android downloads and stores the model, shared by every app on the phone | None |
 | Which Nano | Gemini Nano 4 (`OnDeviceModelOption.PREVIEW`) by default, which needs the phone enrolled in the AICore developer preview. The stable option (Nano v2 or v3) is used when the `nano_preview` setting is off | None |
-| Sees the screenshot | Yes, one: the best frame `CaptureSession` kept | No |
+| Sees the screenshot | Yes, up to four: the best frames `CaptureSession` kept, in one 2x2 grid image | No |
 | Reads the text | Yes, up to 600 characters of caption, hashtags and on-screen text | Fixed word lists |
 | Questions asked | 7 in one prompt (brainrot, AI-made, mood, informational, ad, clickbait, shopping) | Keyword guesses for the five content signals |
 | Raw output | Seven short lines, `BRAINROT: yes or no` ... `SHOPPING: yes or no` | Matched signals |
@@ -165,7 +165,7 @@ Setting `FOCUS_TWO_LABELS` to `false` brings back the keyword categories and ton
 
 ```mermaid
 flowchart TD
-  Capture["Capture session<br/>text, OCR, up to 3 screenshots in memory"]
+  Capture["Capture session<br/>text, OCR, up to 4 screenshots in memory"]
   Finished["Video finished"]
   Skip{"Blank skim, not a video,<br/>ad, or seen again?"}
   Direct["Stored directly, no model"]
@@ -173,13 +173,13 @@ flowchart TD
   Decided["Stored with an instant label"]
   Ask{"Worth asking, and is the<br/>selected model ready?"}
   Front{"Is Vera in front?"}
-  Deferred["Row stays queued with its<br/>instant label, screenshots freed"]
+  Deferred["Row stays queued with its<br/>instant label, screenshots saved<br/>privately until Vera opens"]
   Open["User opens Vera"]
   Instant["Stored with an instant label<br/>row marked queued"]
   Queue["Model queue<br/>longest-watched first, at most 20"]
   Nano["Gemini Nano<br/>ON_DEVICE only"]
   Flags["Brainrot and AI flags"]
-  Relabel["Row and daily totals updated<br/>screenshots freed"]
+  Relabel["Row and daily totals updated<br/>screenshots deleted"]
   Log["Evals row"]
 
   Capture --> Finished --> Skip
@@ -204,7 +204,7 @@ flowchart TD
 |---|---|---|
 | App text | Accessibility tree: caption, hashtags, song, creator | App buttons and duplicates removed by `VideoText.content` |
 | On-screen text | ML Kit OCR of the screenshots | Same clean-up |
-| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 0.6 s into the video, then every 1 s | The 3 best distinct frames held in memory, best first, never written to storage. Gemini Nano takes a single image, so it gets the best one |
+| Screenshots | Android screenshot API, shrunk to 512 px wide, starting 0.6 s into the video, then every 1 s | The 4 best distinct frames held in memory, best first. Gemini Nano takes a single image, so two to four go as one 2x2 grid. Saved privately only while a video waits for Vera to open (`FrameStash`) |
 | Watch time, swipes, visual cuts | Capture session | Used by the triage gates, not sent to a model |
 
 The text the model gets comes from `NanoPrompt.text`: cleaned text with lines joined by ` / `, cut to 600 characters, or `(no text)` when empty.
@@ -239,10 +239,10 @@ The queue holds `MODEL_QUEUE_MAX` (20) videos and runs one at a time, longest-wa
 
 **Input to the model** (`NanoClassifier.kt`)
 
-- One screenshot, the best kept frame, scaled to 512 px on its longest side. A video recovered later has none.
+- The best kept frames, up to `MODEL_FRAMES` (4): one alone, scaled to 512 px on its longest side, or two to four in a 2x2 grid with each cell at that size (an empty cell is black). Gemini Nano takes a single image per call, so the grid is how it sees several moments of the video. A video labelled later, when Vera opens, gets the frames saved for it in `FrameStash`.
 - One prompt (`NanoPrompt.build`) that holds the video's text and asks both questions at once.
 
-**The prompt.** It tells the model it labels one short video from a social media feed, adds "The image is a screenshot of the video" when there is one, quotes the caption and on-screen text (double quotes in the text are swapped for single quotes), and asks:
+**The prompt.** It tells the model it labels one short video from a social media feed, adds "The image is a screenshot of the video" for one screenshot, or "The image is a 2x2 grid of N screenshots of the same video, taken at different moments" for two to four, quotes the caption and on-screen text (double quotes in the text are swapped for single quotes), and asks:
 
 | Flag | Question | Answer line |
 |---|---|---|
@@ -311,8 +311,8 @@ Daily totals are corrected in the same database transaction, including the `rot`
 | Rule | Detail |
 |---|---|
 | Only while Vera is in front | Android lets on-device inference run only while the app making the call is in the foreground. Videos are captured while Instagram, YouTube or TikTok is in front, so a call made then fails. `NanoClassifier` tells that apart from a real failure by checking whether Vera's process is in the foreground and its screen is showing (`AppVisibility`) |
-| Deferred, not failed | A call that fails because Vera is not in front comes back `deferred`. `Triage` then empties its in-memory queue: the video and every video behind it keep their instant rules label and stay marked `queued` in the store (`deferRow`), and their screenshots are freed. They are not marked failed |
-| Labelled when Vera opens | When Vera comes to the foreground (`OnActivityEntersForeground` in the module), the service runs `recoverModelQueue`: videos waiting for the model are queued again from their stored text and labelled by Gemini Nano. Screenshots are never kept, so this pass has text only, no image |
+| Deferred, not failed | A call that fails because Vera is not in front comes back `deferred`. `Triage` then empties its in-memory queue: the video and every video behind it keep their instant rules label and stay marked `queued` in the store (`deferRow`), and their screenshots are saved to `FrameStash` and freed from memory. They are not marked failed |
+| Labelled when Vera opens | When Vera comes to the foreground (`OnActivityEntersForeground` in the module), the service runs `recoverModelQueue`: videos waiting for the model are queued again from their stored text and labelled by Gemini Nano with the screenshots saved for them. Each video's screenshots are read from `FrameStash` only when the model reaches it (`Triage.pump`), so a long queue never holds them all in memory, and are deleted when the model is done with it |
 | A real failure | A failed call while Vera is in front, or a response not from the device, keeps the instant label and the row is marked `model_failed` |
 | Memory | AICore owns the model's memory and frees it itself. `unload` does nothing for Gemini Nano |
 | Switching to Rules | Videos waiting in the queue keep their instant label |
@@ -830,7 +830,7 @@ Anonymous sign-ins let anyone with the app create a user. Vera adds no rate limi
 
 | Data | Where it lives | How long |
 |---|---|---|
-| Screenshots | phone memory | seconds, deleted after labelling |
+| Screenshots | phone memory; while a video waits for Vera to open, Vera's private no-backup storage (`FrameStash`) | seconds, deleted after labelling; saved ones once labelled, on Delete captured data, or after 24 h at the latest |
 | Captions and OCR text | phone (`sukoon.db`) | 14 days |
 | Labels and daily totals | phone | kept |
 | Gemini Nano | Android (AICore), shared by every app on the phone. Not in Vera's storage | managed by Android |
@@ -885,7 +885,7 @@ The model queue and the list of recently seen reels live in memory, so each is b
 
 | Situation | What happens |
 |---|---|
-| Restart with videos waiting for the model | On start, and whenever Vera is opened (section 3.9), rows from the last 24 h still marked `queued` (at most 30, longest watched first) are queued again from their stored text |
+| Restart with videos waiting for the model | On start, and whenever Vera is opened (section 3.9), rows from the last 24 h still marked `queued` (at most 30, longest watched first) are queued again from their stored text and saved screenshots |
 | Restart while the model was on a video (`model_running`) | That video gets one more try (`model_retry`) |
 | The retry dies too | Marked `model_failed`; it keeps its instant label, so one bad video cannot crash the service in a loop |
 | Waiting longer than 24 h, no model, battery low, or dropped from a full queue | Keeps its instant label (`rules`) instead of waiting forever |

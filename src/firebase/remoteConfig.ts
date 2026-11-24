@@ -63,7 +63,7 @@ export function overridesFrom(values: RemoteValues): RemoteOverrides {
   if (Object.keys(thresholds).length > 0) out.nudgeThresholds = thresholds;
   const queue = int(values.model_queue_max, 0, 30);
   if (queue != null) out.modelQueueMax = queue;
-  const frames = int(values.model_frames, 1, 3);
+  const frames = int(values.model_frames, 1, 4);
   if (frames != null) out.modelFrames = frames;
   const preview = bool(values.nano_preview);
   if (preview != null) out.nanoPreview = preview;

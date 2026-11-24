@@ -24,8 +24,8 @@ object Triage {
       watchMinMs = p.getLong("watch_min_ms", 1_000L),
       modelMinMs = p.getLong("model_min_ms", 1_000L),
       queueMax = p.getInt("model_queue_max", 20).coerceIn(0, 30),
-      // Every video the model sees gets at least one screenshot and at most three.
-      frames = p.getInt("model_frames", 3).coerceIn(1, 3)
+      // Every video the model sees gets at least one screenshot and at most four (one 2x2 grid).
+      frames = p.getInt("model_frames", 4).coerceIn(1, 4)
     )
   }
 
@@ -166,7 +166,12 @@ object Triage {
     }
     val cfg = config(ctx)
     val startedAt = System.currentTimeMillis()
-    job.model.submitFlags(ctx, job.reel, cfg.frames) { outcome ->
+    // A video that waited for Vera to open has its screenshots in FrameStash, not in memory. They
+    // are read here, one video at a time (never the whole queue at once), and let go after the call.
+    val stashed = if (job.reel.frames.isEmpty() && job.model.seesImages(ctx)) FrameStash.load(ctx, job.id, cfg.frames) else emptyList()
+    val reel = if (stashed.isEmpty()) job.reel else job.reel.copy(frames = stashed)
+    job.model.submitFlags(ctx, reel, cfg.frames) { outcome ->
+      stashed.forEach { it.recycle() }
       if (outcome.deferred) {
         // Gemini Nano cannot run while another app is in front. This video and every one waiting
         // behind it keep their instant label and stay queued in the store; the text-only pass runs

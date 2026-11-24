@@ -37,8 +37,8 @@ export const config = {
   watchMinSeconds: num('watchMinSeconds', 1),
   modelMinSeconds: num('modelMinSeconds', 1),
   modelQueueMax: int('modelQueueMax', 20),
-  /** Screenshots per video for the model: at least 1, at most 3. */
-  modelFrames: Math.min(3, Math.max(1, int('modelFrames', 3))),
+  /** Screenshots per video for the model: at least 1, at most 4 (sent as one 2x2 grid). */
+  modelFrames: Math.min(4, Math.max(1, int('modelFrames', 4))),
   /** Gemini Nano 4 (AICore developer preview) when true, the stable Nano when false. */
   nanoPreview: bool('nanoPreview', true),
   /** True when the build was made with a google-services.json (app.config.ts). */

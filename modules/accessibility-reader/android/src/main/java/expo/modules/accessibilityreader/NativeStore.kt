@@ -552,6 +552,8 @@ class NativeStore private constructor(ctx: Context) :
 
   fun deleteAll() {
     RecentReels.clear(appContext)
+    // Screenshots saved for videos waiting for Gemini Nano (FrameStash) go with the rows.
+    FrameStash.clear(appContext)
     val db = writableDatabase
     db.delete("content_items", null, null)
     db.delete("daily_category_minutes", null, null)
