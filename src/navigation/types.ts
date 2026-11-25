@@ -1,5 +1,6 @@
 import { createNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
 
+import type { Entry } from '../agent/types';
 import type { BreakId } from '../breaks/catalog';
 import type { BreakTrigger } from '../db/breaks';
 import type { HabitAnswers } from '../plan/baseline';
@@ -42,6 +43,8 @@ export type RootParamList = {
   Breaks: { trigger?: BreakTrigger } | undefined;
   /** One break game, its round built fresh by the engine. */
   Break: { id: BreakId; trigger?: BreakTrigger };
+  /** Lumi's chat (src/screens/lumi), opened over any screen; [entry] shapes Lumi's first message. */
+  Lumi: { entry?: Entry } | undefined;
   /** One Quran verse full screen with its recitation (src/faith), by verse key such as "7:170". */
   Verse: { key: string };
   /** Temporary: compares the classifiers. */

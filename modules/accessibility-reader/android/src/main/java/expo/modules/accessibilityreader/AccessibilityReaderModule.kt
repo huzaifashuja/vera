@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.lang.ref.WeakReference
@@ -84,6 +85,15 @@ class AccessibilityReaderModule : Module() {
 
     AsyncFunction("getPackStatus") { _: String ->
       NanoModel.refresh(context)
+    }
+
+    // Lumi's private replies: Gemini Nano on the phone only (NanoChat). Rejects when Nano cannot run.
+    AsyncFunction("nanoGenerate") Coroutine { prompt: String, maxTokens: Int ->
+      NanoChat.generate(context, prompt, maxTokens)
+    }
+
+    AsyncFunction("nanoAvailable") {
+      NanoModel.refresh(context)["state"] == "ready"
     }
 
     // AICore decides the network; the Wi-Fi flag is kept for the old call shape.

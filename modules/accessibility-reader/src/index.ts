@@ -78,6 +78,9 @@ const AccessibilityReader = {
     AccessibilityReaderModule.getDailyAggregates(fromDay, toDay),
 
   getPackStatus: (pack: ModelPackId) => AccessibilityReaderModule.getPackStatus(pack),
+  /** Gemini Nano on the phone only (Lumi's private replies, src/agent/nanoPort.ts). */
+  nanoGenerate: (prompt: string, maxTokens: number) => AccessibilityReaderModule.nanoGenerate(prompt, maxTokens),
+  nanoAvailable: () => AccessibilityReaderModule.nanoAvailable(),
   downloadPack: (pack: ModelPackId, wifiOnly = true) => AccessibilityReaderModule.downloadPack(pack, wifiOnly),
   pausePack: (pack: ModelPackId) => AccessibilityReaderModule.pausePack(pack),
   deletePack: (pack: ModelPackId) => AccessibilityReaderModule.deletePack(pack),

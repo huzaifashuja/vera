@@ -7,6 +7,7 @@ import { syncHealth } from '../health';
 import { pushRecentActions } from '../sync/actions';
 import { pushRecentBreaks } from '../sync/breaks';
 import { DEFAULT_SETTINGS, loadSettings, saveSetting, type Settings } from '../db/settings';
+import { effectiveNudgesOff } from '../agent/tools/snooze';
 import { getDailyHealth } from '../db/health';
 import { recomputeStreak } from '../db/streak';
 import { boxLine } from '../faith/pick';
@@ -53,10 +54,12 @@ async function bedtimeForNative(s: Settings): Promise<number> {
 
 function pushNudgeConfig(s: Settings) {
   try {
-    void bedtimeForNative(s).then((bedtimeMin) =>
+    // A check-in snooze from Lumi (src/agent/tools/snooze.ts) adds to the off list until it ends,
+    // and every push after that (launch, each foreground) brings the check-ins back.
+    void Promise.all([bedtimeForNative(s), effectiveNudgesOff(s)]).then(([bedtimeMin, nudgesOff]) =>
       AccessibilityReader.setConfig({
         nudgesEnabled: s.nudgesEnabled,
-        nudgesOff: s.nudgesOff,
+        nudgesOff,
         reelDailyLimit: s.reelDailyLimit,
         reelWarnPercent: config.reelWarnPercent,
         screenTimeDailyLimit: s.screenTimeDailyLimit,

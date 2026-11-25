@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Sparkles, X } from 'lucide-react-native';
+import { MessageCircle, Sparkles, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -147,8 +147,23 @@ export default function BreakHubScreen({ embedded = false }: { embedded?: boolea
               </Reveal>
             ) : null}
 
+            {/* Not sure which break fits: Lumi's chat, which can also start one. */}
+            <Reveal index={3}>
+              <ListGroup>
+                <ListItem
+                  icon={MessageCircle}
+                  fg={color.primaryInk}
+                  bg={color.primarySoft}
+                  title={t.lumi.entry.talk}
+                  subtitle={t.lumi.entry.hubRow}
+                  onPress={() => navigationRef.navigate('Lumi', { entry: 'chat' })}
+                  chevron
+                />
+              </ListGroup>
+            </Reveal>
+
             {ctx.history.length ? (
-              <Reveal index={3} style={styles.section}>
+              <Reveal index={4} style={styles.section}>
                 <SectionHeader title={s.hub.recentTitle} />
                 <ListGroup>
                   {ctx.history.slice(0, 5).map((r) => {

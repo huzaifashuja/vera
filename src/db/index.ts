@@ -95,6 +95,19 @@ const MIGRATIONS = [
      json TEXT NOT NULL,
      saved_at INTEGER NOT NULL
    );`,
+  // 4: Lumi's conversation and the facts the user asked it to remember (src/agent/engine/store.ts).
+  // Phone only; cleared with everything else on log out and delete account.
+  `CREATE TABLE IF NOT EXISTS lumi_turns (
+     id TEXT PRIMARY KEY NOT NULL,
+     json TEXT NOT NULL,
+     ts INTEGER NOT NULL
+   );
+   CREATE INDEX IF NOT EXISTS lumi_turns_ts ON lumi_turns (ts);
+   CREATE TABLE IF NOT EXISTS lumi_memory (
+     id TEXT PRIMARY KEY NOT NULL,
+     text TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   );`,
 ];
 
 async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -154,5 +167,7 @@ export async function clearAllData(): Promise<void> {
     DELETE FROM kv;
     DELETE FROM plans;
     DELETE FROM break_sessions;
+    DELETE FROM lumi_turns;
+    DELETE FROM lumi_memory;
   `);
 }

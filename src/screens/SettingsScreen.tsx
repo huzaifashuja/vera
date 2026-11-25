@@ -30,6 +30,7 @@ import { MIN_PASSWORD, passwordError } from '../auth/validate';
 import { config } from '../config';
 import { clearAllData } from '../db';
 import { FaithSettings } from '../faith/ui/FaithSettings';
+import { LumiSettings } from './lumi/LumiSettings';
 import { HEALTH_TYPES, requestTypes, syncHealth, type HealthType } from '../health';
 import { t } from '../i18n';
 import { navigationRef, resetTo } from '../navigation/types';
@@ -393,6 +394,11 @@ export default function SettingsScreen() {
       {/* The opt-in daily Quran verse and its attribution (src/faith). */}
       <Reveal index={6} style={styles.group}>
         <FaithSettings />
+      </Reveal>
+
+      {/* Lumi: open a chat, what Lumi remembers, clear the conversation (src/screens/lumi). */}
+      <Reveal index={6}>
+        <LumiSettings />
       </Reveal>
 
       {config.cloudConfigured ? (

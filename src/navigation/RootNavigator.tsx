@@ -13,6 +13,7 @@ import CaptureScreen from '../screens/CaptureScreen';
 import BreakHubScreen from '../screens/breaks/BreakHubScreen';
 import BreakScreen from '../screens/breaks/BreakScreen';
 import VerseScreen from '../screens/VerseScreen';
+import LumiScreen from '../screens/lumi/LumiScreen';
 import EditGoalsScreen from '../screens/EditGoalsScreen';
 import EvalsScreen from '../screens/EvalsScreen';
 import FaithScreen from '../screens/setup/FaithScreen';
@@ -157,6 +158,11 @@ export function RootNavigator({ initial }: { initial: 'Auth' | 'Setup' | 'Tabs' 
       <Root.Screen name="Breaks" component={BreakHubScreen} options={{ animation: 'slide_from_bottom' }} />
       <Root.Screen name="Break" component={BreakScreen} options={{ animation: 'fade' }} />
       <Root.Screen name="Verse" component={VerseScreen} options={{ animation: 'fade' }} />
+      <Root.Screen
+        name="Lumi"
+        component={LumiScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: color.paper } }}
+      />
       <Root.Screen
         name="Evals"
         component={EvalsScreen}

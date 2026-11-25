@@ -2,6 +2,8 @@ package expo.modules.accessibilityreader
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -141,10 +143,29 @@ object BrainrotBox {
       // Lumi's break hub, where Lumi suggests a short break; home screen if the app cannot open.
       if (!Lumi.openBreaks(ctx, "box")) onHome()
     }
+    // Lumi's chat, opened with the check-in as its context (App.tsx linking, Lumi: 'lumi').
+    val talk = v.button("Talk to Lumi", primary = false) {
+      Diagnostics.log("brainrot box: talk to Lumi")
+      onClose()
+      if (!openLumi(ctx, "checkin_brainrot")) onHome()
+    }
     val keepWatching = v.button("Keep watching", primary = false) {
       Diagnostics.log("brainrot box: keep watching")
       onClose()
     }
-    return v.card(listOfNotNull(mascot, title, level, limitLine, verse, why, source, extra, takeBreak, keepWatching))
+    return v.card(listOfNotNull(mascot, title, level, limitLine, verse, why, source, extra, takeBreak, talk, keepWatching))
+  }
+
+  /** vera://lumi?entry=... opens Lumi's chat in Vera. False when it could not open. */
+  fun openLumi(ctx: Context, entry: String): Boolean = try {
+    ctx.startActivity(
+      Intent(Intent.ACTION_VIEW, Uri.parse("vera://lumi?entry=$entry"))
+        .setPackage(ctx.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    )
+    true
+  } catch (e: Exception) {
+    Diagnostics.log("check-in box: could not open Lumi: ${e.message}")
+    false
   }
 }

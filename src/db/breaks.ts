@@ -3,7 +3,8 @@ import type { BreakRecord } from '../breaks/engine';
 import { getDb, serialTransaction } from './index';
 
 /** What opened the break: the brainrot box, a Lumi notification, or the user from Today. */
-export type BreakTrigger = 'box' | 'notification' | 'today' | 'tab';
+/** Where a break was started from; 'lumi' is a break card in Lumi's chat. */
+export type BreakTrigger = 'box' | 'notification' | 'today' | 'tab' | 'lumi';
 
 /** Stores one break, finished or not. Saved to the account by src/sync/breaks.ts. */
 export async function recordBreak(r: BreakRecord & { trigger?: BreakTrigger }): Promise<void> {

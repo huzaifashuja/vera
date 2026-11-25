@@ -156,10 +156,15 @@ object LyingBox {
       // Breathe directly, not a game; the break hub if that link fails, else the home screen.
       if (!openBreathe(ctx) && !Lumi.openBreaks(ctx, "box")) onHome()
     }
+    val talk = v.button("Talk to Lumi", primary = false) {
+      Diagnostics.log("lying box ($window): talk to Lumi")
+      onClose()
+      if (!BrainrotBox.openLumi(ctx, "checkin_lying")) onHome()
+    }
     val keepWatching = v.button("Keep watching", primary = false) {
       Diagnostics.log("lying box ($window): keep watching")
       onClose()
     }
-    return v.card(listOfNotNull(mascot, title, level, limitText, why, source, extra, windDown, keepWatching))
+    return v.card(listOfNotNull(mascot, title, level, limitText, why, source, extra, windDown, talk, keepWatching))
   }
 }

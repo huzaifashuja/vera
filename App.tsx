@@ -27,11 +27,12 @@ import { ErrorBoundary } from './src/ui/ErrorBoundary';
 
 /**
  * vera:// links. The brainrot box and Lumi's notifications open vera://breaks?trigger=box
- * (or notification) to land on the break hub. Every other screen keeps its normal navigation.
+ * (or notification) to land on the break hub; the check-in boxes' Talk to Lumi opens
+ * vera://lumi?entry=checkin_brainrot (or checkin_lying). Every other screen keeps its normal navigation.
  */
 const linking = {
   prefixes: ['vera://'],
-  config: { screens: { Breaks: 'breaks', Break: 'break/:id', Verse: 'verse/:key' } },
+  config: { screens: { Breaks: 'breaks', Break: 'break/:id', Verse: 'verse/:key', Lumi: 'lumi' } },
 };
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});

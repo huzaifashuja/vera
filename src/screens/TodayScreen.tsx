@@ -10,6 +10,7 @@ import {
   Clock,
   Repeat,
   Footprints,
+  MessageCircle,
   Moon,
   Smartphone,
   Sparkles,
@@ -26,6 +27,7 @@ import type { DayMeasures } from '../plan/dayMetrics';
 import { DIRECTION } from '../plan/targets';
 import { recomputeStreak } from '../db/streak';
 import { t } from '../i18n';
+import { navigationRef } from '../navigation/types';
 import { dayKey } from '../streak/dayKey';
 import { rescheduleNotifications } from '../streak/notifications';
 import { buildStrip, type StreakState, type StripDay } from '../streak/streakEngine';
@@ -226,6 +228,7 @@ export default function TodayScreen() {
           reelLimit={settings.reelDailyLimit}
           brainrotLimit={limitValue(settings, 'brainrot_minutes')}
           onFeed={() => navigation.navigate('Feed' as never)}
+          onTalk={() => navigationRef.navigate('Lumi', { entry: 'today' })}
         />
       )}
     </Screen>
@@ -254,6 +257,7 @@ function Ready({
   reelLimit,
   brainrotLimit,
   onFeed,
+  onTalk,
   goals,
 }: {
   data: Loaded;
@@ -266,6 +270,7 @@ function Ready({
   reelLimit: number;
   brainrotLimit: number;
   onFeed: () => void;
+  onTalk: () => void;
   goals: GoalKey[];
 }) {
   const { state, strip, progress, actions, note, screenMin, steps, stepsNotShared, reels, measures, rot } = data;
@@ -327,9 +332,27 @@ function Ready({
             pose={tipPose}
             tone={paused || restored != null ? 'accent' : 'surface'}
             bob={!paused && restored == null && !!milestone}
+            onPress={onTalk}
+            actionLabel={t.lumi.entry.talk}
+            accessibilityHint={t.lumi.entry.todayHint}
           />
         </Reveal>
-      ) : null}
+      ) : (
+        // Nothing to say right now: the chat is still one tap away.
+        <Reveal index={1}>
+          <ListGroup>
+            <ListItem
+              icon={MessageCircle}
+              fg={color.primaryInk}
+              bg={color.primarySoft}
+              title={t.lumi.entry.talk}
+              subtitle={t.lumi.entry.todayRow}
+              onPress={onTalk}
+              chevron
+            />
+          </ListGroup>
+        </Reveal>
+      )}
 
       {/* The opt-in daily verse (src/faith); nothing renders unless the user chose it. */}
       <VerseToday

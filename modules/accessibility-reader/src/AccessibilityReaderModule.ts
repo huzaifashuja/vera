@@ -42,6 +42,10 @@ declare class AccessibilityReaderModule extends NativeModule<AccessibilityReader
 
   // On-device model
   getPackStatus(pack: ModelPackId): Promise<ModelStatus>;
+  /** Gemini Nano on the phone only (Lumi's private replies). Rejects when Nano cannot run. */
+  nanoGenerate(prompt: string, maxTokens: number): Promise<string>;
+  /** True when this phone's Gemini Nano is downloaded and ready. */
+  nanoAvailable(): Promise<boolean>;
   downloadPack(pack: ModelPackId, wifiOnly: boolean): Promise<void>;
   pausePack(pack: ModelPackId): Promise<void>;
   deletePack(pack: ModelPackId): Promise<void>;
