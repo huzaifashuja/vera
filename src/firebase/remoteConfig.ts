@@ -11,7 +11,8 @@ import { config } from '../config';
  *   nudges_enabled, nudge_max_per_day, nudge_cooldown_min,
  *   nudge_low_mood_min, nudge_rage_bait_min, nudge_doom_news_min, nudge_comparison_min,
  *   nudge_distress_videos, nudge_long_session_min, nudge_late_night_min,
- *   model_queue_max, model_frames, nano_preview, gemini_model
+ *   model_queue_max, model_frames, nano_preview, gemini_model,
+ *   sort_every_videos, sort_max_per_day, sort_notice_min
  *
  * The brainrot limit is not here: the daily plan sets it per user.
  */
@@ -25,6 +26,9 @@ export type RemoteOverrides = {
   modelQueueMax?: number;
   modelFrames?: number;
   nanoPreview?: boolean;
+  sortEveryVideos?: number;
+  sortMaxPerDay?: number;
+  sortNoticeMin?: number;
   geminiModel?: string;
 };
 
@@ -67,6 +71,12 @@ export function overridesFrom(values: RemoteValues): RemoteOverrides {
   if (frames != null) out.modelFrames = frames;
   const preview = bool(values.nano_preview);
   if (preview != null) out.nanoPreview = preview;
+  const every = int(values.sort_every_videos, 0, 500);
+  if (every != null) out.sortEveryVideos = every;
+  const perDay = int(values.sort_max_per_day, 0, 20);
+  if (perDay != null) out.sortMaxPerDay = perDay;
+  const notice = int(values.sort_notice_min, 0, 500);
+  if (notice != null) out.sortNoticeMin = notice;
   const model = values.gemini_model?.trim();
   if (model && /^gemini-[a-z0-9.-]+$/.test(model)) out.geminiModel = model;
   return out;

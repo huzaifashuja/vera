@@ -502,6 +502,13 @@ class NativeStore private constructor(ctx: Context) :
   /** A video still waiting for (or cut off during) its model call, rebuilt from its row. */
   class Pending(val id: Long, val reel: FinishedReel, val stored: RuleClassifier.Result, val wasRunning: Boolean)
 
+  /** Videos from [sinceMs] on still waiting for Gemini Nano (queued or being labelled). */
+  fun countWaiting(sinceMs: Long): Int =
+    readableDatabase.rawQuery(
+      "SELECT COUNT(*) FROM content_items WHERE triage IN ('queued', 'model_running', 'model_retry') AND start_ts >= ?",
+      arrayOf(sinceMs.toString())
+    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
   /** Moves a waiting row to [state]. Rows already labelled are left alone. */
   fun setPendingState(id: Long, state: String) {
     writableDatabase.execSQL(

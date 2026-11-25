@@ -42,7 +42,7 @@ type Props = {
 };
 
 /**
- * The streak card: Deep Charcoal with a forest glow, the count, today's ring, the last 7 days, the
+ * The streak card: Midnight Navy with a sage glow, the count, today's ring, the last 7 days, the
  * freezes held and an info button that explains the streak (StreakInfoSheet).
  */
 export function StreakHero({ state, strip, done, total, progress: days = {} }: Props) {

@@ -59,6 +59,28 @@ class EvalReceiver : BroadcastReceiver() {
       Diagnostics.log("debug lying $window box: ${if (ok) "shown" else "service not running"}")
       return
     }
+    //   --es mode sort --es kind checkpoint|session|brainrot|night|winddown
+    //                                      opens the sorting screen now (layout check, no guards)
+    if (mode == "sort") {
+      val kind = intent.getStringExtra("kind") ?: "checkpoint"
+      // --ez demo true: the progress plays a made-up run of 12 videos (layout check only).
+      if (intent.getBooleanExtra("demo", false)) SortProgress.demoNext = 12
+      val ok = when (kind) {
+        "brainrot" -> SortActivity.open(ctx, SortActivity.MODE_BRAINROT, 10, 10)
+        "night" -> SortActivity.open(ctx, SortActivity.MODE_LYING, 20, 20, LyingWindows.NIGHT)
+        "winddown" -> SortActivity.open(ctx, SortActivity.MODE_LYING, 15, 15, LyingWindows.WINDDOWN)
+        "session" -> SortActivity.open(ctx, SortActivity.MODE_SESSION)
+        else -> SortActivity.open(ctx, SortActivity.MODE_CHECKPOINT, count = 20)
+      }
+      Diagnostics.log("debug sort $kind: ${if (ok) "opened" else "failed"}")
+      return
+    }
+    //   --es mode sort_notice              posts the after-session notification (layout check)
+    if (mode == "sort_notice") {
+      SortNotice.debugNotify(ctx, 12)
+      Diagnostics.log("debug sort notice posted")
+      return
+    }
     if (mode == "brainrot_limit") {
       val min = intent.getFloatExtra("min", 10f)
       ServicePrefs.prefs(ctx).edit().putFloat("nudge_min_brainrot", min).commit()

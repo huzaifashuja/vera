@@ -46,15 +46,9 @@ object LyingBox {
   private const val NIGHT_SOURCE = "Kheirinejad and others, Personal and Ubiquitous Computing 2022."
   private const val WINDDOWN_WHY = "A few calm minutes before bed can make settling down easier. Keep watching is fine too."
 
-  // Vera palette, as in src/theme.ts.
-  private const val INK = 0xFF152920.toInt() // Deep Charcoal
-  private const val INK2 = 0xFF2B4036.toInt()
-  private const val MUTED = 0xFF4A5D54.toInt() // Muted Pine
-  private const val SURFACE = 0xFFFFFFFF.toInt()
-  private const val PRIMARY = 0xFF1B4332.toInt() // Deep Forest Green
-  private const val PRIMARY_INK = 0xFF1B4332.toInt()
-  private const val ON_PRIMARY = 0xFFF9FBF9.toInt() // Pure Linen
-  private const val SCRIM = 0xB3152920.toInt()
+  private const val INK2 = BoxViews.INK2
+  private const val MUTED = BoxViews.MUTED
+  private const val PRIMARY_INK = BoxViews.PRIMARY_INK
 
   private val main = Handler(Looper.getMainLooper())
   private var shown: View? = null
@@ -71,6 +65,10 @@ object LyingBox {
     main.post {
       if (shown != null) {
         BoxGate.release(window)
+        return@post
+      }
+      if (SortActivity.hostsBoxes() && SortActivity.open(service, SortActivity.MODE_LYING, minutes, limit, window)) {
+        Diagnostics.log("lying box ($window) shown as sorting screen at $minutes of $limit min")
         return@post
       }
       try {
@@ -96,6 +94,7 @@ object LyingBox {
 
   /** Closes the box, for example when the user leaves the feed or the service stops. */
   fun hide(ctx: Context) {
+    SortActivity.dismiss()
     main.post {
       val v = shown ?: return@post
       shown = null
@@ -122,48 +121,6 @@ object LyingBox {
   }
 
   private fun build(service: AccessibilityService, window: String, minutes: Int, limit: Int): View {
-    val night = window == LyingWindows.NIGHT
-    val d = service.resources.displayMetrics.density
-    fun dp(v: Int) = (v * d).toInt()
-    fun label(text: String, sizeSp: Float, color: Int, bold: Boolean = false, serif: Boolean = false) =
-      TextView(service).apply {
-        this.text = text
-        setTextColor(color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        typeface = Typeface.create(if (serif) Typeface.SERIF else Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
-        setLineSpacing(0f, 1.25f)
-      }
-
-    val mascot = ImageView(service).apply {
-      // Sleepy Lumi, round with a sage ring like the avatar in the app.
-      setImageBitmap(Lumi.face(service, R.drawable.mascot_sleepy))
-      scaleType = ImageView.ScaleType.FIT_CENTER
-      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-    val title = label(title(window), 22f, INK, bold = true, serif = true).apply {
-      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) isAccessibilityHeading = true
-    }
-    val level = label(body(window, minutes), 16f, INK2)
-    val limitText = label(limitLine(window, limit), 14f, MUTED)
-    val why = label(if (night) NIGHT_WHY else WINDDOWN_WHY, 14f, INK2)
-    val source = if (night) label(NIGHT_SOURCE, 12f, MUTED) else null
-
-    fun button(text: String, primary: Boolean, onClick: () -> Unit) = Button(service).apply {
-      this.text = text
-      isAllCaps = false
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-      typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-      setTextColor(if (primary) ON_PRIMARY else PRIMARY_INK)
-      minHeight = dp(48)
-      minimumHeight = dp(48)
-      stateListAnimator = null
-      background = GradientDrawable().apply {
-        cornerRadius = dp(24).toFloat()
-        if (primary) setColor(PRIMARY) else setColor(0)
-      }
-      setOnClickListener { onClick() }
-    }
-
     lateinit var root: FrameLayout
     val close = {
       if (shown === root) {
@@ -176,49 +133,33 @@ object LyingBox {
       } catch (_: Exception) {
       }
     }
-    val windDown = button("Wind down", primary = true) {
-      Diagnostics.log("lying box ($window): wind down")
-      close()
-      // Breathe directly, not a game; the break hub if that link fails, else the home screen.
-      if (!openBreathe(service) && !Lumi.openBreaks(service, "box")) {
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-      }
-    }
-    val keepWatching = button("Keep watching", primary = false) {
-      Diagnostics.log("lying box ($window): keep watching")
-      close()
-    }
-
-    val card = LinearLayout(service).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(24), dp(24), dp(24), dp(16))
-      background = GradientDrawable().apply {
-        cornerRadius = dp(24).toFloat()
-        setColor(SURFACE)
-      }
-      elevation = dp(8).toFloat()
-      fun gap(v: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(v) }
-      addView(mascot, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-      addView(title, gap(12))
-      addView(level, gap(8))
-      addView(limitText, gap(4))
-      addView(why, gap(16))
-      source?.let { addView(it, gap(6)) }
-      addView(windDown, gap(20))
-      addView(keepWatching, gap(4))
-    }
-
-    root = FrameLayout(service).apply {
-      setBackgroundColor(SCRIM)
-      isClickable = true // the feed behind waits for a choice
-      addView(
-        card,
-        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
-          leftMargin = dp(24)
-          rightMargin = dp(24)
-        }
-      )
-    }
+    val card = card(service, window, minutes, limit, onClose = close, onHome = {
+      service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+    })
+    root = BoxViews.scrim(service, card)
     return root
+  }
+
+  /** The box's card, for the overlay above or for SortActivity (see BrainrotBox.card). */
+  fun card(ctx: Context, window: String, minutes: Int, limit: Int, onClose: () -> Unit, onHome: () -> Unit, extra: View? = null): View {
+    val night = window == LyingWindows.NIGHT
+    val v = BoxViews(ctx)
+    val mascot = v.mascot(R.drawable.mascot_sleepy)
+    val title = v.title(title(window))
+    val level = v.label(body(window, minutes), 16f, INK2)
+    val limitText = v.label(limitLine(window, limit), 14f, MUTED)
+    val why = v.label(if (night) NIGHT_WHY else WINDDOWN_WHY, 14f, INK2)
+    val source = if (night) v.label(NIGHT_SOURCE, 12f, MUTED) else null
+    val windDown = v.button("Wind down", primary = true) {
+      Diagnostics.log("lying box ($window): wind down")
+      onClose()
+      // Breathe directly, not a game; the break hub if that link fails, else the home screen.
+      if (!openBreathe(ctx) && !Lumi.openBreaks(ctx, "box")) onHome()
+    }
+    val keepWatching = v.button("Keep watching", primary = false) {
+      Diagnostics.log("lying box ($window): keep watching")
+      onClose()
+    }
+    return v.card(listOfNotNull(mascot, title, level, limitText, why, source, extra, windDown, keepWatching))
   }
 }

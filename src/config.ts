@@ -41,6 +41,11 @@ export const config = {
   modelFrames: Math.min(4, Math.max(1, int('modelFrames', 4))),
   /** Gemini Nano 4 (AICore developer preview) when true, the stable Nano when false. */
   nanoPreview: bool('nanoPreview', true),
+  /** The sorting screen (SortActivity): checkpoint after this many waiting videos, a few a day. */
+  sortEveryVideos: Math.max(0, int('sortEveryVideos', 20)),
+  sortMaxPerDay: Math.max(0, int('sortMaxPerDay', 3)),
+  /** After a session, the sorting notification when at least this many videos wait. */
+  sortNoticeMin: Math.max(0, int('sortNoticeMin', 5)),
   /** True when the build was made with a google-services.json (app.config.ts). */
   firebaseConfigured: bool('firebaseConfigured', false),
   /** Use the App Check debug provider (a sideloaded release build, e.g. for judges). */

@@ -33,6 +33,19 @@
         android:resource="@xml/accessibility_service_config" />
     </service>
 
+    <!-- The see-through sorting screen over the video app (SortActivity): Gemini Nano only runs
+         for the app on top, so check-ins and the sorting checkpoint open here. Own task with no
+         affinity, so closing it returns to the video app; never in recents. -->
+    <activity
+      android:name="expo.modules.accessibilityreader.SortActivity"
+      android:exported="false"
+      android:theme="@style/Vera.SortScreen"
+      android:taskAffinity=""
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:launchMode="singleTask"
+      android:screenOrientation="portrait" />
+
     <receiver
       android:name="expo.modules.accessibilityreader.ControlReceiver"
       android:exported="false" />

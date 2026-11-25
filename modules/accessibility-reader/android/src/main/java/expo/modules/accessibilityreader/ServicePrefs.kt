@@ -42,6 +42,10 @@ object ServicePrefs {
     (values["modelFrames"] as? Number)?.let { e.putInt("model_frames", it.toInt()) }
     // Gemini Nano 4 (AICore developer preview) or the stable Nano (NanoModel.option).
     (values["nanoPreview"] as? Boolean)?.let { e.putBoolean("nano_preview", it) }
+    // The sorting screen (SortActivity, SortNotice).
+    (values["sortEveryVideos"] as? Number)?.let { e.putInt("sort_every_videos", it.toInt()) }
+    (values["sortMaxPerDay"] as? Number)?.let { e.putInt("sort_max_per_day", it.toInt()) }
+    (values["sortNoticeMin"] as? Number)?.let { e.putInt("sort_notice_min", it.toInt()) }
     // Older builds stored links, tokens and settings for models the app no longer uses: clear them.
     e.remove("gemma_download_token").remove("smolvlm_lm_url").remove("smolvlm_mmproj_url")
       .remove("model_url").remove("cloud_url").remove("cloud_anon_key").remove("cloud_access_token")

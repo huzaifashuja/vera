@@ -101,6 +101,9 @@ object Triage {
 
   @Volatile private var running = false
 
+  /** Set by the service: called when the queue empties, to fetch the next stored batch. */
+  @Volatile var onDrained: (() -> Unit)? = null
+
   /**
    * Queues a video for the model. [onStart] runs when the model starts on it; [onDone] gets the
    * refined result, or null when it was dropped from a full queue or no model is available.
@@ -223,6 +226,7 @@ object Triage {
         )
       )
       job.onDone(result)
+      SortProgress.onLabelled(result)
       val drained = synchronized(queue) {
         running = false
         runningId = null
@@ -232,6 +236,11 @@ object Triage {
       if (drained) {
         Diagnostics.log("model queue empty: unloading ${job.model.id}")
         job.model.unload()
+        // While Vera is on top (the sorting screen or the app), the next batch waiting in the store.
+        try {
+          onDrained?.invoke()
+        } catch (_: Exception) {
+        }
       }
       pump(ctx)
     }

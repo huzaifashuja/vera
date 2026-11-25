@@ -42,15 +42,9 @@ object BrainrotBox {
       "with weaker attention."
   private const val SOURCE = "Chiossi and others, CHI 2023. Nguyen and others, Psychological Bulletin 2025."
 
-  // Vera palette, as in src/theme.ts.
-  private const val INK = 0xFF152920.toInt() // Deep Charcoal
-  private const val INK2 = 0xFF2B4036.toInt()
-  private const val MUTED = 0xFF4A5D54.toInt() // Muted Pine
-  private const val SURFACE = 0xFFFFFFFF.toInt()
-  private const val PRIMARY = 0xFF1B4332.toInt() // Deep Forest Green
-  private const val PRIMARY_INK = 0xFF1B4332.toInt()
-  private const val ON_PRIMARY = 0xFFF9FBF9.toInt() // Pure Linen
-  private const val SCRIM = 0xB3152920.toInt()
+  private const val INK2 = BoxViews.INK2
+  private const val MUTED = BoxViews.MUTED
+  private const val PRIMARY_INK = BoxViews.PRIMARY_INK
 
   private val main = Handler(Looper.getMainLooper())
   private var shown: View? = null
@@ -66,6 +60,11 @@ object BrainrotBox {
     main.post {
       if (shown != null) {
         BoxGate.release("brainrot")
+        return@post
+      }
+      // With Gemini Nano: the same card on a see-through Vera screen, so Nano sorts meanwhile.
+      if (SortActivity.hostsBoxes() && SortActivity.open(service, SortActivity.MODE_BRAINROT, minutes, limit)) {
+        Diagnostics.log("brainrot box shown as sorting screen at $minutes of $limit min")
         return@post
       }
       try {
@@ -90,6 +89,7 @@ object BrainrotBox {
 
   /** Closes the box, for example when the service stops. */
   fun hide(ctx: Context) {
+    SortActivity.dismiss()
     main.post {
       val v = shown ?: return@post
       shown = null
@@ -102,50 +102,6 @@ object BrainrotBox {
   }
 
   private fun build(service: AccessibilityService, minutes: Int, limit: Int): View {
-    val d = service.resources.displayMetrics.density
-    fun dp(v: Int) = (v * d).toInt()
-    fun label(text: String, sizeSp: Float, color: Int, bold: Boolean = false, serif: Boolean = false) =
-      TextView(service).apply {
-        this.text = text
-        setTextColor(color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        typeface = Typeface.create(if (serif) Typeface.SERIF else Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
-        setLineSpacing(0f, 1.25f)
-      }
-
-    val mascot = ImageView(service).apply {
-      // Round, with a sage ring, like Lumi's avatar in the app.
-      setImageBitmap(Lumi.face(service, R.drawable.mascot_bored))
-      scaleType = ImageView.ScaleType.FIT_CENTER
-      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-    val title = label(TITLE, 22f, INK, bold = true, serif = true).apply {
-      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) isAccessibilityHeading = true
-    }
-    val level = label(body(minutes), 16f, INK2)
-    val limitLine = label("Your limit is $limit minutes per session.", 14f, MUTED)
-    // Only for users who chose the daily Quran verse: the time-and-attention verse in English and its
-    // reference, exactly as JS sent it (src/faith). Null when off, so the box is unchanged.
-    val verse = ServicePrefs.faithVerseLine(service)?.let { label(it, 14f, PRIMARY_INK, serif = true) }
-    val why = label(WHY, 14f, INK2)
-    val source = label(SOURCE, 12f, MUTED)
-
-    fun button(text: String, primary: Boolean, onClick: () -> Unit) = Button(service).apply {
-      this.text = text
-      isAllCaps = false
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-      typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-      setTextColor(if (primary) ON_PRIMARY else PRIMARY_INK)
-      minHeight = dp(48)
-      minimumHeight = dp(48)
-      stateListAnimator = null
-      background = GradientDrawable().apply {
-        cornerRadius = dp(24).toFloat()
-        if (primary) setColor(PRIMARY) else setColor(0)
-      }
-      setOnClickListener { onClick() }
-    }
-
     lateinit var root: FrameLayout
     val close = {
       if (shown === root) shown = null
@@ -156,48 +112,39 @@ object BrainrotBox {
       } catch (_: Exception) {
       }
     }
-    val takeBreak = button("Take a break", primary = true) {
-      Diagnostics.log("brainrot box: take a break")
-      close()
-      // Lumi's break hub, where Lumi suggests a short break; home screen if the app cannot open.
-      if (!Lumi.openBreaks(service, "box")) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-    }
-    val keepWatching = button("Keep watching", primary = false) {
-      Diagnostics.log("brainrot box: keep watching")
-      close()
-    }
-
-    val card = LinearLayout(service).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(24), dp(24), dp(24), dp(16))
-      background = GradientDrawable().apply {
-        cornerRadius = dp(24).toFloat()
-        setColor(SURFACE)
-      }
-      elevation = dp(8).toFloat()
-      fun gap(v: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(v) }
-      addView(mascot, LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-      addView(title, gap(12))
-      addView(level, gap(8))
-      addView(limitLine, gap(4))
-      verse?.let { addView(it, gap(12)) }
-      addView(why, gap(16))
-      addView(source, gap(6))
-      addView(takeBreak, gap(20))
-      addView(keepWatching, gap(4))
-    }
-
-    root = FrameLayout(service).apply {
-      setBackgroundColor(SCRIM)
-      isClickable = true // the feed behind waits for a choice
-      addView(
-        card,
-        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
-          leftMargin = dp(24)
-          rightMargin = dp(24)
-        }
-      )
-    }
+    val card = card(service, minutes, limit, onClose = close, onHome = {
+      service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+    })
+    root = BoxViews.scrim(service, card)
     return root
+  }
+
+  /**
+   * The box's card, for the overlay above or for SortActivity (the same card on a see-through
+   * Vera screen, so Gemini Nano can sort the waiting videos while it is open). [extra] goes above
+   * the buttons; [onClose] closes whichever host shows it.
+   */
+  fun card(ctx: Context, minutes: Int, limit: Int, onClose: () -> Unit, onHome: () -> Unit, extra: View? = null): View {
+    val v = BoxViews(ctx)
+    val mascot = v.mascot(R.drawable.mascot_bored)
+    val title = v.title(TITLE)
+    val level = v.label(body(minutes), 16f, INK2)
+    val limitLine = v.label("Your limit is $limit minutes per session.", 14f, MUTED)
+    // Only for users who chose the daily Quran verse: the time-and-attention verse in English and its
+    // reference, exactly as JS sent it (src/faith). Null when off, so the box is unchanged.
+    val verse = ServicePrefs.faithVerseLine(ctx)?.let { v.label(it, 14f, PRIMARY_INK, serif = true) }
+    val why = v.label(WHY, 14f, INK2)
+    val source = v.label(SOURCE, 12f, MUTED)
+    val takeBreak = v.button("Take a break", primary = true) {
+      Diagnostics.log("brainrot box: take a break")
+      onClose()
+      // Lumi's break hub, where Lumi suggests a short break; home screen if the app cannot open.
+      if (!Lumi.openBreaks(ctx, "box")) onHome()
+    }
+    val keepWatching = v.button("Keep watching", primary = false) {
+      Diagnostics.log("brainrot box: keep watching")
+      onClose()
+    }
+    return v.card(listOfNotNull(mascot, title, level, limitLine, verse, why, source, extra, takeBreak, keepWatching))
   }
 }

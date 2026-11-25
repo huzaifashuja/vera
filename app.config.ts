@@ -32,6 +32,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     modelQueueMax: env('MODEL_QUEUE_MAX', '20'),
     modelFrames: env('MODEL_FRAMES', '4'),
     nanoPreview: env('NANO_PREVIEW', 'true'),
+    sortEveryVideos: env('SORT_EVERY_VIDEOS', '20'),
+    sortMaxPerDay: env('SORT_MAX_PER_DAY', '3'),
+    sortNoticeMin: env('SORT_NOTICE_MIN', '5'),
     // Accounts and data need Firebase: true when ./google-services.json was supplied for this build.
     firebaseConfigured: existsSync(join(__dirname, 'google-services.json')) ? 'true' : 'false',
     appCheckDebug: env('APP_CHECK_DEBUG', 'false'),

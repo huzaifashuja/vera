@@ -32,8 +32,8 @@ export function Aurora({
     <Svg style={StyleSheet.absoluteFill} width={width} height={height} pointerEvents="none">
       <Defs>
         <RadialGradient id={`${id}B`} cx={width * 0.95} cy={height * 0.02} rx={width * 0.85} ry={height * 0.95} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={color.primary} stopOpacity={night ? 0.5 : 0.35} />
-          <Stop offset="1" stopColor={color.primary} stopOpacity={0} />
+          <Stop offset="0" stopColor={night ? color.nightGlow : color.primary} stopOpacity={night ? 0.55 : 0.35} />
+          <Stop offset="1" stopColor={night ? color.nightGlow : color.primary} stopOpacity={0} />
         </RadialGradient>
         <RadialGradient id={`${id}R`} cx={width * 0.02} cy={height * 0.98} rx={width * 0.8} ry={height * 0.8} gradientUnits="userSpaceOnUse">
           <Stop offset="0" stopColor={color.accent} stopOpacity={night ? 0.38 : 0.4} />

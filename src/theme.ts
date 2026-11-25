@@ -7,7 +7,7 @@
  * charcoal. On the dark hero surface the primary turns to its light glow (sage mint), since forest
  * on charcoal would not read.
  * Contrast on paper: ink 14.7:1, muted 6.8:1, primaryInk 10.7:1, accentInk 4.8:1; linen on primary 10.7:1;
- * sage glow on night 7.8:1. Feed lens fills are 4.8:1 or more on white.
+ * sage glow on night 8.1:1. Feed lens fills are 4.8:1 or more on white.
  */
 export const color = {
   paper: '#F9FBF9', // Pure Linen: app background
@@ -37,12 +37,14 @@ export const color = {
   primaryGlow: '#8FC4AC', // light sage: the primary on dark surfaces, and the light end of its gradient
   sage: '#52796F', // Nordic Sage: secondary actions, category badges
 
-  // Hero surface (Deep Charcoal)
-  night: '#152920',
-  night2: '#1F3A2D',
+  // Hero surface (Midnight Navy): the one dark card per screen, lit by sage and coral light.
+  // Linen on night 15.3:1, onNightMuted 8.8:1, sage glow 8.1:1, coral 5.2:1.
+  night: '#1A2233',
+  night2: '#263148',
   nightLine: 'rgba(249, 251, 249, 0.14)',
+  nightGlow: '#52796F', // Nordic Sage: the soft light in the hero's top corner
   onNight: '#F9FBF9',
-  onNightMuted: '#B7CBC1',
+  onNightMuted: '#B8C1D1',
 
   // Goal accents (fills and icons), each with a soft tint for its badge
   movement: '#52796F',

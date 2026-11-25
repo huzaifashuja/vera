@@ -207,6 +207,11 @@ export type ModelState =
 export type NativeConfig = {
   /** Gemini Nano 4 (AICore developer preview, the default) or the stable Nano. */
   nanoPreview?: boolean;
+  /** The sorting screen: checkpoint after this many waiting videos (0 = never), at most sortMaxPerDay a day. */
+  sortEveryVideos?: number;
+  sortMaxPerDay?: number;
+  /** After a session, the sorting notification when at least this many videos wait (0 = never). */
+  sortNoticeMin?: number;
   /** Triage: skimmed below this many seconds (never sent to the model). */
   watchMinSeconds?: number;
   /** Only videos watched at least this long, with no clear signal, go to the model. */

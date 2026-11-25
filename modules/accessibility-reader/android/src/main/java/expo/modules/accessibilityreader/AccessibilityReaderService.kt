@@ -150,8 +150,16 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     running = java.lang.ref.WeakReference(this)
     Diagnostics.log("service connected sdk=${Build.VERSION.SDK_INT} model=${Build.MANUFACTURER} ${Build.MODEL}")
     postStatusNotification()
+    // The next batch waiting in the store, while Vera is on top (SortActivity or the app).
+    Triage.onDrained = { if (AppVisibility.visible) onVeraInFront() }
     storeExecutor.execute {
       NativeStore.get(this).prune()
+      // Whether this phone has Gemini Nano, without waiting for the app to ask (NanoModel).
+      try {
+        NanoModel.refresh(this)
+      } catch (e: Exception) {
+        Diagnostics.log("nano status at start failed: ${e.message}")
+      }
       try {
         recoverModelQueue()
       } catch (e: Exception) {
@@ -317,6 +325,16 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     frontMisses = 0
     if (app != null) mainHandler.postDelayed(frontWatch, FRONT_CHECK_MS)
     if (app == null) badge.hide() else badge.show(ServicePrefs.isPaused(this))
+    // After a session: one gentle offer to sort what was just watched (SortNotice). A moment later,
+    // so the last video is stored first.
+    if (app == null) mainHandler.postDelayed({
+      storeExecutor.execute {
+        try {
+          SortNotice.maybeNotify(this, NativeStore.get(this).countWaiting(System.currentTimeMillis() - RECOVER_WINDOW_MS))
+        } catch (_: Exception) {
+        }
+      }
+    }, SORT_NOTICE_DELAY_MS)
     // Sensors run only while a target video app is in front, for battery.
     if (app == null) posture?.stop("session stop") else posture?.start()
   }
@@ -489,7 +507,10 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
       try {
         val saved = FrameStash.save(this, id, reel.frames)
         if (saved > 0) Diagnostics.log("frames kept for later: row=$id frames=$saved")
-        NativeStore.get(this).setPendingState(id, "queued")
+        val store = NativeStore.get(this)
+        store.setPendingState(id, "queued")
+        // Enough waiting: the sorting checkpoint (SortNotice, at most a few a day).
+        SortNotice.maybeCheckpoint(this, store.countWaiting(System.currentTimeMillis() - RECOVER_WINDOW_MS))
       } catch (_: Exception) {
       } finally {
         reel.frames.forEach { it.recycle() }
@@ -499,6 +520,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
 
   /** The user opened Vera: Gemini Nano can run now, so the videos waiting for it go first. */
   fun onVeraInFront() {
+    SortNotice.cancel(this)
     storeExecutor.execute {
       try {
         recoverModelQueue()
@@ -526,7 +548,8 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
   private fun recoverModelQueue() {
     val store = NativeStore.get(this)
     val now = System.currentTimeMillis()
-    val pending = store.takePending(now - RECOVER_WINDOW_MS, RECOVER_LIMIT)
+    // One batch the size of the model queue, so none are dropped; the next comes when it empties.
+    val pending = store.takePending(now - RECOVER_WINDOW_MS, minOf(RECOVER_LIMIT, Triage.config(this).queueMax.coerceAtLeast(1)))
     // Rows older than the window were just settled on their rules label: their screenshots go.
     FrameStash.prune(this, now)
     if (pending.isEmpty()) return
@@ -857,6 +880,7 @@ class AccessibilityReaderService : AccessibilityService(), CaptureSession.Host {
     /** After a restart, videos from this long ago that still wait for the model are queued again. */
     private const val RECOVER_WINDOW_MS = FrameStash.MAX_AGE_MS
     private const val RECOVER_LIMIT = 30
+    private const val SORT_NOTICE_DELAY_MS = 3_000L
     /** Model label for a stored screen that was not a video (never classified or counted). */
     const val NOT_VIDEO = "not_video"
     private const val THUMB_WIDTH = 200
