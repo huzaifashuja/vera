@@ -7,8 +7,8 @@ import { Label } from './Text';
 type Props = {
   label: string;
   onPress: () => void;
-  /** 'danger' is for the one irreversible action on a confirm step. */
-  variant?: 'primary' | 'secondary' | 'danger';
+  /** 'danger' is for the one irreversible action on a confirm step. 'night' is the primary on the dark hero card. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'night';
   disabled?: boolean;
   loading?: boolean;
   icon?: ReactNode;
@@ -16,7 +16,10 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Pill button. Primary is forest with linen text, secondary a forest outline, danger warn red with light text. */
+/**
+ * Pill button. Primary is forest with linen text, secondary a forest outline, danger warn red with light text,
+ * night light sage with navy text (forest does not read on the Midnight Navy hero).
+ */
 export function Button({
   label,
   onPress,
@@ -48,11 +51,11 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'danger' ? color.onWarn : variant === 'primary' ? color.onPrimary : color.primaryInk} />
+        <ActivityIndicator color={variant === 'danger' ? color.onWarn : variant === 'primary' ? color.onPrimary : variant === 'night' ? color.night : color.primaryInk} />
       ) : icon ? (
         <View style={styles.icon}>{icon}</View>
       ) : null}
-      <Label tone={variant === 'primary' ? 'onPrimary' : 'ink'} style={variant === 'danger' ? styles.onDanger : undefined}>
+      <Label tone={variant === 'primary' ? 'onPrimary' : 'ink'} style={variant === 'danger' ? styles.onDanger : variant === 'night' ? styles.onNight : undefined}>
         {label}
       </Label>
     </Pressable>
@@ -72,6 +75,8 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: color.primary },
   secondary: { borderWidth: 1, borderColor: color.primaryInk, backgroundColor: color.paper },
   danger: { backgroundColor: color.warnInk },
+  night: { backgroundColor: color.primaryGlow },
+  onNight: { color: color.night },
   onDanger: { color: color.onWarn },
   pressed: { opacity: 0.82 },
   disabled: { opacity: 0.5 },

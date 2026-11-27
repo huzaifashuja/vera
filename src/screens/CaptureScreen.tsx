@@ -236,6 +236,7 @@ export default function CaptureScreen() {
           {serviceEnabled === false ? <Text style={styles.statusHint}>{t.capture.serviceOffHint}</Text> : null}
           {serviceEnabled === false ? (
             <Button
+              variant="night"
               label={t.capture.openAccessibility}
               onPress={() => AccessibilityReader.openAccessibilitySettings()}
             />

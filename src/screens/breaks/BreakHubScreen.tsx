@@ -229,6 +229,7 @@ function TopCard({ suggestion, level, onStart }: { suggestion: Suggestion; level
 
       {/* Start belongs to the break Lumi picked, so it sits in Lumi's card rather than at the screen's foot. */}
       <Button
+        variant="night"
         label={s.hub.start}
         accessibilityLabel={s.hub.startA11y(s.names[suggestion.id].title, info.minutes)}
         onPress={onStart}
