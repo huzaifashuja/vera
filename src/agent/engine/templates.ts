@@ -357,8 +357,10 @@ export function streakAnswer(s: UserSnapshot): Template {
 
 // ---------- openings ----------
 
-function partOfDay(localTime: string): 'morning' | 'afternoon' | 'evening' {
+function partOfDay(localTime: string): 'night' | 'morning' | 'afternoon' | 'evening' {
   const h = Number(localTime.split(':')[0]);
+  // Like Today's header ("Still up" before 5): midnight to 4 is not evening.
+  if (h < 4) return 'night';
   if (h >= 4 && h < 12) return 'morning';
   if (h >= 12 && h < 18) return 'afternoon';
   return 'evening';
@@ -411,7 +413,12 @@ export function openingReply(entry: Entry, s: UserSnapshot | null): Template {
     default: {
       const part = s ? partOfDay(s.localTime) : null;
       return {
-        text: part ? `Good ${part}. I am Lumi. Ask me about your scrolling, your plan or your streak.` : 'Hi, I am Lumi. Ask me about your scrolling, your plan or your streak.',
+        text:
+          part === 'night'
+            ? 'Hi, still up? I am Lumi. Ask me about your scrolling, your plan or your streak.'
+            : part
+              ? `Good ${part}. I am Lumi. Ask me about your scrolling, your plan or your streak.`
+              : 'Hi, I am Lumi. Ask me about your scrolling, your plan or your streak.',
         suggestions: [SUGGEST.usageToday, SUGGEST.plan, SUGGEST.streak],
       };
     }

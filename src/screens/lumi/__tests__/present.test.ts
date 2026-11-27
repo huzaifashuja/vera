@@ -103,3 +103,22 @@ describe('quickReplies and parseEntry', () => {
     expect(parseEntry(undefined)).toBe('chat');
   });
 });
+
+describe('mergeTurns', () => {
+  const { mergeTurns } = require('../present') as typeof import('../present');
+  const lumi = (id: string, pending?: { id: string; state?: 'confirmed' | 'declined' }) =>
+    ({ id, role: 'lumi', text: id, ts: 1, ...(pending ? { pending: { tool: 'set_limit', args: {}, summary: 's', ...pending } } : {}) }) as never;
+
+  it('replaces a turn the engine returns again (a typed yes) instead of adding a copy', () => {
+    const prev = [lumi('a', { id: 'p1' })];
+    const out = mergeTurns(prev, [{ id: 'u1', role: 'user', text: 'yes', ts: 2 } as never, lumi('a', { id: 'p1', state: 'confirmed' }), lumi('b')]);
+    expect(out.map((t: { id: string }) => t.id)).toEqual(['a', 'u1', 'b']);
+    expect((out[0] as { pending: { state: string } }).pending.state).toBe('confirmed');
+  });
+
+  it('a new open change closes the older open one on screen', () => {
+    const out = mergeTurns([lumi('a', { id: 'p1' })], [lumi('b', { id: 'p2' })]);
+    expect((out[0] as { pending: { state: string } }).pending.state).toBe('declined');
+    expect((out[1] as { pending: { state?: string } }).pending.state).toBeUndefined();
+  });
+});

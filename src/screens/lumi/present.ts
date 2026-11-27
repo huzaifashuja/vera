@@ -154,3 +154,18 @@ export function quickReplies(turns: Turn[], starters: readonly string[]): string
   if (!last || last.role !== 'lumi') return [];
   return (last.suggestions ?? []).filter((s) => s.trim().length > 0).slice(0, 3);
 }
+
+/**
+ * Merges what the engine returned into the shown turns. A returned turn that is already on screen
+ * (an answered change, after a typed "yes") replaces it in place; the rest are appended. A new open
+ * change closes older open ones, as the engine does in storage (one open change at a time).
+ */
+export function mergeTurns(prev: Turn[], added: Turn[]): Turn[] {
+  const byId = new Map(added.map((x) => [x.id, x]));
+  let out = prev.map((x) => byId.get(x.id) ?? x);
+  const fresh = added.filter((x) => !prev.some((p) => p.id === x.id));
+  if (fresh.some((x) => x.pending && !x.pending.state)) {
+    out = out.map((x) => (x.pending && !x.pending.state ? { ...x, pending: { ...x.pending, state: 'declined' as const } } : x));
+  }
+  return [...out, ...fresh];
+}

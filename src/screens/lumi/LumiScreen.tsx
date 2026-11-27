@@ -33,7 +33,7 @@ import {
   UserRow,
 } from './ChatParts';
 import { LumiCard } from './LumiCards';
-import { needsTimeHeader, quickReplies, startsGroup, traceLabels, traceSummary, viaBadge } from './present';
+import { mergeTurns, needsTimeHeader, quickReplies, startsGroup, traceLabels, traceSummary, viaBadge } from './present';
 import { parseLumiParams } from './touchpoints';
 import { useKeyboardInset } from './useKeyboardInset';
 import { useLumiAgent } from './useLumiAgent';
@@ -132,7 +132,7 @@ export default function LumiScreen() {
       const { turns: added } = await agent.send(body, entry);
       added.forEach((x) => fresh.current.add(x.id));
       if (!alive.current) return;
-      setTurns((prev) => [...prev.filter((x) => x.id !== temp.id), ...added]);
+      setTurns((prev) => mergeTurns(prev.filter((x) => x.id !== temp.id), added));
       announce(added);
     } catch (e) {
       console.warn('[lumi] send failed', e);
@@ -180,7 +180,7 @@ export default function LumiScreen() {
       if (!alive.current) return;
       // The engine may return the answered turn itself with its final state; the rest are new.
       const byId = new Map(added.map((x) => [x.id, x]));
-      setTurns((prev) => [...prev.map((x) => byId.get(x.id) ?? x), ...added.filter((x) => !prev.some((p) => p.id === x.id))]);
+      setTurns((prev) => mergeTurns(prev, added));
       if (!byId.has(turn.id)) setPendingState(turn.id, yes ? 'confirmed' : 'declined');
       // Pick up the stored state (a write that failed is marked 'failed' by the engine).
       const stored = (await agent.history().catch(() => [] as Turn[])).find((x) => x.id === turn.id)?.pending?.state;
