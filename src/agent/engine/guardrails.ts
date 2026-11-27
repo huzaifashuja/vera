@@ -139,7 +139,17 @@ export function tidy(text: string): string {
  * Checks one reply. [allowedNumbers] are the numbers in the snapshot, the tool results and the
  * user's own message (see collectNumbers); [allowedRefIds] are the studies the reply may link.
  */
-export function checkReply(text: string, allowedNumbers: number[], allowedRefIds: readonly string[] = []): GuardResult {
+export function checkReply(
+  text: string,
+  allowedNumbers: number[],
+  allowedRefs: readonly (string | { url: string; year?: number })[] = [],
+): GuardResult {
+  // Ids name studies in the app's own lists; objects are studies the knowledge base returned
+  // (verified, doi.org links only: functions/kb.js and knowledge/cloud.ts refuse anything else).
+  const allowedRefIds = allowedRefs.filter((r): r is string => typeof r === 'string');
+  const kbRefs = allowedRefs
+    .filter((r): r is { url: string; year?: number } => typeof r !== 'string' && /^https:\/\/doi\.org\/10\./i.test(r.url))
+    .map((r) => ({ doi: r.url.replace(/^https:\/\/doi\.org\//i, ''), year: r.year }));
   if (typeof text !== 'string' || text.trim().length === 0) return { ok: false, reason: 'empty' };
   let out = tidy(text);
   if (out.length === 0) return { ok: false, reason: 'empty' };
@@ -158,7 +168,8 @@ export function checkReply(text: string, allowedNumbers: number[], allowedRefIds
   }
   const refs = allowedRefIds
     .map((id) => (REFERENCES[id as ReferenceId] as { doi: string; year?: number } | undefined) ?? library[id])
-    .filter((r): r is { doi: string; year?: number } => !!r);
+    .filter((r): r is { doi: string; year?: number } => !!r)
+    .concat(kbRefs);
   for (const m of out.match(URL) ?? []) {
     const url = m.replace(/[.,;:!?]+$/, '').toLowerCase();
     const ok = refs.some((r) => url === `https://doi.org/${r.doi}`.toLowerCase() || url === `doi.org/${r.doi}`.toLowerCase());

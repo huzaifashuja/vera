@@ -59,7 +59,9 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "kb:export": "jest --testMatch \"<rootDir>/scripts/kb/export.kb.ts\"",
+    "kb:upload": "node scripts/kb/upload.mjs"
   },
   "private": true,
   "jest": {
@@ -69,7 +71,8 @@
     ],
     "modulePathIgnorePatterns": [
       "<rootDir>/modules/accessibility-reader/android/\\.cxx/",
-      "<rootDir>/modules/accessibility-reader/android/build/"
+      "<rootDir>/modules/accessibility-reader/android/build/",
+      "<rootDir>/functions/"
     ]
   }
 }

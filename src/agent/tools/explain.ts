@@ -1,4 +1,5 @@
 import { APP_GUIDE, APP_TOPICS, MAX_APP_RESULTS, type AppEntry, type AppTopic } from '../knowledge/app';
+import { metaStr, searchKnowledge } from '../knowledge/cloud';
 import { questionArg, rank } from '../knowledge/match';
 import type { ToolDef, ToolResult } from '../types';
 
@@ -26,6 +27,19 @@ export const explainVera: ToolDef = {
     const raw = args.topic;
     const topic = typeof raw === 'string' && (APP_TOPICS as readonly string[]).includes(raw) ? (raw as AppTopic) : null;
     if (!question && !topic) return { ok: false, error: `Pass the user's question, or a topic: one of ${APP_TOPICS.join(', ')}.` };
+    // Firebase knowledge base first; the on-phone guide when it is off, offline or finds nothing.
+    if (question) {
+      const hits = await searchKnowledge(question, ['app'], MAX_APP_RESULTS);
+      if (hits && hits.length > 0) {
+        return {
+          ok: true,
+          data: {
+            topics: hits.map((h) => ({ id: metaStr(h, 'entry_id') ?? h.docId, title: h.title, answer: h.text, where: metaStr(h, 'where') ?? '' })),
+            from: 'knowledge_base',
+          },
+        };
+      }
+    }
     const found = findGuide(question, topic);
     if (found.length === 0) return { ok: false, error: `${NOT_IN_GUIDE} Do not guess how Vera works.` };
     return { ok: true, data: { topics: found.map(({ id, title, answer, where }) => ({ id, title, answer, where })) } };

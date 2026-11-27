@@ -40,6 +40,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     appCheckDebug: env('APP_CHECK_DEBUG', 'false'),
     appCheckDebugToken: env('APP_CHECK_DEBUG_TOKEN'),
     geminiModel: env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+    kbCloud: env('KB_CLOUD', 'true'),
     reminderDefaultTime: env('REMINDER_DEFAULT_TIME', '19:00'),
     atRiskTime: env('AT_RISK_TIME', '21:30'),
     maxRemindersPerDay: env('MAX_REMINDERS_PER_DAY', '2'),

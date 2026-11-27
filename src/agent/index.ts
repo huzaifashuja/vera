@@ -19,6 +19,8 @@ import { buildSnapshot } from './engine/context';
 import { cloudModel } from './engine/cloudModel';
 import { LumiAgent, type LumiDeps } from './engine/agent';
 import { conversationStore, memoryStore } from './engine/store';
+import { setKbSearch } from './knowledge/cloud';
+import { firebaseKbSearch } from './knowledge/cloudSearch';
 import { nanoPort } from './nanoPort';
 import { supportInfo } from '../support/contact';
 import { getTools, setMemoryStore } from './tools';
@@ -58,7 +60,12 @@ let provider: ToolContextProvider = noContext;
 
 export function getLumiAgent(toolContextProvider: ToolContextProvider): LumiAgentApi {
   provider = toolContextProvider;
-  if (!singleton) singleton = createLumiAgent({ toolContext: () => provider() });
+  if (!singleton) {
+    // The app's knowledge base on Firebase (Firestore vector search); tests use createLumiAgent
+    // without it, so they never touch the network.
+    setKbSearch(firebaseKbSearch);
+    singleton = createLumiAgent({ toolContext: () => provider() });
+  }
   return singleton;
 }
 

@@ -1,0 +1,1151 @@
+{
+  "generatedFrom": "src/agent/knowledge (research.ts, app.ts)",
+  "docs": [
+    {
+      "id": "study_chiossi_10_minutes",
+      "kind": "study",
+      "title": "Chiossi and others, CHI 2023: short video attention, brainrot limit, memory",
+      "text": "In a study of 60 adults, 10 minutes of TikTok lowered how often people remembered a planned task from 80% to 49%.\n\nModerate evidence: good studies, but few, small or narrow. One lab experiment, only TikTok and only a 10 minute session; it does not show a safe or unsafe amount per day.\n\nIn Vera: Why the brainrot check-in starts at 10 minutes per session by default: it is the one session length tested in an experiment. Your plan can move it between 5 and 20.",
+      "embedText": "10 minutes, ten minutes, why 10, why ten, brainrot limit, prospective memory, brainrot real, brain rot real, planned task, brainrot, brain rot, tiktok, memory, remember, forget, limit, minutes, experiment",
+      "meta": {
+        "entry_id": "chiossi_10_minutes",
+        "source_id": "chiossi2023",
+        "finding": "In a study of 60 adults, 10 minutes of TikTok lowered how often people remembered a planned task from 80% to 49%.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "One lab experiment, only TikTok and only a 10 minute session; it does not show a safe or unsafe amount per day.",
+        "citation": "Chiossi and others, CHI 2023",
+        "year": 2023,
+        "url": "https://doi.org/10.1145/3544548.3580778",
+        "vera_feature": "Why the brainrot check-in starts at 10 minutes per session by default: it is the one session length tested in an experiment. Your plan can move it between 5 and 20.",
+        "topics": [
+          "short_video_attention",
+          "brainrot_limit",
+          "memory"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_nguyen_attention",
+      "kind": "study",
+      "title": "Nguyen and others, Psychological Bulletin 2025: short video attention, brainrot limit",
+      "text": "A review of 71 studies with about 98,000 people links heavier short-video use with weaker attention (r = -0.38) and self-control (r = -0.41).\n\nA link seen in the data, not proof that one thing leads to the other. Most of the studies measured both at one moment, so it is a link, not proof that videos weaken attention; people with weaker attention may also watch more.\n\nIn Vera: Why Vera counts brainrot minutes and opens a check-in during long brainrot sessions, rather than judging all phone use.",
+      "embedText": "attention span, brainrot real, brain rot real, is brainrot, is brain rot, hurt my attention, ruin my focus, my attention, attention, focus, concentrat, self control, brainrot, brain rot, short video, reels, shorts, tiktok, scroll, hurt, bad for",
+      "meta": {
+        "entry_id": "nguyen_attention",
+        "source_id": "nguyen2025",
+        "finding": "A review of 71 studies with about 98,000 people links heavier short-video use with weaker attention (r = -0.38) and self-control (r = -0.41).",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "Most of the studies measured both at one moment, so it is a link, not proof that videos weaken attention; people with weaker attention may also watch more.",
+        "citation": "Nguyen and others, Psychological Bulletin 2025",
+        "year": 2025,
+        "url": "https://doi.org/10.1037/bul0000498",
+        "vera_feature": "Why Vera counts brainrot minutes and opens a check-in during long brainrot sessions, rather than judging all phone use.",
+        "topics": [
+          "short_video_attention",
+          "brainrot_limit"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_nguyen_mental_health",
+      "kind": "study",
+      "title": "Nguyen and others, Psychological Bulletin 2025: mental health, short video attention",
+      "text": "The same review found heavier short-video use went with somewhat poorer mental health, such as more stress and anxiety, but this link was weak overall (r = -0.21).\n\nA link seen in the data, not proof that one thing leads to the other. A weak average link from mostly one-time surveys; it says nothing about any one person.\n\nIn Vera: Why Lumi talks about how scrolling feels to you, and never shames it.",
+      "embedText": "mental health, make me anxious, make me sad, bad for my mental, mental health, stress, anxiety, anxious, wellbeing, well being, mood, happy, unhappy, short video, scroll",
+      "meta": {
+        "entry_id": "nguyen_mental_health",
+        "source_id": "nguyen2025",
+        "finding": "The same review found heavier short-video use went with somewhat poorer mental health, such as more stress and anxiety, but this link was weak overall (r = -0.21).",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "A weak average link from mostly one-time surveys; it says nothing about any one person.",
+        "citation": "Nguyen and others, Psychological Bulletin 2025",
+        "year": 2025,
+        "url": "https://doi.org/10.1037/bul0000498",
+        "vera_feature": "Why Lumi talks about how scrolling feels to you, and never shames it.",
+        "topics": [
+          "mental_health",
+          "short_video_attention"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_tang_problematic_use",
+      "kind": "study",
+      "title": "Tang and others, Journal of Medical Internet Research 2026: problematic use, mental health, screen time",
+      "text": "A review of 58 studies found that losing control over short-video use was linked with poorer mental health more clearly and consistently than the time spent watching.\n\nA link seen in the data, not proof that one thing leads to the other. Mostly one-time surveys, and studies measured \"losing control\" in different ways.\n\nIn Vera: Why Vera checks in during a session, at the moment scrolling runs on, instead of only counting daily minutes.",
+      "embedText": "losing control, lose control, out of control, addicted to, cant stop scrolling, cannot stop scrolling, how much is too much, minutes or, quality or quantity, control, addict, compuls, cant stop, can not stop, cannot stop, hooked, minutes, how much, time spent",
+      "meta": {
+        "entry_id": "tang_problematic_use",
+        "source_id": "tang2026",
+        "finding": "A review of 58 studies found that losing control over short-video use was linked with poorer mental health more clearly and consistently than the time spent watching.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "Mostly one-time surveys, and studies measured \"losing control\" in different ways.",
+        "citation": "Tang and others, Journal of Medical Internet Research 2026",
+        "year": 2026,
+        "url": "https://doi.org/10.2196/82503",
+        "also": [
+          "Nguyen and others, Psychological Bulletin 2025"
+        ],
+        "vera_feature": "Why Vera checks in during a session, at the moment scrolling runs on, instead of only counting daily minutes.",
+        "topics": [
+          "problematic_use",
+          "mental_health",
+          "screen_time"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_tang_boredom_loneliness",
+      "kind": "study",
+      "title": "Tang and others, Journal of Medical Internet Research 2026: mental health, mood",
+      "text": "Short-video use was linked with more boredom (r = 0.42) and loneliness (r = 0.33) in a review of 58 studies.\n\nA link seen in the data, not proof that one thing leads to the other. The direction is unknown: bored or lonely people may simply scroll more.\n\nIn Vera: Why your plan may suggest swapping a scroll for something with people or a small real activity.",
+      "embedText": "when im bored, because im bored, feel lonely, out of boredom, bored, boredom, lonely, loneliness, alone, depress",
+      "meta": {
+        "entry_id": "tang_boredom_loneliness",
+        "source_id": "tang2026",
+        "finding": "Short-video use was linked with more boredom (r = 0.42) and loneliness (r = 0.33) in a review of 58 studies.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "The direction is unknown: bored or lonely people may simply scroll more.",
+        "citation": "Tang and others, Journal of Medical Internet Research 2026",
+        "year": 2026,
+        "url": "https://doi.org/10.2196/82503",
+        "vera_feature": "Why your plan may suggest swapping a scroll for something with people or a small real activity.",
+        "topics": [
+          "mental_health",
+          "mood"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_myth_universal_threshold",
+      "kind": "study",
+      "title": "Nguyen and others, Psychological Bulletin 2025: There is a known safe number of short-video minutes a day.",
+      "text": "A common claim: There is a known safe number of short-video minutes a day.\n\nNone of the reviews Vera relies on reports a safe or unsafe number of short-video minutes, so Vera treats limits as personal targets, not safety lines.\n\nNot supported: the research does not back this claim. No paper states that no threshold exists; the reviews simply do not show one.\n\nIn Vera: Why your limits come from your own numbers and you can change them on the Feed tab (the brainrot one from 5 to 20 minutes).",
+      "embedText": "safe amount, is safe, safe to watch, how much short video, how much is too much, how much is ok, how much is okay, how many minutes is, safe limit, healthy limit, scientific limit, official limit, what is normal, safe, threshold, too much, how many minutes, healthy amount, recommended, normal, limit",
+      "meta": {
+        "entry_id": "myth_universal_threshold",
+        "source_id": "nguyen2025",
+        "finding": "None of the reviews Vera relies on reports a safe or unsafe number of short-video minutes, so Vera treats limits as personal targets, not safety lines.",
+        "strength": "unsupported",
+        "strength_words": "Not supported: the research does not back this claim.",
+        "caveat": "No paper states that no threshold exists; the reviews simply do not show one.",
+        "citation": "Nguyen and others, Psychological Bulletin 2025",
+        "year": 2025,
+        "url": "https://doi.org/10.1037/bul0000498",
+        "also": [
+          "Tang and others, Journal of Medical Internet Research 2026"
+        ],
+        "vera_feature": "Why your limits come from your own numbers and you can change them on the Feed tab (the brainrot one from 5 to 20 minutes).",
+        "myth": "There is a known safe number of short-video minutes a day.",
+        "topics": [
+          "brainrot_limit",
+          "screen_time"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_myth_total_screen_time",
+      "kind": "study",
+      "title": "Orben and Przybylski, Nature Human Behaviour 2019: Total screen time is what harms wellbeing.",
+      "text": "A common claim: Total screen time is what harms wellbeing.\n\nAcross more than 355,000 teenagers, technology use explained at most 0.4% of the differences in wellbeing, a very small share.\n\nStrong evidence: many studies or a large, careful one agree. The data were about teenagers and broad technology use, not adults or short videos specifically.\n\nIn Vera: Why Vera treats total minutes as one weak signal and looks at brainrot and how in control you feel.",
+      "embedText": "screen time bad, is screen time, screen time harmful, total screen time, hours on my phone, phones bad, screen time ruin, screen time, total, hours, phone use, technology, bad for, harm",
+      "meta": {
+        "entry_id": "myth_total_screen_time",
+        "source_id": "orben2019",
+        "finding": "Across more than 355,000 teenagers, technology use explained at most 0.4% of the differences in wellbeing, a very small share.",
+        "strength": "strong",
+        "strength_words": "Strong evidence: many studies or a large, careful one agree.",
+        "caveat": "The data were about teenagers and broad technology use, not adults or short videos specifically.",
+        "citation": "Orben and Przybylski, Nature Human Behaviour 2019",
+        "year": 2019,
+        "url": "https://doi.org/10.1038/s41562-018-0506-1",
+        "vera_feature": "Why Vera treats total minutes as one weak signal and looks at brainrot and how in control you feel.",
+        "myth": "Total screen time is what harms wellbeing.",
+        "topics": [
+          "screen_time"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_myth_detox",
+      "kind": "study",
+      "title": "Radtke and others, Mobile Media and Communication 2022: A digital detox reliably makes you feel better.",
+      "text": "A common claim: A digital detox reliably makes you feel better.\n\nA review of 21 studies found digital detox results varied: some showed benefits, some no effect, and some even negative effects.\n\nNot supported: the research does not back this claim. The studies used very different detoxes and lengths, so the review could not pool them into one answer.\n\nIn Vera: Why Vera suggests small, targeted cuts you choose instead of quitting challenges.",
+      "embedText": "digital detox, quit social media, quit tiktok, delete tiktok, delete instagram, phone detox, cold turkey, detox, quit, abstain, delete the app, cold turkey, break from my phone, no phone",
+      "meta": {
+        "entry_id": "myth_detox",
+        "source_id": "radtke2022",
+        "finding": "A review of 21 studies found digital detox results varied: some showed benefits, some no effect, and some even negative effects.",
+        "strength": "unsupported",
+        "strength_words": "Not supported: the research does not back this claim.",
+        "caveat": "The studies used very different detoxes and lengths, so the review could not pool them into one answer.",
+        "citation": "Radtke and others, Mobile Media and Communication 2022",
+        "year": 2022,
+        "url": "https://doi.org/10.1177/20501579211028647",
+        "vera_feature": "Why Vera suggests small, targeted cuts you choose instead of quitting challenges.",
+        "myth": "A digital detox reliably makes you feel better.",
+        "topics": [
+          "detox"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_verduyn_passive_active",
+      "kind": "study",
+      "title": "Verduyn and others, Social Issues and Policy Review 2017: passive use, mental health",
+      "text": "Passive scrolling was linked with lower wellbeing and active use, like messaging and interacting, with higher wellbeing, and the passive link was the more robust one.\n\nA link seen in the data, not proof that one thing leads to the other. A review of mostly older social network studies; it did not test swapping one kind of use for the other.\n\nIn Vera: Why a plan task may suggest messaging a friend instead of a passive scroll.",
+      "embedText": "passive scrolling, just watching, mindless scrolling, comparing myself, compare myself, passive, active, comment, message, friends, compare, comparison, envy, jealous, social media",
+      "meta": {
+        "entry_id": "verduyn_passive_active",
+        "source_id": "verduyn2017",
+        "finding": "Passive scrolling was linked with lower wellbeing and active use, like messaging and interacting, with higher wellbeing, and the passive link was the more robust one.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "A review of mostly older social network studies; it did not test swapping one kind of use for the other.",
+        "citation": "Verduyn and others, Social Issues and Policy Review 2017",
+        "year": 2017,
+        "url": "https://doi.org/10.1111/sipr.12033",
+        "vera_feature": "Why a plan task may suggest messaging a friend instead of a passive scroll.",
+        "topics": [
+          "passive_use",
+          "mental_health"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_parry_self_report",
+      "kind": "study",
+      "title": "Parry and others, Nature Human Behaviour 2021: measurement, screen time",
+      "text": "Across 106 comparisons, how much people said they used their phone matched their logged use only moderately.\n\nStrong evidence: many studies or a large, careful one agree. It compares estimates with logs; it does not say which kind of use matters more.\n\nIn Vera: Why Vera counts minutes and videos on the phone instead of asking you to guess.",
+      "embedText": "why does vera measure, why measure, why not just ask, my own estimate, how accurate, estimate, guess, measure, self report, accurate, track",
+      "meta": {
+        "entry_id": "parry_self_report",
+        "source_id": "parry2021",
+        "finding": "Across 106 comparisons, how much people said they used their phone matched their logged use only moderately.",
+        "strength": "strong",
+        "strength_words": "Strong evidence: many studies or a large, careful one agree.",
+        "caveat": "It compares estimates with logs; it does not say which kind of use matters more.",
+        "citation": "Parry and others, Nature Human Behaviour 2021",
+        "year": 2021,
+        "url": "https://doi.org/10.1038/s41562-021-01117-5",
+        "vera_feature": "Why Vera counts minutes and videos on the phone instead of asking you to guess.",
+        "topics": [
+          "measurement",
+          "screen_time"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_kheirinejad_in_bed",
+      "kind": "study",
+      "title": "Kheirinejad and others, Personal and Ubiquitous Computing 2022: sleep phone",
+      "text": "In one study, every 5 min of phone use in bed went with falling asleep about 4 min later.\n\nA link seen in the data, not proof that one thing leads to the other. One study of 75 people; the direction of cause is not known.\n\nIn Vera: Why the night check-in opens after 10 minutes of short videos lying down, and the in-bed estimate on Insights.",
+      "embedText": "phone in bed, scrolling in bed, in bed, before sleep, before bed, fall asleep, bed, night, fall asleep, sleep, lying, awake, bedtime",
+      "meta": {
+        "entry_id": "kheirinejad_in_bed",
+        "source_id": "kheirinejad2022",
+        "finding": "In one study, every 5 min of phone use in bed went with falling asleep about 4 min later.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "One study of 75 people; the direction of cause is not known.",
+        "citation": "Kheirinejad and others, Personal and Ubiquitous Computing 2022",
+        "year": 2022,
+        "url": "https://doi.org/10.1007/s00779-022-01694-w",
+        "vera_feature": "Why the night check-in opens after 10 minutes of short videos lying down, and the in-bed estimate on Insights.",
+        "topics": [
+          "sleep_phone"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_exelmans_lights_out",
+      "kind": "study",
+      "title": "Exelmans and Van den Bulck, Social Science and Medicine 2016: sleep phone",
+      "text": "In 844 adults, calls and texts after lights out went with worse sleep quality, and bedtime phone use went with more insomnia symptoms and tiredness.\n\nA link seen in the data, not proof that one thing leads to the other. One survey at one moment, from before today's apps, and the pattern differed in older adults.\n\nIn Vera: Why Vera focuses on phone use in bed at night, not on evenings in general.",
+      "embedText": "after lights out, phone at night, texting at night, phone before sleep, bed, lights out, texting, night, tired, sleep quality, phone",
+      "meta": {
+        "entry_id": "exelmans_lights_out",
+        "source_id": "exelmans2016",
+        "finding": "In 844 adults, calls and texts after lights out went with worse sleep quality, and bedtime phone use went with more insomnia symptoms and tiredness.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "One survey at one moment, from before today's apps, and the pattern differed in older adults.",
+        "citation": "Exelmans and Van den Bulck, Social Science and Medicine 2016",
+        "year": 2016,
+        "url": "https://doi.org/10.1016/j.socscimed.2015.11.037",
+        "vera_feature": "Why Vera focuses on phone use in bed at night, not on evenings in general.",
+        "topics": [
+          "sleep_phone"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_myth_blue_light",
+      "kind": "study",
+      "title": "Hartstein and others, Sleep Health 2024: Blue light from screens is what ruins sleep.",
+      "text": "A common claim: Blue light from screens is what ruins sleep.\n\nA 16-expert National Sleep Foundation panel did not reach agreement that the light from screens harms sleep, at any age.\n\nNot supported: the research does not back this claim. No agreement is not proof of no effect; the panel also did not agree that screens in general harm adult sleep.\n\nIn Vera: Why Vera never talks about blue light and looks at what you do in bed and when.",
+      "embedText": "blue light, night mode, blue light glasses, screen light, dark mode, blue light, night mode, night shift, filter, screen light, brightness, melatonin, glasses",
+      "meta": {
+        "entry_id": "myth_blue_light",
+        "source_id": "hartstein2024",
+        "finding": "A 16-expert National Sleep Foundation panel did not reach agreement that the light from screens harms sleep, at any age.",
+        "strength": "unsupported",
+        "strength_words": "Not supported: the research does not back this claim.",
+        "caveat": "No agreement is not proof of no effect; the panel also did not agree that screens in general harm adult sleep.",
+        "citation": "Hartstein and others, Sleep Health 2024",
+        "year": 2024,
+        "url": "https://doi.org/10.1016/j.sleh.2024.05.001",
+        "vera_feature": "Why Vera never talks about blue light and looks at what you do in bed and when.",
+        "myth": "Blue light from screens is what ruins sleep.",
+        "topics": [
+          "blue_light",
+          "sleep_phone"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_hartstein_strategies",
+      "kind": "study",
+      "title": "Hartstein and others, Sleep Health 2024: sleep phone",
+      "text": "The same panel agreed that behaviour changes can reduce negative effects of screen use on sleep.\n\nModerate evidence: good studies, but few, small or narrow. It is a general expert statement; it does not name or rank particular changes.\n\nIn Vera: Why sleep tasks in your plan are small, concrete changes to your evening routine.",
+      "embedText": "sleep better, phone out of the bedroom, charge my phone, better sleep, help, improve, strategy, tips, what can i do, charge, bedroom",
+      "meta": {
+        "entry_id": "hartstein_strategies",
+        "source_id": "hartstein2024",
+        "finding": "The same panel agreed that behaviour changes can reduce negative effects of screen use on sleep.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "It is a general expert statement; it does not name or rank particular changes.",
+        "citation": "Hartstein and others, Sleep Health 2024",
+        "year": 2024,
+        "url": "https://doi.org/10.1016/j.sleh.2024.05.001",
+        "vera_feature": "Why sleep tasks in your plan are small, concrete changes to your evening routine.",
+        "topics": [
+          "sleep_phone"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_windred_regularity",
+      "kind": "study",
+      "title": "Windred and others, Sleep 2024: sleep regularity",
+      "text": "In nearly 61,000 UK adults, a regular sleep schedule was linked with lower risk of death more strongly than sleep length was.\n\nA link seen in the data, not proof that one thing leads to the other. A large observational study; it cannot show that changing your schedule changes your risk.\n\nIn Vera: Why your sleep tasks often aim at a steady bedtime rather than more hours.",
+      "embedText": "same bedtime, bed at the same time, sleep schedule, regular sleep, consistent bedtime, go to bed at the same time, sleep regularity, regular, consistent, same time, schedule, routine, bedtime, weekend",
+      "meta": {
+        "entry_id": "windred_regularity",
+        "source_id": "windred2024",
+        "finding": "In nearly 61,000 UK adults, a regular sleep schedule was linked with lower risk of death more strongly than sleep length was.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "A large observational study; it cannot show that changing your schedule changes your risk.",
+        "citation": "Windred and others, Sleep 2024",
+        "year": 2024,
+        "url": "https://doi.org/10.1093/sleep/zsad253",
+        "vera_feature": "Why your sleep tasks often aim at a steady bedtime rather than more hours.",
+        "topics": [
+          "sleep_regularity"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_phillips_body_clock",
+      "kind": "study",
+      "title": "Phillips and others, Scientific Reports 2017: sleep regularity",
+      "text": "In 61 students, irregular sleepers had a later body clock than regular sleepers.\n\nModerate evidence: good studies, but few, small or narrow. A small study of students that measured body clock timing, not health.\n\nIn Vera: Another reason sleep tasks in your plan aim at a steady bedtime.",
+      "embedText": "body clock, social jet lag, irregular sleep, sleep in on weekends, irregular, body clock, circadian, melatonin, late nights, weekend, jet lag",
+      "meta": {
+        "entry_id": "phillips_body_clock",
+        "source_id": "phillips2017",
+        "finding": "In 61 students, irregular sleepers had a later body clock than regular sleepers.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "A small study of students that measured body clock timing, not health.",
+        "citation": "Phillips and others, Scientific Reports 2017",
+        "year": 2017,
+        "url": "https://doi.org/10.1038/s41598-017-03171-4",
+        "vera_feature": "Another reason sleep tasks in your plan aim at a steady bedtime.",
+        "topics": [
+          "sleep_regularity"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_watson_seven_hours",
+      "kind": "study",
+      "title": "Watson and others, Sleep 2015: sleep duration",
+      "text": "Sleep experts recommend that adults sleep 7 or more hours a night on a regular basis.\n\nModerate evidence: good studies, but few, small or narrow. An expert consensus, not a trial; individual needs vary.\n\nIn Vera: The floor your plan uses for sleep when there is no sleep data from Health Connect.",
+      "embedText": "how much sleep, enough sleep, how many hours, 7 hours, seven hours, hours, enough sleep, how much sleep, how long should i sleep, seven, 7 hours",
+      "meta": {
+        "entry_id": "watson_seven_hours",
+        "source_id": "watson2015",
+        "finding": "Sleep experts recommend that adults sleep 7 or more hours a night on a regular basis.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "An expert consensus, not a trial; individual needs vary.",
+        "citation": "Watson and others, Sleep 2015",
+        "year": 2015,
+        "url": "https://doi.org/10.5665/sleep.4716",
+        "vera_feature": "The floor your plan uses for sleep when there is no sleep data from Health Connect.",
+        "topics": [
+          "sleep_duration"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_paluch_ding_steps",
+      "kind": "study",
+      "title": "Paluch and others, The Lancet Public Health 2022: steps, activity",
+      "text": "Across many cohorts, more daily steps were linked with lower risk of death, levelling off around 6,000 to 8,000 steps for people 60 and over and 8,000 to 10,000 for younger adults.\n\nA link seen in the data, not proof that one thing leads to the other. Observational studies; people who walk more may differ in other ways.\n\nIn Vera: Why step targets in your plan stop rising past that range.",
+      "embedText": "10000 steps, 10 000 steps, ten thousand steps, how many steps, step goal, steps, 10000, 10 000, ten thousand, walk, walking, step count",
+      "meta": {
+        "entry_id": "paluch_ding_steps",
+        "source_id": "paluch2022",
+        "finding": "Across many cohorts, more daily steps were linked with lower risk of death, levelling off around 6,000 to 8,000 steps for people 60 and over and 8,000 to 10,000 for younger adults.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "Observational studies; people who walk more may differ in other ways.",
+        "citation": "Paluch and others, The Lancet Public Health 2022",
+        "year": 2022,
+        "url": "https://doi.org/10.1016/S2468-2667(21)00302-9",
+        "also": [
+          "Ding and others, The Lancet Public Health 2025"
+        ],
+        "vera_feature": "Why step targets in your plan stop rising past that range.",
+        "topics": [
+          "steps",
+          "activity"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_ding_small_steps",
+      "kind": "study",
+      "title": "Ding and others, The Lancet Public Health 2025: steps, activity",
+      "text": "Compared with 2,000 steps a day, 4,000 was linked with 36% lower risk of death and 7,000 with 47% lower.\n\nA link seen in the data, not proof that one thing leads to the other. Observational data, mostly from high-income countries.\n\nIn Vera: Why first step targets for someone who walks little are small and still worth it.",
+      "embedText": "4000 steps, 4 000 steps, is it worth, only walk a little, dont walk much, steps, few steps, start, beginner, little, worth it, small",
+      "meta": {
+        "entry_id": "ding_small_steps",
+        "source_id": "ding2025",
+        "finding": "Compared with 2,000 steps a day, 4,000 was linked with 36% lower risk of death and 7,000 with 47% lower.",
+        "strength": "correlational",
+        "strength_words": "A link seen in the data, not proof that one thing leads to the other.",
+        "caveat": "Observational data, mostly from high-income countries.",
+        "citation": "Ding and others, The Lancet Public Health 2025",
+        "year": 2025,
+        "url": "https://doi.org/10.1016/S2468-2667(25)00164-1",
+        "vera_feature": "Why first step targets for someone who walks little are small and still worth it.",
+        "topics": [
+          "steps",
+          "activity"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_bull_some_activity",
+      "kind": "study",
+      "title": "Bull and others, British Journal of Sports Medicine 2020: activity, sitting",
+      "text": "The World Health Organization guidelines say some physical activity is better than none.\n\nStrong evidence: many studies or a large, careful one agree. A guideline; it gives no safe number of sitting hours.\n\nIn Vera: Why move-more tasks can be as small as a few minutes.",
+      "embedText": "some is better than none, not enough exercise, how much exercise, is a little exercise, exercise, activity, move, gym, workout, enough, sitting",
+      "meta": {
+        "entry_id": "bull_some_activity",
+        "source_id": "bull2020",
+        "finding": "The World Health Organization guidelines say some physical activity is better than none.",
+        "strength": "strong",
+        "strength_words": "Strong evidence: many studies or a large, careful one agree.",
+        "caveat": "A guideline; it gives no safe number of sitting hours.",
+        "citation": "Bull and others, British Journal of Sports Medicine 2020",
+        "year": 2020,
+        "url": "https://doi.org/10.1136/bjsports-2020-102955",
+        "vera_feature": "Why move-more tasks can be as small as a few minutes.",
+        "topics": [
+          "activity",
+          "sitting"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_dunstan_sitting_breaks",
+      "kind": "study",
+      "title": "Dunstan and others, Diabetes Care 2012: sitting, activity",
+      "text": "In 19 adults, 2-minute light walks every 20 minutes of sitting lowered blood sugar and insulin after a meal compared with sitting straight through.\n\nModerate evidence: good studies, but few, small or narrow. A small lab study of 19 middle-aged adults with overweight or obesity, over one five-hour session.\n\nIn Vera: Why your plan may pair a long scrolling session with a short walk or stretch.",
+      "embedText": "sitting too long, sitting all day, break up sitting, get up and walk, sitting, sit, desk, couch, sofa, get up, stand up",
+      "meta": {
+        "entry_id": "dunstan_sitting_breaks",
+        "source_id": "dunstan2012",
+        "finding": "In 19 adults, 2-minute light walks every 20 minutes of sitting lowered blood sugar and insulin after a meal compared with sitting straight through.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "A small lab study of 19 middle-aged adults with overweight or obesity, over one five-hour session.",
+        "citation": "Dunstan and others, Diabetes Care 2012",
+        "year": 2012,
+        "url": "https://doi.org/10.2337/dc11-1931",
+        "vera_feature": "Why your plan may pair a long scrolling session with a short walk or stretch.",
+        "topics": [
+          "sitting",
+          "activity"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_breaks_oasis_cravings",
+      "kind": "study",
+      "title": "Skorka-Brown and others, Appetite 2014: breaks, cravings",
+      "text": "In two studies, three minutes of a block-fitting puzzle lowered how strong cravings felt.\n\nModerate evidence: good studies, but few, small or narrow. The studies used Tetris and measured food, drink, drug and other cravings, not the urge to scroll.\n\nIn Vera: Why Moss Blocks is a short block-fitting break.",
+      "embedText": "moss blocks, oasis blocks, urge to scroll, block game, why a game, craving, urge, puzzle, tetris, blocks, game, keep scrolling",
+      "meta": {
+        "entry_id": "breaks_oasis_cravings",
+        "source_id": "skorkaBrown2014",
+        "finding": "In two studies, three minutes of a block-fitting puzzle lowered how strong cravings felt.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "The studies used Tetris and measured food, drink, drug and other cravings, not the urge to scroll.",
+        "citation": "Skorka-Brown and others, Appetite 2014",
+        "year": 2014,
+        "url": "https://doi.org/10.1016/j.appet.2014.01.073",
+        "also": [
+          "Skorka-Brown and others, Addictive Behaviors 2015"
+        ],
+        "vera_feature": "Why Moss Blocks is a short block-fitting break.",
+        "topics": [
+          "breaks",
+          "cravings"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_breaks_breathe",
+      "kind": "study",
+      "title": "Fincham and others, Scientific Reports 2023: breaks, breathing",
+      "text": "Reviews of many trials found breathing exercises lowered stress, and slow breathing eased negative feelings.\n\nModerate evidence: good studies, but few, small or narrow. Mostly small trials of many kinds of breathwork, with modest effects.\n\nIn Vera: Why Breathe with Lumi uses slow breaths, a common pace in this research.",
+      "embedText": "breathe with lumi, slow breathing, does breathing help, breathing exercise, breath, breathe, breathing, calm, stress, relax",
+      "meta": {
+        "entry_id": "breaks_breathe",
+        "source_id": "fincham2023",
+        "finding": "Reviews of many trials found breathing exercises lowered stress, and slow breathing eased negative feelings.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "Mostly small trials of many kinds of breathwork, with modest effects.",
+        "citation": "Fincham and others, Scientific Reports 2023",
+        "year": 2023,
+        "url": "https://doi.org/10.1038/s41598-022-27247-y",
+        "also": [
+          "Shao and others, Mindfulness 2024",
+          "Laborde and others, Neuroscience and Biobehavioral Reviews 2022"
+        ],
+        "vera_feature": "Why Breathe with Lumi uses slow breaths, a common pace in this research.",
+        "topics": [
+          "breaks",
+          "breathing"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_breaks_stretch",
+      "kind": "study",
+      "title": "Albulescu and others, PLOS ONE 2022: breaks, micro breaks",
+      "text": "A review of 22 study groups found breaks of ten minutes or less raised energy and lowered tiredness.\n\nModerate evidence: good studies, but few, small or narrow. Small effects, and no reliable boost to demanding tasks.\n\nIn Vera: Why the Stretch break is two minutes.",
+      "embedText": "stretch break, micro break, do breaks help, short breaks, stretch, short break, tired, fatigue, energy, break",
+      "meta": {
+        "entry_id": "breaks_stretch",
+        "source_id": "albulescu2022",
+        "finding": "A review of 22 study groups found breaks of ten minutes or less raised energy and lowered tiredness.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "Small effects, and no reliable boost to demanding tasks.",
+        "citation": "Albulescu and others, PLOS ONE 2022",
+        "year": 2022,
+        "url": "https://doi.org/10.1371/journal.pone.0272460",
+        "vera_feature": "Why the Stretch break is two minutes.",
+        "topics": [
+          "breaks",
+          "micro_breaks"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_breaks_find_lumi",
+      "kind": "study",
+      "title": "Berman and others, Psychological Science 2008: breaks, nature attention",
+      "text": "Looking at nature scenes helped attention recover after a tiring task.\n\nModerate evidence: good studies, but few, small or narrow. The study used real nature photos and walks; the game is a lighter, illustrated version.\n\nIn Vera: Why Find Lumi is set in a forest valley.",
+      "embedText": "find lumi, nature scene, nature walk, why nature, nature, forest, green, outside, park, trees",
+      "meta": {
+        "entry_id": "breaks_find_lumi",
+        "source_id": "berman2008",
+        "finding": "Looking at nature scenes helped attention recover after a tiring task.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "The study used real nature photos and walks; the game is a lighter, illustrated version.",
+        "citation": "Berman and others, Psychological Science 2008",
+        "year": 2008,
+        "url": "https://doi.org/10.1111/j.1467-9280.2008.02225.x",
+        "vera_feature": "Why Find Lumi is set in a forest valley.",
+        "topics": [
+          "breaks",
+          "nature_attention"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_lally_66_days",
+      "kind": "study",
+      "title": "Lally and others, European Journal of Social Psychology 2010: habits",
+      "text": "In a study that followed 82 people, new daily habits took 18 to 254 days to feel automatic, about 66 days on average.\n\nModerate evidence: good studies, but few, small or narrow. One small study of habits people chose themselves; 66 days is an average, not a rule.\n\nIn Vera: Why Vera keeps your plan small and steady for weeks rather than expecting change in a few days.",
+      "embedText": "how long does a habit, how long to form, how long to build, 21 days, 66 days, become automatic, form a habit, habit take, habit, how long, days, automatic, stick, weeks, months",
+      "meta": {
+        "entry_id": "lally_66_days",
+        "source_id": "lally2010",
+        "finding": "In a study that followed 82 people, new daily habits took 18 to 254 days to feel automatic, about 66 days on average.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "One small study of habits people chose themselves; 66 days is an average, not a rule.",
+        "citation": "Lally and others, European Journal of Social Psychology 2010",
+        "year": 2010,
+        "url": "https://doi.org/10.1002/ejsp.674",
+        "also": [
+          "Gardner and others, British Journal of General Practice 2012"
+        ],
+        "vera_feature": "Why Vera keeps your plan small and steady for weeks rather than expecting change in a few days.",
+        "topics": [
+          "habits"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_lally_missed_day",
+      "kind": "study",
+      "title": "Lally and others, European Journal of Social Psychology 2010: habits, streaks",
+      "text": "Missing one chance to do a new habit did not materially affect how the habit formed.\n\nModerate evidence: good studies, but few, small or narrow. One small study; it looked at single missed days, not long breaks.\n\nIn Vera: Why streaks are forgiving: a freeze every 7 days in a row (up to 2) and 48 hours to repair a missed day.",
+      "embedText": "missed a day, miss a day, skipped a day, broke my streak, lost my streak, ruined my progress, start over, missed, miss, skip, slip, failed, broke, ruin, lapse, one day",
+      "meta": {
+        "entry_id": "lally_missed_day",
+        "source_id": "lally2010",
+        "finding": "Missing one chance to do a new habit did not materially affect how the habit formed.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "One small study; it looked at single missed days, not long breaks.",
+        "citation": "Lally and others, European Journal of Social Psychology 2010",
+        "year": 2010,
+        "url": "https://doi.org/10.1002/ejsp.674",
+        "vera_feature": "Why streaks are forgiving: a freeze every 7 days in a row (up to 2) and 48 hours to repair a missed day.",
+        "topics": [
+          "habits",
+          "streaks"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_gardner_small_consistent",
+      "kind": "study",
+      "title": "Gardner and others, British Journal of General Practice 2012: habits, planning",
+      "text": "Habit advice that holds up: pick a small change and repeat it in the same situation, like the same time or place each day.\n\nModerate evidence: good studies, but few, small or narrow. A summary of habit research for doctors, not a trial of the advice itself.\n\nIn Vera: Why plan tasks are small and tied to a moment in your day.",
+      "embedText": "habit stacking, same time every day, start small, tiny habits, small steps, small, same time, cue, routine, trigger, stack, consistent, context",
+      "meta": {
+        "entry_id": "gardner_small_consistent",
+        "source_id": "gardner2012",
+        "finding": "Habit advice that holds up: pick a small change and repeat it in the same situation, like the same time or place each day.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "A summary of habit research for doctors, not a trial of the advice itself.",
+        "citation": "Gardner and others, British Journal of General Practice 2012",
+        "year": 2012,
+        "url": "https://doi.org/10.3399/bjgp12x659466",
+        "also": [
+          "Lally and others, European Journal of Social Psychology 2010"
+        ],
+        "vera_feature": "Why plan tasks are small and tied to a moment in your day.",
+        "topics": [
+          "habits",
+          "planning"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_gollwitzer_if_then",
+      "kind": "study",
+      "title": "Gollwitzer and Sheeran, Advances in Experimental Social Psychology 2006: planning, goals",
+      "text": "Across 94 tests, if-then plans (\"when this happens, I will do that\") helped people reach their goals, a medium-to-large effect.\n\nStrong evidence: many studies or a large, careful one agree. Mostly lab studies of many kinds of goals; it does not compare if-then plans with other methods.\n\nIn Vera: Why each task in your plan says when and how you will do it.",
+      "embedText": "if then plan, implementation intention, follow through, stick to my plan, plan, if then, when then, intention, follow through, stick to",
+      "meta": {
+        "entry_id": "gollwitzer_if_then",
+        "source_id": "gollwitzer2006",
+        "finding": "Across 94 tests, if-then plans (\"when this happens, I will do that\") helped people reach their goals, a medium-to-large effect.",
+        "strength": "strong",
+        "strength_words": "Strong evidence: many studies or a large, careful one agree.",
+        "caveat": "Mostly lab studies of many kinds of goals; it does not compare if-then plans with other methods.",
+        "citation": "Gollwitzer and Sheeran, Advances in Experimental Social Psychology 2006",
+        "year": 2006,
+        "url": "https://doi.org/10.1016/S0065-2601(06)38002-1",
+        "vera_feature": "Why each task in your plan says when and how you will do it.",
+        "topics": [
+          "planning",
+          "goals"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_michie_self_monitoring",
+      "kind": "study",
+      "title": "Michie and others, Health Psychology 2009: self monitoring, planning",
+      "text": "In 122 healthy eating and activity programmes, tracking your own behaviour worked best when combined with goals, feedback or review.\n\nModerate evidence: good studies, but few, small or narrow. Comparisons across programmes, about eating and activity, not phone use.\n\nIn Vera: Why Vera shows your numbers next to targets and your plan adjusts to how you did.",
+      "embedText": "does tracking help, why track, tracking my, self monitoring, see my numbers, track, tracking, monitor, numbers, stats, feedback, measure",
+      "meta": {
+        "entry_id": "michie_self_monitoring",
+        "source_id": "michie2009",
+        "finding": "In 122 healthy eating and activity programmes, tracking your own behaviour worked best when combined with goals, feedback or review.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "Comparisons across programmes, about eating and activity, not phone use.",
+        "citation": "Michie and others, Health Psychology 2009",
+        "year": 2009,
+        "url": "https://doi.org/10.1037/a0016136",
+        "vera_feature": "Why Vera shows your numbers next to targets and your plan adjusts to how you did.",
+        "topics": [
+          "self_monitoring",
+          "planning"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_michie_com_b",
+      "kind": "study",
+      "title": "Michie and others, Implementation Science 2011: planning, motivation",
+      "text": "A widely used framework says behaviour depends on capability, opportunity and motivation, so the fix should match what is getting in the way.\n\nModerate evidence: good studies, but few, small or narrow. A framework for designing programmes, not a measured effect.\n\nIn Vera: Why your plan may change your surroundings, like where the phone is at night, and not only ask for willpower.",
+      "embedText": "why cant i stop, why is it so hard, what is stopping me, com b, why cant i, barrier, motivation, capability, opportunity, struggle, hard",
+      "meta": {
+        "entry_id": "michie_com_b",
+        "source_id": "michie2011",
+        "finding": "A widely used framework says behaviour depends on capability, opportunity and motivation, so the fix should match what is getting in the way.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "A framework for designing programmes, not a measured effect.",
+        "citation": "Michie and others, Implementation Science 2011",
+        "year": 2011,
+        "url": "https://doi.org/10.1186/1748-5908-6-42",
+        "vera_feature": "Why your plan may change your surroundings, like where the phone is at night, and not only ask for willpower.",
+        "topics": [
+          "planning",
+          "motivation"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_locke_specific_goals",
+      "kind": "study",
+      "title": "Locke and Latham, American Psychologist 2002: goals",
+      "text": "Specific, challenging goals tend to beat \"do your best\", when people are committed to them.\n\nStrong evidence: many studies or a large, careful one agree. Mostly from work tasks; for complex goals, learning goals can work better.\n\nIn Vera: Why targets get harder only after you met them, and ease when they were missed.",
+      "embedText": "specific goals, set goals, how hard should, bigger goal, harder goal, goal, specific, challenging, hard goal, target, ambitious",
+      "meta": {
+        "entry_id": "locke_specific_goals",
+        "source_id": "locke2002",
+        "finding": "Specific, challenging goals tend to beat \"do your best\", when people are committed to them.",
+        "strength": "strong",
+        "strength_words": "Strong evidence: many studies or a large, careful one agree.",
+        "caveat": "Mostly from work tasks; for complex goals, learning goals can work better.",
+        "citation": "Locke and Latham, American Psychologist 2002",
+        "year": 2002,
+        "url": "https://doi.org/10.1037/0003-066X.57.9.705",
+        "vera_feature": "Why targets get harder only after you met them, and ease when they were missed.",
+        "topics": [
+          "goals"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_fogg_make_it_easy",
+      "kind": "study",
+      "title": "Fogg, Persuasive Technology 2009: motivation, planning",
+      "text": "A design model says behaviour happens when motivation, ability and a prompt come together, so making a task easier helps when motivation is low.\n\nEarly evidence: one small or new study, or a model not yet tested. A design model, not tested in the paper itself.\n\nIn Vera: Why Vera makes your plan lighter after quiet days instead of pushing harder.",
+      "embedText": "no motivation, not motivated, too lazy, make it easier, feel lazy, easy, easier, motivation, lazy, no energy, simple, tiny",
+      "meta": {
+        "entry_id": "fogg_make_it_easy",
+        "source_id": "fogg2009",
+        "finding": "A design model says behaviour happens when motivation, ability and a prompt come together, so making a task easier helps when motivation is low.",
+        "strength": "emerging",
+        "strength_words": "Early evidence: one small or new study, or a model not yet tested.",
+        "caveat": "A design model, not tested in the paper itself.",
+        "citation": "Fogg, Persuasive Technology 2009",
+        "year": 2009,
+        "url": "https://doi.org/10.1145/1541948.1541999",
+        "vera_feature": "Why Vera makes your plan lighter after quiet days instead of pushing harder.",
+        "topics": [
+          "motivation",
+          "planning"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_ryan_deci_autonomy",
+      "kind": "study",
+      "title": "Ryan and Deci, American Psychologist 2000: motivation",
+      "text": "Feeling free to choose, capable and connected to others supports lasting motivation and wellbeing.\n\nStrong evidence: many studies or a large, careful one agree. A broad theory, mostly measured with questionnaires.\n\nIn Vera: Why Lumi never pressures you and every change waits for your Yes.",
+      "embedText": "why doesnt lumi push, why so gentle, tough love, guilt trip, force myself, pressure, choice, choose, guilt, shame, forced, nag, reward",
+      "meta": {
+        "entry_id": "ryan_deci_autonomy",
+        "source_id": "ryan2000",
+        "finding": "Feeling free to choose, capable and connected to others supports lasting motivation and wellbeing.",
+        "strength": "strong",
+        "strength_words": "Strong evidence: many studies or a large, careful one agree.",
+        "caveat": "A broad theory, mostly measured with questionnaires.",
+        "citation": "Ryan and Deci, American Psychologist 2000",
+        "year": 2000,
+        "url": "https://doi.org/10.1037/0003-066X.55.1.68",
+        "vera_feature": "Why Lumi never pressures you and every change waits for your Yes.",
+        "topics": [
+          "motivation"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_johnson_gamification",
+      "kind": "study",
+      "title": "Johnson and others, Internet Interventions 2016: streaks",
+      "text": "A review of 19 papers on game elements in health apps found positive effects in 59% and mixed effects in 41%.\n\nModerate evidence: good studies, but few, small or narrow. Mostly moderate or lower quality studies; the added value of the game parts themselves is unproven.\n\nIn Vera: Why the streak is a gentle record of small wins, with no leaderboard.",
+      "embedText": "do streaks work, are streaks good, does gamification work, streaks help, streak, streaks, gamification, game, points, badges, duolingo, work",
+      "meta": {
+        "entry_id": "johnson_gamification",
+        "source_id": "johnson2016",
+        "finding": "A review of 19 papers on game elements in health apps found positive effects in 59% and mixed effects in 41%.",
+        "strength": "moderate",
+        "strength_words": "Moderate evidence: good studies, but few, small or narrow.",
+        "caveat": "Mostly moderate or lower quality studies; the added value of the game parts themselves is unproven.",
+        "citation": "Johnson and others, Internet Interventions 2016",
+        "year": 2016,
+        "url": "https://doi.org/10.1016/j.invent.2016.10.002",
+        "vera_feature": "Why the streak is a gentle record of small wins, with no leaderboard.",
+        "topics": [
+          "streaks"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_ingalls_streak_loss",
+      "kind": "study",
+      "title": "Ingalls and others, PLOS One 2026: streaks",
+      "text": "In 17 runners whose long streaks ended, some described a grieving process, more so when very attached to the streak, though the authors judged the backfire risk small.\n\nEarly evidence: one small or new study, or a model not yet tested. One small interview study of runners, not app streaks.\n\nIn Vera: Why freezes and a 48 hour repair window protect your streak.",
+      "embedText": "lost my streak, broke my streak, streak ended, streak pressure, sad about my streak, streak anxiety, streak, lost, broke, ended, sad, upset, gutted, pressure",
+      "meta": {
+        "entry_id": "ingalls_streak_loss",
+        "source_id": "ingalls2026",
+        "finding": "In 17 runners whose long streaks ended, some described a grieving process, more so when very attached to the streak, though the authors judged the backfire risk small.",
+        "strength": "emerging",
+        "strength_words": "Early evidence: one small or new study, or a model not yet tested.",
+        "caveat": "One small interview study of runners, not app streaks.",
+        "citation": "Ingalls and others, PLOS One 2026",
+        "year": 2026,
+        "url": "https://doi.org/10.1371/journal.pone.0317254",
+        "vera_feature": "Why freezes and a 48 hour repair window protect your streak.",
+        "topics": [
+          "streaks"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "study_ekers_small_actions_mood",
+      "kind": "study",
+      "title": "Ekers and others, PLoS ONE 2014: mood",
+      "text": "In 26 trials, behavioural activation, which builds in small rewarding activities, reduced symptoms of depression more than control conditions.\n\nStrong evidence: many studies or a large, careful one agree. These were programmes run with professionals; Vera is not a therapy and does not replace one.\n\nIn Vera: Why your plan may include a small, pleasant activity on harder days.",
+      "embedText": "feel low, feeling down, low mood, feel better, lift my mood, low, down, sad, mood, blue, flat, meh, unmotivated",
+      "meta": {
+        "entry_id": "ekers_small_actions_mood",
+        "source_id": "ekers2014",
+        "finding": "In 26 trials, behavioural activation, which builds in small rewarding activities, reduced symptoms of depression more than control conditions.",
+        "strength": "strong",
+        "strength_words": "Strong evidence: many studies or a large, careful one agree.",
+        "caveat": "These were programmes run with professionals; Vera is not a therapy and does not replace one.",
+        "citation": "Ekers and others, PLoS ONE 2014",
+        "year": 2014,
+        "url": "https://doi.org/10.1371/journal.pone.0100100",
+        "vera_feature": "Why your plan may include a small, pleasant activity on harder days.",
+        "topics": [
+          "mood"
+        ],
+        "verified": true
+      }
+    },
+    {
+      "id": "app_tracking",
+      "kind": "app",
+      "title": "What Vera tracks",
+      "text": "Vera only reads Instagram, YouTube and TikTok, through Android's accessibility service: the caption, on-screen text and a few screenshots of each short video. Other apps, like banking or messages, never reach it. Screen time comes from Android usage access, and steps, sleep, exercise and resting heart rate from Health Connect, only if you turn them on. Each app has its own switch, and you can pause everything.",
+      "embedText": "what does vera track, what does vera read, what can vera see, which apps, how does vera know, accessibility service, pause capture, track, read, see, watch, accessibility, capture, apps, screen time, health connect, steps, pause, banking",
+      "meta": {
+        "entry_id": "tracking",
+        "where": "Settings, Data sources; Settings, Capture and model",
+        "topics": [
+          "tracking"
+        ]
+      }
+    },
+    {
+      "id": "app_privacy",
+      "kind": "app",
+      "title": "What stays on your phone",
+      "text": "Captions, on-screen text and screenshots never leave your phone. To write your plan, only daily totals, like minutes and steps, and your setup answers go to the cloud, and your goals, settings, daily tasks and break history are saved to your account so they come back on a new phone. Plans are written with Gemini on its free tier, so Google may use what is sent there to improve its models.",
+      "embedText": "what stays on my phone, my data, who can see, is my data, what do you send, does google see, is it private, where is my data, privacy, private, data, cloud, server, google, share, send, upload, safe, stored, firestore",
+      "meta": {
+        "entry_id": "privacy",
+        "where": "Settings, Privacy",
+        "topics": [
+          "privacy"
+        ]
+      }
+    },
+    {
+      "id": "app_labelling",
+      "kind": "app",
+      "title": "How videos are labelled",
+      "text": "Every video gets an instant label from keyword rules. If your phone has Gemini Nano, it then looks at the text and up to 4 screenshots on the phone and refines the label; it never uses the cloud for videos. Videos you skim for under 1 second are counted but not looked at closely.",
+      "embedText": "how are videos labelled, how does vera label, use ai, uses ai, which ai, how does vera decide, gemini nano, on device model, how does it know, label, classify, sort, nano, gemini nano, model, rules, ai model, on device, how does vera know, skim",
+      "meta": {
+        "entry_id": "labelling",
+        "where": "Settings, Capture and model",
+        "topics": [
+          "labelling",
+          "brainrot_ai"
+        ]
+      }
+    },
+    {
+      "id": "app_sorting",
+      "kind": "app",
+      "title": "When videos get sorted",
+      "text": "Gemini Nano can only work while Vera is on screen, so videos from other apps wait and keep their instant label until then. They get sorted when a check-in box opens, whenever you open Vera, as a short checkpoint once 20 videos are waiting (at most 3 times a day) and after a session through a notification, if at least 5 are waiting. Waiting screenshots sit in Vera's private storage and are deleted once sorted, or after 24 hours.",
+      "embedText": "sorting screen, why is vera opening, why did vera open, videos waiting, see through screen, waiting for the model, sorting, sort, waiting, queued, checkpoint, see through, later, pending",
+      "meta": {
+        "entry_id": "sorting",
+        "where": "Settings, Capture and model",
+        "topics": [
+          "sorting",
+          "labelling"
+        ]
+      }
+    },
+    {
+      "id": "app_brainrot_ai",
+      "kind": "app",
+      "title": "Brainrot and AI-made labels",
+      "text": "In Vera, brainrot means low-effort, overstimulating clips made only to keep you scrolling, like random meme edits or split-screen gameplay. Tutorials, news, music, sport, comedy sketches and personal stories are not brainrot. AI-made videos are spotted from the apps' own AI labels, watermarks and Gemini Nano, and they count toward brainrot too, each video only once.",
+      "embedText": "what is brainrot, what counts as brainrot, what does brainrot mean, ai made, ai generated, why is this brainrot, brainrot, brain rot, ai made, ai generated, slop, what counts, meme, deepfake",
+      "meta": {
+        "entry_id": "brainrot_ai",
+        "where": "Feed tab; Insights tab",
+        "topics": [
+          "brainrot_ai"
+        ]
+      }
+    },
+    {
+      "id": "app_content_signals",
+      "kind": "app",
+      "title": "What your feed was made of",
+      "text": "Besides brainrot, each video can be marked positive or negative, informational, an ad, clickbait, or a push to buy something. Keyword rules give a quick first guess and only ever say yes, and Gemini Nano refines it on the phone. You can see the mix on Insights under \"What your feed was made of\", and as chips on each video in Capture.",
+      "embedText": "what your feed was made of, how many ads, clickbait, shopping push, content signals, is my feed negative, ads, advert, clickbait, shopping, positive, negative, informational, signals, mood of my feed, sponsored",
+      "meta": {
+        "entry_id": "content_signals",
+        "where": "Insights tab, What your feed was made of; Capture screen",
+        "topics": [
+          "content_signals"
+        ]
+      }
+    },
+    {
+      "id": "app_checkin_brainrot",
+      "kind": "app",
+      "title": "The brainrot check-in",
+      "text": "By default, after 10 minutes of brainrot or AI-made clips in one session, a box opens over the feed with Take a break, Talk to Lumi or Keep watching. Your plan can set that number between 5 and 20 minutes, and you can change it or switch the box off. A session ends after 10 quiet minutes.",
+      "embedText": "brainrot check in, brainrot box, brainrot limit, why did a box, time for a brain break, why does vera interrupt, stop the box, turn off the box, check in, checkin, box, popup, pop up, interrupt, brain break, brainrot box, keep watching",
+      "meta": {
+        "entry_id": "checkin_brainrot",
+        "where": "Feed tab, Scrolling check-ins and Daily limits",
+        "topics": [
+          "checkin_brainrot",
+          "limits"
+        ]
+      }
+    },
+    {
+      "id": "app_checkin_lying",
+      "kind": "app",
+      "title": "Lying-down check-ins",
+      "text": "Vera notices from the phone's motion sensor when you watch lying down, whatever the videos are. At night (21:00 to 06:00) a box opens after 10 minutes, once a night, and in the hour before your usual bedtime after 15 minutes if that hour starts before 21:00. At other times, after 30 minutes I just suggest sitting up to stretch.",
+      "embedText": "lying down, in bed check in, sit up, wind down, how does vera know im in bed, night check in, lying, lying down, in bed, bed, night, posture, sit up, wind down, winddown, bedtime",
+      "meta": {
+        "entry_id": "checkin_lying",
+        "where": "Feed tab, Lying down",
+        "topics": [
+          "checkin_lying"
+        ]
+      }
+    },
+    {
+      "id": "app_checkin_other",
+      "kind": "app",
+      "title": "Other check-ins and snoozing",
+      "text": "By default you get a note after 15 minutes in one session, and after 5 minutes of scrolling after 23:00. Scrolling notes are capped at 3 a day, at least 20 minutes apart. You can switch each one off, or ask me to snooze them for 30 minutes, 1 hour or 2 hours.",
+      "embedText": "too many check ins, snooze check ins, turn off check ins, long session, late night scrolling, stop nudging, notification, nudge, long session, late night, too many, annoying, snooze, quiet, turn off, mute",
+      "meta": {
+        "entry_id": "checkin_other",
+        "where": "Feed tab, Scrolling check-ins",
+        "topics": [
+          "checkin_other",
+          "checkin_brainrot"
+        ]
+      }
+    },
+    {
+      "id": "app_limits",
+      "kind": "app",
+      "title": "Daily limits",
+      "text": "You start with 50 videos and 90 minutes a day across the three apps, with a heads-up at 80 percent. Each day your plan can adjust them to your own numbers, from 20 to 300 videos and 30 to 480 minutes. Once you change a limit yourself it stays yours until you pick the plan's number again, and you can turn the daily ones off.",
+      "embedText": "daily limit, video limit, screen time limit, change my limit, where are my limits, who set my limit, why is my limit, limit, limits, cap, videos per day, minutes per day, change, raise, lower, default",
+      "meta": {
+        "entry_id": "limits",
+        "where": "Feed tab, Daily limits",
+        "topics": [
+          "limits"
+        ]
+      }
+    },
+    {
+      "id": "app_plan",
+      "kind": "app",
+      "title": "Your daily plan",
+      "text": "Each day cloud Gemini writes a few small tasks for your goals from daily totals and your setup answers, never from what you watched. If there is no connection, Vera uses a built-in starter plan on the phone. Tasks get a little harder after you meet them and lighter after hard days, and you can ask me to swap one.",
+      "embedText": "daily plan, how is my plan made, who writes my plan, where does my plan come from, swap a task, starter plan, offline, plan, tasks, actions, today, swap, who writes, gemini, ai plan, starter",
+      "meta": {
+        "entry_id": "plan",
+        "where": "Today tab",
+        "topics": [
+          "plan"
+        ]
+      }
+    },
+    {
+      "id": "app_streaks",
+      "kind": "app",
+      "title": "Streaks, freezes and repair",
+      "text": "A day counts when you finish at least one task. Every 7 days in a row earns a freeze (you can hold 2), and a missed day uses one by itself. With no freeze, your streak waits on hold for 48 hours, and one finished task brings it back. Milestones are at 3, 7, 14, 30 and 50 days.",
+      "embedText": "how do streaks work, how do freezes work, repair my streak, missed a day, lost my streak, get a freeze, streak rules, streak, freeze, freezes, repair, missed, lost, broke, milestone, days in a row",
+      "meta": {
+        "entry_id": "streaks",
+        "where": "Today tab",
+        "topics": [
+          "streaks"
+        ]
+      }
+    },
+    {
+      "id": "app_reminders",
+      "kind": "app",
+      "title": "Reminders and quiet hours",
+      "text": "Your daily reminder follows the time you usually finish tasks, or 19:00 to start, and you can set a fixed time. A streak at risk note can come around 21:30. Nothing is sent in quiet hours (22:00 to 08:00 by default), and at most 2 reminders a day.",
+      "embedText": "reminder time, quiet hours, change my reminder, streak at risk, when do reminders, stop notifications at night, reminder, reminders, notification, quiet hours, night, time, at risk, how many notifications",
+      "meta": {
+        "entry_id": "reminders",
+        "where": "Settings, Reminders, Quiet hours and Notification types",
+        "topics": [
+          "reminders"
+        ]
+      }
+    },
+    {
+      "id": "app_breaks",
+      "kind": "app",
+      "title": "Breaks",
+      "text": "There are four short breaks: Moss Blocks (3 min), Breathe with Lumi (2 min), Stretch break (2 min) and Find Lumi (1 min). Vera suggests one from your session, the time of day and your past breaks, and each opens with how to play and the studies behind it. They are simply short breaks to reset after scrolling, with no claim to make you smarter.",
+      "embedText": "what breaks are there, which break, take a break, what games, break games, break, breaks, game, games, moss blocks, breathe, stretch, find lumi, play",
+      "meta": {
+        "entry_id": "breaks",
+        "where": "Breaks tab",
+        "topics": [
+          "breaks"
+        ]
+      }
+    },
+    {
+      "id": "app_verse",
+      "kind": "app",
+      "title": "Daily Quran verse",
+      "text": "For Muslim users who want it, Vera can show a short Quran verse in Arabic with an English translation, on Today, after Breathe and Stretch, and in the brainrot check-in. It is off unless you say yes, and you can change it any time. It is text only, and the verses you saw stay on your phone.",
+      "embedText": "quran verse, daily verse, turn off the verse, turn on the verse, quran, verse, ayah, faith, muslim, islam, religion",
+      "meta": {
+        "entry_id": "verse",
+        "where": "Settings, Daily Quran verse",
+        "topics": [
+          "verse"
+        ]
+      }
+    },
+    {
+      "id": "app_account",
+      "kind": "app",
+      "title": "Accounts, guests and deleting",
+      "text": "You can use Vera with an email and a password of at least 8 characters, or as a guest and add an email later to save your progress. Logging out clears this phone, and your account brings your goals and plans back. Delete account removes it for good, Delete everything wipes this phone, and Capture has Delete captured data for just the videos.",
+      "embedText": "delete my account, delete my data, guest mode, as a guest, without an account, save my progress, change password, log out, new phone, delete everything, account, guest, email, password, log out, logout, sign in, delete, new phone, erase",
+      "meta": {
+        "entry_id": "account",
+        "where": "Settings, Account and Delete everything; Capture screen, Captured data",
+        "topics": [
+          "account",
+          "privacy"
+        ]
+      }
+    },
+    {
+      "id": "app_lumi",
+      "kind": "app",
+      "title": "About me, Lumi",
+      "text": "I can look at your numbers, your plan and your streak, and change your limits, reminders or tasks, but only after you tap Yes. Our chats and the up to 20 notes you ask me to remember are saved only on your phone. For questions about your numbers or plan, your message, recent chat and those notes go to cloud Gemini to answer; when you talk about how you feel, I answer on the phone only.",
+      "embedText": "what do you remember, forget that, can you change, are you private, what can you do, is this chat private, lumi, remember, memory, forget, chat, conversation, who are you, what can you do, change things",
+      "meta": {
+        "entry_id": "lumi",
+        "where": "Settings, What Lumi remembers",
+        "topics": [
+          "lumi",
+          "privacy"
+        ]
+      }
+    }
+  ]
+}

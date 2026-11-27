@@ -54,6 +54,8 @@ export const config = {
   appCheckDebugToken: str('appCheckDebugToken'),
   /** The cloud plan model, through Firebase AI Logic. */
   geminiModel: str('geminiModel', 'gemini-3.5-flash-lite'),
+  /** Lumi searches the knowledge base on Firebase (Firestore vector search); off = the on-phone library only. */
+  kbCloud: bool('kbCloud', true),
   reminderDefaultMin: time('reminderDefaultTime', 19 * 60),
   atRiskMin: time('atRiskTime', 21 * 60 + 30),
   maxRemindersPerDay: int('maxRemindersPerDay', 2),

@@ -63,7 +63,7 @@ private/coach decision, but rules can only be overridden toward more privacy, ne
 ## Tools (src/agent/tools)
 
 Read (run at once): `get_today`, `get_usage` (range: today, week, two weeks; minutes, videos,
-brainrot), `get_streak`, `suggest_break`, `get_research` (topic -> verified studies only),
+brainrot), `get_streak`, `suggest_break`, `get_research` (verified studies and Vera guides from the knowledge base on Firebase, docs/KNOWLEDGE.md; on-phone library as fallback), `explain_vera` (how Vera works, same knowledge base),
 `get_memory`.
 Write (need the user's Yes): `swap_action`, `mark_action_done`, `set_limit` (brainrot session
 minutes 5 to 20, daily videos 20 to 300, daily screen minutes 30 to 480, the same bounds as the

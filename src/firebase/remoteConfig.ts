@@ -12,7 +12,7 @@ import { config } from '../config';
  *   nudge_low_mood_min, nudge_rage_bait_min, nudge_doom_news_min, nudge_comparison_min,
  *   nudge_distress_videos, nudge_long_session_min, nudge_late_night_min,
  *   model_queue_max, model_frames, nano_preview, gemini_model,
- *   sort_every_videos, sort_max_per_day, sort_notice_min
+ *   sort_every_videos, sort_max_per_day, sort_notice_min, kb_cloud
  *
  * The brainrot limit is not here: the daily plan sets it per user.
  */
@@ -30,6 +30,7 @@ export type RemoteOverrides = {
   sortMaxPerDay?: number;
   sortNoticeMin?: number;
   geminiModel?: string;
+  kbCloud?: boolean;
 };
 
 const THRESHOLD_KEYS: Record<string, string> = {
@@ -79,6 +80,8 @@ export function overridesFrom(values: RemoteValues): RemoteOverrides {
   if (notice != null) out.sortNoticeMin = notice;
   const model = values.gemini_model?.trim();
   if (model && /^gemini-[a-z0-9.-]+$/.test(model)) out.geminiModel = model;
+  const kb = bool(values.kb_cloud);
+  if (kb != null) out.kbCloud = kb;
   return out;
 }
 
@@ -96,6 +99,7 @@ export async function loadRemoteConfig(): Promise<RemoteOverrides> {
     for (const [key, value] of Object.entries(getAll(rc))) values[key] = value.asString();
     const overrides = overridesFrom(values);
     if (overrides.geminiModel) (config as { geminiModel: string }).geminiModel = overrides.geminiModel;
+    if (overrides.kbCloud != null) (config as { kbCloud: boolean }).kbCloud = overrides.kbCloud;
     return overrides;
   } catch (e) {
     console.warn(`[firebase] Remote Config not loaded: ${String(e)}`);

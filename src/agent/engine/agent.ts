@@ -602,7 +602,15 @@ export class LumiAgent implements LumiAgentApi {
       ...(pending ? collectNumbers(pending.args) : []),
       ...(pending ? collectNumbers(pending.summary) : []),
     ];
-    const refIds = cards.flatMap((c) => (c.type === 'research' ? c.refs.map((r) => r.id) : []));
+    // Studies the tools returned: by id (the app's own lists) and by link (knowledge-base studies).
+    const refIds = cards.flatMap((c) =>
+      c.type === 'research'
+        ? c.refs.flatMap((r) => {
+            const year = Number(/\b(19|20)\d{2}\b/.exec(r.short)?.[0]);
+            return [r.id, { url: r.url, ...(Number.isFinite(year) ? { year } : {}) }];
+          })
+        : [],
+    );
 
     if (pending) {
       const g = text.trim() ? checkReply(text, allowed, refIds) : null;
