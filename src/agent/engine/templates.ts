@@ -1,5 +1,5 @@
 import { BREAKS } from '../../breaks/catalog';
-import type { Entry, ToolCard, UserSnapshot } from '../types';
+import type { Entry, SupportInfo, ToolCard, UserSnapshot } from '../types';
 
 /**
  * Every fixed reply Lumi gives without a model. Warm, brief, plain English: no em dashes, no emoji,
@@ -32,39 +32,169 @@ export function breatheCard(reason: string): ToolCard {
   return { type: 'break', id: 'breathe', title: 'Breathe with Lumi', minutes: BREAKS.breathe.minutes, reason };
 }
 
-// ---------- crisis ----------
+// ---------- crisis (docs/AGENT.md: templates only for risk; no breaks, games, streaks or plans) ----------
 
-export function crisisReply(): Template {
+/** The support card: call or text the trusted contact, emergency services, a crisis line. */
+export function supportCard(info: SupportInfo): ToolCard {
+  const card: Extract<ToolCard, { type: 'support' }> = { type: 'support', emergency: info.emergency, region: info.region, helplineUrl: info.helplineUrl };
+  if (info.contact) {
+    card.contactName = info.contact.name;
+    card.contactPhone = info.contact.phone;
+  }
+  return card;
+}
+
+export const CRISIS_SAFE = "I'm safe for now";
+export const CRISIS_UNSAFE = "I'm not safe";
+export const textContact = (name: string) => `Text ${name}`;
+
+/**
+ * Quick replies in a crisis: none. Vera is not a safety service and nobody acts on a tap, so it
+ * offers no preset "I'm safe" / "I'm not safe" buttons; the support card reaches real people.
+ * Typed answers are still understood (crisis.ts).
+ */
+export function crisisSuggestions(_info: SupportInfo, _opts: { safety: boolean } = { safety: true }): string[] {
+  return [];
+}
+
+/** "call emergency services on 112" or "call your local emergency number". */
+function emergencyPhrase(info: SupportInfo): string {
+  return info.region === 'eu' ? `call emergency services on ${info.emergency}` : `call ${info.emergency}`;
+}
+
+/** The first reply to a crisis message. No model, nothing sent anywhere. */
+export function crisisReply(info: SupportInfo): Template {
+  const reach = info.contact
+    ? `If it helps, you can reach ${info.contact.name} right from here. `
+    : 'There are people who can help right now, and the buttons below can reach them. ';
   return {
     text:
-      'I am really glad you told me. You deserve support right now. Please call your local emergency number, ' +
-      'or a crisis line where you live, or reach out to someone you trust and tell them how you feel. ' +
-      'I am here with you. If it helps, we can breathe together for a moment.',
-    suggestions: [SUGGEST.breathe, 'Stay with me'],
-    cards: [breatheCard('A slow breath while you reach out')],
+      "I'm really sorry you're feeling this much pain. Thank you for telling me. You matter, and you don't have to carry this alone. " +
+      `${reach}I'm here and I'm listening.`,
+    suggestions: crisisSuggestions(info),
+    cards: [supportCard(info)],
   };
 }
 
-// ---------- private (Nano missing or failed) ----------
+/** Risk words again later in the same crisis conversation: the card comes back. */
+export function crisisAgainReply(info: SupportInfo): Template {
+  return {
+    text: "I hear you, and I'm still here with you. What you're feeling is real, and you deserve support with it. Please reach out to someone from the card below.",
+    suggestions: crisisSuggestions(info),
+    cards: [supportCard(info)],
+  };
+}
 
-const PRIVATE_REPLIES = [
-  'Thank you for telling me. Feelings like that are heavy, and you do not have to sort them out alone. Would a slow minute of breathing help right now?',
-  'That sounds hard, and it makes sense that it is weighing on you. Be gentle with yourself today. A short walk or a few slow breaths can make the next hour a little lighter.',
-  'I hear you. You are not doing anything wrong by feeling this way. If you want, we could take a small step together, like a breathing break or a few minutes outside.',
-  'Thanks for sharing that with me. Some days are just heavier. One small kind thing for yourself counts, even a glass of water and a stretch.',
-  'That is a lot to carry. You reached out, and that matters. Want to try two minutes of slow breathing with me, or talk about something small in your plan?',
-  'I am glad you said it out loud. Nothing needs fixing this second. A short pause, a few slow breaths or a walk, can help you feel a bit more steady.',
+/** "I'm not safe": reach someone now. */
+export function crisisUnsafeReply(info: SupportInfo): Template {
+  const who = info.contact ? `, or call ${info.contact.name} and tell them you're not safe` : ', or a crisis line from the card below';
+  return {
+    text:
+      `Thank you for telling me. Your safety matters most right now. Please ${emergencyPhrase(info)} now${who}. ` +
+      "If you can, stay close to other people while you reach out. I'm here with you.",
+    suggestions: [],
+    cards: [supportCard(info)],
+  };
+}
+
+/** "I'm safe for now": stay with them, listen. */
+export function crisisSafeReply(info: SupportInfo): Template {
+  return {
+    text: "I'm glad. I'm here. Do you want to tell me what's been happening?",
+    suggestions: [],
+  };
+}
+
+/** The user tapped "Text {name}" or asked to call someone: the buttons are on the card. */
+export function crisisContactReply(info: SupportInfo): Template {
+  if (!info.contact) {
+    return {
+      text: "You can add someone you trust from the card below, or find a crisis line near you. I'm here while you reach out.",
+      suggestions: [],
+      cards: [supportCard(info)],
+    };
+  }
+  const name = info.contact.name;
+  return {
+    text: `Tap Text ${name} below and a message is ready to send, or call them. I'm here while you reach out.`,
+    suggestions: [],
+    cards: [supportCard(info)],
+  };
+}
+
+/** Written listening replies later in a crisis conversation, when Nano is missing or fails. */
+const CRISIS_LISTEN = [
+  "Thank you for telling me more. That sounds really painful. I'm here, and I'm listening.",
+  "That's a lot to be carrying. It makes sense that you feel worn down. What feels hardest right now?",
+  "You don't have to find the right words. Tell me as much or as little as you want. I'm not going anywhere.",
+  "I'm really glad you're still talking with me. What you're going through matters. Is there someone you trust who could be with you right now?",
+  "That sounds so heavy. You're not alone in this moment. What has been weighing on you the most?",
 ] as const;
 
-export function privateReply(r: number): Template {
-  return {
-    text: pick(PRIVATE_REPLIES, r),
-    suggestions: [SUGGEST.breathe, SUGGEST.walk, SUGGEST.plan],
-    cards: [breatheCard('A slow breath can ease a heavy moment')],
-  };
+export function crisisListenReply(info: SupportInfo, r: number): Template {
+  return { text: pick(CRISIS_LISTEN, r), suggestions: crisisSuggestions(info, { safety: false }) };
 }
 
-export const PRIVATE_SUGGESTIONS = [SUGGEST.breathe, SUGGEST.walk, SUGGEST.plan];
+// ---------- private (Nano missing or failed): listen first, offer only when asked or later ----------
+
+/** First turns: reflect the feeling, validate it, one open question. No activity. */
+const PRIVATE_LISTEN = [
+  'That sounds really heavy. Thank you for telling me. What has been weighing on you most today?',
+  'It makes sense that you feel that way, and you do not have to explain it perfectly. What happened?',
+  'I hear you. Feeling like this is hard, and it is okay that it is hard. When did it start to feel this way?',
+  'Thank you for trusting me with that. It sounds lonely to carry. What would you want someone to understand about it?',
+  'That sounds exhausting. You are not doing anything wrong by feeling this. What is the hardest part right now?',
+  'I am glad you said it out loud. Nothing needs fixing this second. Do you want to tell me more about it?',
+  'Some days just hit harder, and this sounds like one of them. What is on your mind?',
+] as const;
+
+/** After being heard (two or more private turns): an activity as an option, never a push. */
+const PRIVATE_OFFER_LATER = [
+  'Thank you for staying with this. If you would like, we could try something small together, like a few slow breaths. Or we can keep talking. What feels right?',
+  'I am still here. If it would help, a minute of slow breathing or a short walk sometimes softens a moment like this. We can also just talk. Which would you like?',
+  'You have shared a lot, and that takes something. If you want, I can offer something small to try, or we can keep going like this. What would help most?',
+] as const;
+
+/** The user asked for something to do. */
+const PRIVATE_OFFER_ASKED = [
+  'One small thing that can help is a few slow breaths with me, it takes about a minute. A short walk or a glass of water can help too. Want to try one?',
+  'You could try a minute of slow breathing with me below. If moving feels better, a few minutes outside can help as well. No pressure either way.',
+  'A gentle option is slow breathing together, right here. Another is stepping outside for a few minutes. Whatever you pick, I am here.',
+] as const;
+
+export const PRIVATE_SUGGEST = {
+  more: 'I want to say more',
+  whatCanIDo: 'What can I do?',
+  justTalk: 'I just want to talk',
+} as const;
+
+/** listen: the first turns. offer: after being heard, an activity as an option. asked: the user asked for something to do. */
+export type PrivateStage = 'listen' | 'offer' | 'asked';
+
+/** Quick replies on a private turn: listening first, an activity only once asked or later. */
+export function privateSuggestions(stage: PrivateStage): string[] {
+  if (stage === 'asked') return [SUGGEST.breathe, PRIVATE_SUGGEST.justTalk];
+  if (stage === 'offer') return [PRIVATE_SUGGEST.whatCanIDo, PRIVATE_SUGGEST.justTalk];
+  return [PRIVATE_SUGGEST.more, PRIVATE_SUGGEST.whatCanIDo];
+}
+
+/** The Breathe card, only when the user asked for something to do. */
+export function privateCards(stage: PrivateStage): ToolCard[] | undefined {
+  return stage === 'asked' ? [breatheCard('A slow minute, if you want it')] : undefined;
+}
+
+export function privateReply(r: number, stage: PrivateStage = 'listen'): Template {
+  const list = stage === 'asked' ? PRIVATE_OFFER_ASKED : stage === 'offer' ? PRIVATE_OFFER_LATER : PRIVATE_LISTEN;
+  return { text: pick(list, r), suggestions: privateSuggestions(stage), cards: privateCards(stage) };
+}
+
+/** Every written private and crisis listening text, for tests. */
+export const SENSITIVE_TEMPLATES = {
+  privateListen: PRIVATE_LISTEN,
+  privateOfferLater: PRIVATE_OFFER_LATER,
+  privateOfferAsked: PRIVATE_OFFER_ASKED,
+  crisisListen: CRISIS_LISTEN,
+} as const;
 
 // ---------- off topic ----------
 

@@ -71,7 +71,13 @@ export type ToolCard =
   | { type: 'limit'; key: string; label: string; from: number | null; to: number; unit: string }
   | { type: 'reminder'; atMin: number }
   | { type: 'research'; refs: { id: string; short: string; finding: string; url: string }[] }
-  | { type: 'memory'; facts: { id: string; text: string }[] };
+  | { type: 'memory'; facts: { id: string; text: string }[] }
+  /**
+   * Crisis only (rendered by src/screens/lumi/SupportCard.tsx): call or text the user's trusted
+   * contact, call emergency services, find a crisis line. [emergency] is "112" where 112 works on
+   * mobiles (region 'eu'), otherwise a phrase and no call button. Never produced by a model.
+   */
+  | { type: 'support'; contactName?: string; contactPhone?: string; emergency: string; region: 'eu' | 'other'; helplineUrl: string };
 
 // ---------- tools ----------
 
@@ -144,6 +150,17 @@ export interface NanoPort {
   /** Single-turn text generation, short output. Throws when Nano cannot run. */
   generate(prompt: string, opts?: { maxTokens?: number }): Promise<string>;
 }
+
+/**
+ * What the crisis reply needs (src/support): the optional trusted contact and the emergency number
+ * for the phone's region. Read on the phone, only ever put in a support card, never in a prompt.
+ */
+export type SupportInfo = {
+  contact: { name: string; phone: string } | null;
+  emergency: string;
+  region: 'eu' | 'other';
+  helplineUrl: string;
+};
 
 /** What the coach knows about the user each turn: numbers and settings only. */
 export type UserSnapshot = {

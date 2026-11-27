@@ -55,7 +55,7 @@ export function collectNumbers(value: unknown, out: number[] = [], depth = 0): n
   if (typeof value === 'number' && Number.isFinite(value)) {
     out.push(value);
   } else if (typeof value === 'string') {
-    for (const m of value.matchAll(/\d+(?:\.\d+)?/g)) out.push(Number(m[0]));
+    for (const n of numbersIn(value)) out.push(n);
   } else if (Array.isArray(value)) {
     const nums = value.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
     for (const v of value) collectNumbers(v, out, depth + 1);
@@ -89,7 +89,10 @@ function addDerived(nums: number[], out: number[]): void {
 /** Numbers in a reply, leaving out times of day ("21:40") and ordinals of list items. */
 export function numbersIn(text: string): number[] {
   const noTimes = text.replace(/\b\d{1,2}:\d{2}\b/g, ' ').replace(/\b\d{1,2}(\.\d{2})?\s?(am|pm)\b/gi, ' ');
-  return [...noTimes.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
+  // "98,299" is one number (a thousands separator), "3,5" a decimal comma.
+  return [...noTimes.matchAll(/\d{1,3}(?:,\d{3})+(?![\d,])|\d+(?:[.,]\d+)?/g)].map((m) =>
+    /^\d{1,3}(,\d{3})+$/.test(m[0]) ? Number(m[0].replace(/,/g, '')) : Number(m[0].replace(',', '.')),
+  );
 }
 
 function allowedNumber(n: number, allowed: number[]): boolean {
@@ -143,16 +146,26 @@ export function checkReply(text: string, allowedNumbers: number[], allowedRefIds
 
   for (const { re, why } of MEDICAL) if (re.test(out)) return { ok: false, reason: `medical: ${why}` };
 
+  // Studies the tools returned: the app's references, or papers in Vera's research library
+  // (knowledge/research.ts, loaded lazily so this module stays light for tests).
+  let library: Record<string, { doi: string; year?: number }> = {};
+  if (allowedRefIds.some((id) => !REFERENCES[id as ReferenceId])) {
+    try {
+      library = require('../knowledge/research').RESEARCH_SOURCES;
+    } catch {
+      library = {};
+    }
+  }
   const refs = allowedRefIds
-    .map((id) => REFERENCES[id as ReferenceId])
-    .filter(Boolean);
+    .map((id) => (REFERENCES[id as ReferenceId] as { doi: string; year?: number } | undefined) ?? library[id])
+    .filter((r): r is { doi: string; year?: number } => !!r);
   for (const m of out.match(URL) ?? []) {
     const url = m.replace(/[.,;:!?]+$/, '').toLowerCase();
     const ok = refs.some((r) => url === `https://doi.org/${r.doi}`.toLowerCase() || url === `doi.org/${r.doi}`.toLowerCase());
     if (!ok) return { ok: false, reason: `link: ${m}` };
   }
 
-  const allowed = [...allowedNumbers, ...PRODUCT_NUMBERS, ...refs.map((r) => r.year), ...refs.flatMap((r) => collectNumbers(r.doi))];
+  const allowed = [...allowedNumbers, ...PRODUCT_NUMBERS, ...refs.map((r) => r.year).filter((y): y is number => typeof y === 'number'), ...refs.flatMap((r) => collectNumbers(r.doi))];
   // DOIs inside allowed links are not numbers the user reads as facts.
   const withoutLinks = out.replace(URL, ' ');
   for (const n of numbersIn(withoutLinks)) {
@@ -161,4 +174,34 @@ export function checkReply(text: string, allowedNumbers: number[], allowedRefIds
 
   if (wordCount(out) > MAX_WORDS) out = trimWords(out, TRIM_WORDS);
   return { ok: true, text: out };
+}
+
+// ---------- crisis and private replies ----------
+
+/** Never in a crisis or private reply: breaks, games, streaks, plans, limits, tasks. */
+const OFF_LIMITS_SENSITIVE =
+  /\b(breaks?|game|games|play|playing|streaks?|plans?|planner|limits?|tasks?|oasis|moss blocks|find lumi|freezes?|check-?ins?)\b/i;
+
+/** Also never in a crisis reply: activities. Lumi listens and points to people who can help. */
+const OFF_LIMITS_CRISIS = /\b(stretch\w*|walk\w*|exercise\w*|workout|breathing (exercise|break)|breathe with|scroll\w*|videos?|reels?)\b/i;
+
+/** Lumi never promises secrecy beyond "this stays on your phone". */
+const CONFIDENTIALITY =
+  /\bconfidential\w*|\b(won'?t|will not|never) (tell|share|report)\b|\bbetween (us|you and me)\b|\bno ?one (will|would|is going to) (ever )?know\b|\b(our|a|your) secret\b|\bkeep (it|this) (a )?secret\b/i;
+
+/**
+ * Extra checks for replies on the crisis and private routes (after checkReply). A reply that
+ * mentions breaks, games, streaks or plans, offers an activity in a crisis, or promises secrecy is
+ * rejected, and the agent uses a written reply instead.
+ */
+export function checkSensitive(text: string, route: 'crisis' | 'private'): GuardResult {
+  if (typeof text !== 'string' || !text.trim()) return { ok: false, reason: 'empty' };
+  const m = OFF_LIMITS_SENSITIVE.exec(text);
+  if (m) return { ok: false, reason: `${route}: mentions ${m[0].toLowerCase()}` };
+  if (route === 'crisis') {
+    const a = OFF_LIMITS_CRISIS.exec(text);
+    if (a) return { ok: false, reason: `crisis: activity ${a[0].toLowerCase()}` };
+  }
+  if (CONFIDENTIALITY.test(text)) return { ok: false, reason: `${route}: confidentiality promise` };
+  return { ok: true, text };
 }

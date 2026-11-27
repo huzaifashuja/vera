@@ -32,7 +32,14 @@ import { ErrorBoundary } from './src/ui/ErrorBoundary';
  */
 const linking = {
   prefixes: ['vera://'],
-  config: { screens: { Breaks: 'breaks', Break: 'break/:id', Verse: 'verse/:key', Lumi: 'lumi' } },
+  config: {
+    screens: {
+      Breaks: 'breaks',
+      Break: 'break/:id',
+      // vera://lumi?entry=today&prompt=How%20am%20I%20doing&focus=1 (the screen checks each param again).
+      Lumi: { path: 'lumi', parse: { focus: (v: string) => v === '1' || v === 'true' } },
+    },
+  },
 };
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});

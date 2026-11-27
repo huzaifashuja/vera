@@ -31,6 +31,7 @@ import { config } from '../config';
 import { clearAllData } from '../db';
 import { FaithSettings } from '../faith/ui/FaithSettings';
 import { LumiSettings } from './lumi/LumiSettings';
+import { SupportSettings } from '../support/ui/SupportSettings';
 import { HEALTH_TYPES, requestTypes, syncHealth, type HealthType } from '../health';
 import { t } from '../i18n';
 import { navigationRef, resetTo } from '../navigation/types';
@@ -399,6 +400,11 @@ export default function SettingsScreen() {
       {/* Lumi: open a chat, what Lumi remembers, clear the conversation (src/screens/lumi). */}
       <Reveal index={6}>
         <LumiSettings />
+      </Reveal>
+
+      {/* Support: someone you trust (phone only) and what to do in danger (src/support). */}
+      <Reveal index={6}>
+        <SupportSettings />
       </Reveal>
 
       {config.cloudConfigured ? (

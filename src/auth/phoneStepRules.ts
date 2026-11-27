@@ -3,11 +3,13 @@
  * (src/auth/__tests__/phoneStepRules.test.ts); the screens use it through src/auth/phoneSteps.ts.
  */
 
-export type PhoneStep = 'Faith' | 'Permissions' | 'Model' | 'Apps';
-export const PHONE_STEPS: readonly PhoneStep[] = ['Faith', 'Permissions', 'Model', 'Apps'];
+export type PhoneStep = 'Faith' | 'Support' | 'Permissions' | 'Model' | 'Apps';
+export const PHONE_STEPS: readonly PhoneStep[] = ['Faith', 'Support', 'Permissions', 'Model', 'Apps'];
 
 export type PhoneState = {
   faithAnswered: boolean;
+  /** The optional "someone you trust" step was answered on this phone (saved or "Not now"). */
+  supportAnswered: boolean;
   permissionsAll: boolean;
   modelReady: boolean;
   appsAllOn: boolean;
@@ -20,6 +22,8 @@ export function stepNeeded(step: PhoneStep, s: PhoneState): boolean {
   switch (step) {
     case 'Faith':
       return !s.faithAnswered;
+    case 'Support':
+      return !s.supportAnswered;
     case 'Permissions':
       return !s.permissionsAll;
     case 'Model':

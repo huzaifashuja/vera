@@ -1,6 +1,14 @@
 # Vera
 
-An Android app for keeping small healthy habits, built with React Native, Expo SDK 58 and a Kotlin accessibility module. There is no iOS code yet.
+Vera helps people take back their attention from short-video feeds. Gemini Nano sorts what you watch on your phone, privately; cloud Gemini turns only your daily numbers into a small, kind plan; and Lumi, a coaching agent, helps you follow through. Built for #BuildHybridAI with Firebase AI Logic. The submission text is in [docs/SUBMISSION.md](docs/SUBMISSION.md).
+
+An Android app built with React Native, Expo SDK 58 and a Kotlin accessibility module. There is no iOS code yet.
+
+## Try it (judges and testers)
+
+1. Install the APK from the GitHub Release on an Android 8+ phone. With Gemini Nano (Pixel 10 or Galaxy S25 family, AICore developer preview on) the on-device parts use Nano; elsewhere they fall back to rules and written replies, never to the cloud.
+2. Open Vera and tap **Continue as a guest**. No login is needed.
+3. Allow the accessibility service and usage access, scroll Instagram Reels, YouTube Shorts or TikTok for a minute, then come back to Vera and talk to Lumi.
 
 ## Prerequisites
 
@@ -134,6 +142,8 @@ Vera makes two kinds of AI calls. They are split on purpose, so that what someon
 
 **The daily plan, in the cloud.** Once a day the app asks cloud Gemini, through `@react-native-firebase/ai`, for three to five small actions and the check-in limits. The request carries only daily totals (minutes per topic and app, health numbers, habit counts) and the setup answers the app allows. It never carries captions, text read from the screen, screenshots or anything about heavy-topic videos. The planning logic (features, progression, validation, prompt, evidence guidelines, limits, model chain) is in `src/plan/ai/` and used to be a server function.
 
+**Lumi, the coaching agent.** An on-phone router decides where each message is answered. Crisis messages get a fixed, caring safety reply on the phone with one tap to the user's trusted contact, 112 (Europe) or a crisis line directory. Feelings are answered by Gemini Nano on the phone only. Coaching questions go to cloud Gemini with function calling over Vera's own data (usage, plan, streak, limits, breaks, a verified research library and a guide to the app); any change waits for the user's tap. Lumi only talks about Vera's domain and has no web access. See [docs/AGENT.md](docs/AGENT.md).
+
 **Why the split.** Video content is the most private thing Vera sees, so only the model on the phone ever handles it. The plan needs nothing but numbers, so a stronger cloud model is fine there. App Check ([src/firebase/init.ts](src/firebase/init.ts)) guards every Firebase AI Logic call from the app.
 
 ## Checks
@@ -146,5 +156,7 @@ cd android && ./gradlew :accessibility-reader:testDebugUnitTest && cd ..
 
 ## More docs
 
+- [docs/SUBMISSION.md](docs/SUBMISSION.md): hackathon description and judging notes
+- [docs/AGENT.md](docs/AGENT.md): how Lumi works
 - [docs/TESTING.md](docs/TESTING.md): on-phone test checklist
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app works

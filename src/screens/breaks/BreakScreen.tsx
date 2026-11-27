@@ -1,6 +1,6 @@
 import { usePreventRemove, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { X } from 'lucide-react-native';
+import { MessageCircle, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -28,6 +28,7 @@ import { useApp } from '../../state/AppState';
 import { color, dur, font, hitTarget, leading, space, text, tracking } from '../../theme';
 import { Button, Card, Chip, ErrorState, MascotImage } from '../../ui';
 import { useReduceMotion } from '../../ui/useReduceMotion';
+import { openLumi } from '../lumi/openLumi';
 
 type Nav = NativeStackNavigationProp<RootParamList, 'Break'>;
 
@@ -274,6 +275,17 @@ function Result({
             <Text style={styles.source}>{info.evidence.source}</Text>
             <StudyLinks refs={info.evidence.refs} />
           </Card>
+        </Animated.View>
+
+        {/* Lumi hears how it went: the chat opens with this break named and the keyboard up. */}
+        <Animated.View entering={reduce ? undefined : FadeIn.delay(cardDelay + dur.short).duration(dur.long)}>
+          <Button
+            variant="secondary"
+            label={t.lumi.touch.afterBreak}
+            accessibilityLabel={t.lumi.touch.afterBreak}
+            icon={<MessageCircle size={18} color={color.primaryInk} strokeWidth={2.2} />}
+            onPress={() => openLumi({ entry: 'chat', prompt: t.lumi.touch.prompts.afterBreak(s.names[id].title), focus: true })}
+          />
         </Animated.View>
       </ScrollView>
 

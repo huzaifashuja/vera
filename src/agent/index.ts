@@ -20,6 +20,7 @@ import { cloudModel } from './engine/cloudModel';
 import { LumiAgent, type LumiDeps } from './engine/agent';
 import { conversationStore, memoryStore } from './engine/store';
 import { nanoPort } from './nanoPort';
+import { supportInfo } from '../support/contact';
 import { getTools, setMemoryStore } from './tools';
 import type { LumiAgentApi, MemoryStore, ToolContext } from './types';
 
@@ -46,6 +47,8 @@ export function createLumiAgent(deps: Partial<LumiDeps> = {}): LumiAgent {
       const ctx = await toolContext();
       return buildSnapshot(ctx.settings, ctx.now);
     },
+    // The trusted contact and emergency number, for crisis replies only (phone only, never a prompt).
+    support: supportInfo,
     ...deps,
   });
 }

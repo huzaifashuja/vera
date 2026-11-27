@@ -57,7 +57,7 @@ export default function ModelScreen({ navigation }: NativeStackScreenProps<Setup
 
   return (
     <SetupFrame
-      step={6}
+      step={7}
       title={t.setup.model.title}
       body={t.setup.model.body}
       primaryLabel={primaryLabel}

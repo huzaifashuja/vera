@@ -29,6 +29,8 @@ import { Body, Label, Screen } from '../ui';
 import { Reveal } from '../ui/Atmosphere';
 import { Card } from '../ui/Card';
 import { NightCard } from '../ui/NightCard';
+import { AskLumiRow } from './lumi/AskLumiRow';
+import { feedPrompt } from './lumi/touchpoints';
 import { ProgressRing } from '../ui/ProgressRing';
 import { Stepper } from '../ui/Stepper';
 import { limitSource, limitValue, usePlanLimit, userSetsLimit, type LimitKey } from '../plan/limits';
@@ -209,7 +211,7 @@ export default function FeedScreen() {
           .join('. ');
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen contentStyle={styles.content} fab>
       <View style={styles.headerText}>
         <Label>{f.kicker}</Label>
         <Text accessibilityRole="header" style={styles.title}>
@@ -258,6 +260,8 @@ export default function FeedScreen() {
             </View>
           ))}
         </Card>
+        {/* Not sure which number fits: Lumi can look at the week and suggest one (the user still confirms). */}
+        <AskLumiRow question={feedPrompt(over)} />
         <View style={styles.sectionHead}>
           <SectionHeader title={f.lyingDown} />
           <Label>{f.lyingDownHint}</Label>

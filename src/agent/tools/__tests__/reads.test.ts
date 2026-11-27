@@ -122,20 +122,29 @@ describe('suggest_break', () => {
 });
 
 describe('get_research', () => {
-  it('returns only references.ts entries with the app finding and a DOI link', async () => {
+  it('answers every topic with library entries, the citation and a DOI link', async () => {
     for (const topic of RESEARCH_TOPICS) {
       const r = await getResearch.run({ topic }, makeCtx());
       expect(r.ok).toBe(true);
-      const refs = (r.data as any).refs as { id: string; short: string; url: string; finding: string }[];
-      expect(refs.length).toBeGreaterThan(0);
-      for (const ref of refs) {
-        const known = REFERENCES[ref.id as keyof typeof REFERENCES];
-        expect(known).toBeDefined();
-        expect(ref.short).toBe(known.cite);
-        expect(ref.url).toBe(`https://doi.org/${known.doi}`);
-        expect(ref.finding).not.toMatch(/[—–]/);
+      const results = (r.data as any).results as { citation: string; url: string; finding: string }[];
+      expect(results.length).toBeGreaterThan(0);
+      for (const x of results) {
+        expect(x.url).toMatch(/^https:\/\/doi\.org\//);
+        expect(x.finding).not.toMatch(/[—–]/);
       }
       expect(r.cards?.[0].type).toBe('research');
+    }
+  });
+
+  it("keeps the app's own citations for studies in references.ts", async () => {
+    const r = await getResearch.run({ topic: 'short_video_attention' }, makeCtx());
+    const card = r.cards?.[0];
+    if (card?.type !== 'research') throw new Error('no research card');
+    for (const ref of card.refs) {
+      const known = REFERENCES[ref.id as keyof typeof REFERENCES];
+      expect(known).toBeDefined();
+      expect(ref.short).toBe(known.cite);
+      expect(ref.url).toBe(`https://doi.org/${known.doi}`);
     }
   });
 
@@ -146,9 +155,10 @@ describe('get_research', () => {
     expect(t.insights.brainrot.inBed(10, 8)).toContain(APP_FINDINGS.kheirinejad2022!.replace(/\.$/, ''));
   });
 
-  it('has nothing on topics without verified studies', async () => {
-    const r = await getResearch.run({ topic: 'habits' }, makeCtx());
+  it('has nothing on topics or questions without verified studies', async () => {
+    expect((await getResearch.run({ topic: 'diet_supplements' }, makeCtx())).ok).toBe(false);
+    const r = await getResearch.run({ question: 'what is the capital of France?' }, makeCtx());
     expect(r.ok).toBe(false);
-    expect(r.error).toContain('No verified studies');
+    expect(r.error).toContain('No verified study');
   });
 });

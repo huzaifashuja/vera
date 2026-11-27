@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { todayVerse } from '../../faith/today';
 import { VerseCard } from '../../faith/ui/VerseCard';
 import type { Verse } from '../../faith/verses';
-import { navigationRef } from '../../navigation/types';
 import { useApp } from '../../state/AppState';
 import { dayKey } from '../../streak/dayKey';
 import { Reveal } from '../../ui/Atmosphere';
@@ -48,7 +47,7 @@ export function VerseToday({
   if (!on || !verse) return null;
   return (
     <Reveal index={revealIndex}>
-      <VerseCard verse={verse} onPress={() => navigationRef.navigate('Verse', { key: verse.key })} />
+      <VerseCard verse={verse} />
     </Reveal>
   );
 }

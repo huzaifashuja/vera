@@ -18,6 +18,8 @@ export type SetupParamList = {
   Readiness: { habits: HabitAnswers };
   /** Optional: the daily Quran verse preference (src/faith). */
   Faith: undefined;
+  /** Optional: someone the user trusts, offered by Lumi in a crisis (src/support, phone only). */
+  Support: undefined;
   Model: undefined;
   Permissions: undefined;
   Apps: undefined;
@@ -43,10 +45,13 @@ export type RootParamList = {
   Breaks: { trigger?: BreakTrigger } | undefined;
   /** One break game, its round built fresh by the engine. */
   Break: { id: BreakId; trigger?: BreakTrigger };
-  /** Lumi's chat (src/screens/lumi), opened over any screen; [entry] shapes Lumi's first message. */
-  Lumi: { entry?: Entry } | undefined;
-  /** One Quran verse full screen with its recitation (src/faith), by verse key such as "7:170". */
-  Verse: { key: string };
+  /**
+   * Lumi's chat (src/screens/lumi), opened over any screen; [entry] shapes Lumi's first message,
+   * [prompt] is sent once as the user's message on open, [focus] raises the keyboard.
+   */
+  Lumi: { entry?: Entry; prompt?: string; focus?: boolean } | undefined;
+  /** Settings > Support: add, edit or remove someone you trust (src/screens/support). */
+  SupportContact: undefined;
   /** Temporary: compares the classifiers. */
   Evals: undefined;
 };

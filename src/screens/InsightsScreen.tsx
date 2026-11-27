@@ -43,6 +43,8 @@ import { Reveal } from '../ui/Atmosphere';
 import { Card } from '../ui/Card';
 import { IconBadge } from '../ui/IconBadge';
 import { NightCard } from '../ui/NightCard';
+import { AskLumiRow } from './lumi/AskLumiRow';
+import { insightsPrompt } from './lumi/touchpoints';
 import { WeekBars } from '../ui/WeekBars';
 import { Chip, SectionHeader, StatTile, TileGrid } from '../ui/Widgets';
 
@@ -264,7 +266,7 @@ export default function InsightsScreen() {
   const nothingOn = !sources.usage && !sources.capture && !sources.health;
 
   return (
-    <Screen contentStyle={styles.content}>
+    <Screen contentStyle={styles.content} fab>
       <View style={styles.headerText}>
         <Label>{t.insights.week}</Label>
         <Text accessibilityRole="header" style={styles.title}>
@@ -426,6 +428,11 @@ function ScreenTimeSection({
             />
           </View>
         </NightCard>
+      </Reveal>
+
+      {/* Lumi reads the same week: a question about this chart, sent as the chat opens. */}
+      <Reveal index={1}>
+        <AskLumiRow question={insightsPrompt(data.dailyMinutes)} />
       </Reveal>
 
       <Reveal index={1} style={styles.gap}>

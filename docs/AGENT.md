@@ -20,13 +20,37 @@ of something Lumi can do. Lumi never claims to be a therapist or a doctor.
 
 Order matters; the first match wins.
 
-1. **crisis**: self-harm, suicide, wanting to die, eating-disorder harm, abuse or immediate danger.
-   A fixed, warm safety reply: you deserve support right now, please contact your local emergency
-   number or a crisis line, or someone you trust; Lumi stays with them; a Breathe break offered.
-   No model, nothing sent anywhere, no invented phone numbers.
+1. **crisis**: self-harm, suicide, wanting to die ("I don't want to be here anymore"), "I'm not
+   safe", eating-disorder harm, abuse or immediate danger (false-positive guards such as "dying to
+   try" stay). The first reply is a fixed template, no model and nothing sent anywhere:
+   acknowledge and care ("I'm really sorry you're feeling this much pain. Thank you for telling me.
+   You matter, and you don't have to carry this alone."), name the trusted contact if one is saved,
+   and say Lumi is listening. Lumi asks no safety question and offers no preset safety buttons: Vera is not a safety service and nobody acts on a tap, so the card points to real people. It carries a **support card** (`ToolCard` type `support`,
+   `src/screens/lumi/SupportCard.tsx`): Call and Text the trusted contact (the text is prefilled
+   "I'm not okay right now. Can you call me?"), Call emergency services (112 only where 112 works
+   on mobiles: the EU and EEA, the UK, Switzerland and other European 112 countries, from the
+   phone's locale region; elsewhere "your local emergency number" and no call button), and Find a
+   crisis line near you (findahelpline.com, a free directory). No other phone number is ever named.
+   With no contact saved the card offers "Add someone you trust". No quick replies.
+   **Crisis mode** (`engine/crisis.ts`): the rest of that conversation stays crisis until the user
+   clears it or 24 hours pass since the last support card. A typed "I'm not safe" urges emergency services or the contact now and shows the card again; a typed "I'm safe for now" gets "I'm glad. I'm here. Do you want to tell me what's been happening?"; new risk words
+   bring the card back. Anything else goes to Gemini Nano on the phone only with a crisis prompt
+   (listen, tell them they matter, encourage reaching out, nothing else), with written listening
+   replies as the fallback. Never the cloud, and never a break, game, breathe or stretch card, a
+   streak, plan or limit, a "take a break", or a promise of secrecy beyond "this stays on your
+   phone".
+   **Someone you trust** (`src/support`): optional, asked in setup after the verse step ("Not now"
+   skips it) and editable in Settings > Support, which also has "If you are in danger". Name and
+   number stay on this phone only (SQLite kv, kept per account in `phone_memory` through a log
+   out); never synced, never in any prompt, cloud or Nano (`redactContact` strips it from the
+   crisis thread before Nano sees it).
 2. **private**: the user talks about how they feel, or about what they watched in detail. Answered
-   by Gemini Nano on the phone only (`NanoPort`). If Nano is missing or fails: a kind written reply
-   from templates plus an offer (Breathe, a short walk, talk about the plan). Never the cloud.
+   by Gemini Nano on the phone only (`NanoPort`), or a written reply when Nano is missing or fails.
+   Never the cloud. Listening first: reflect the feeling, say it makes sense, ask one open
+   question. No card and no activity on the first turns. An activity is offered only when the user
+   asks for something to do ("What can I do?", then with the Breathe card) or, as an option, after
+   two private turns ("we could try a few slow breaths, or keep talking"). Distress words go to the
+   crisis route instead.
 3. **off_topic**: clearly outside the domain (keyword and pattern lists, plus the coach model's own
    `out_of_scope` signal). Template reply.
 4. **smalltalk**: greetings, thanks, "who are you". Short template or Nano reply, no tools.
@@ -63,6 +87,9 @@ a tool result, citations only from references.ts, no em dashes, no emoji, at mos
 plain warm English. A reply that breaks a rule is replaced by a safe template. Daily message cap.
 Gemini busy or offline: a short honest reply and the offer to try again; read tools still answer
 "how much did I scroll" questions from templates without the model.
+Crisis and private replies also pass `checkSensitive`: no breaks, games, streaks, plans, limits or
+tasks, no promise of secrecy, and in a crisis no activities (walk, stretch, breathing exercise) and
+no numbers at all. A Nano reply that fails is replaced by a written one.
 
 ## Memory
 

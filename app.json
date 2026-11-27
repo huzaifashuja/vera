@@ -50,14 +50,6 @@
           }
         }
       ],
-      [
-        "expo-audio",
-        {
-          "recordAudioAndroid": false,
-          "enableBackgroundPlayback": false,
-          "enableBackgroundRecording": false
-        }
-      ],
       "./plugins/withHealthConnectDelegate",
       "./plugins/withReleaseSigning",
       [

@@ -11,6 +11,7 @@ import {
   type PendingAction,
   type Route,
   type SendResult,
+  type SupportInfo,
   type ToolCard,
   type ToolContext,
   type ToolDef,
@@ -19,9 +20,10 @@ import {
   type UserSnapshot,
   type Via,
 } from '../types';
-import { checkReply, collectNumbers, numbersIn, trimWords, wordCount } from './guardrails';
-import { buildNanoClassifyPrompt, buildNanoPrompt, buildNanoSmalltalkPrompt, buildSystemPrompt, OUT_OF_SCOPE } from './prompt';
-import { confirmPrivacy, isBorderline, isIdentityQuestion, route as routeMessage } from './router';
+import { crisisFollowUp, crisisThread, inCrisisMode, redactContact } from './crisis';
+import { checkReply, checkSensitive, collectNumbers, numbersIn, trimWords, wordCount } from './guardrails';
+import { buildNanoClassifyPrompt, buildNanoCrisisPrompt, buildNanoPrompt, buildNanoSmalltalkPrompt, buildSystemPrompt, OUT_OF_SCOPE } from './prompt';
+import { confirmPrivacy, isBorderline, isIdentityQuestion, normalize, route as routeMessage } from './router';
 import * as T from './templates';
 
 /**
@@ -45,10 +47,30 @@ export type LumiDeps = {
   timeoutMs?: number;
   /** Gemini Nano time per reply. */
   nanoTimeoutMs?: number;
+  /**
+   * The trusted contact and emergency number for crisis replies (src/support). Read on the phone
+   * and only ever put in a support card or a template, never in a prompt. Without it the card
+   * has no contact and no number to dial.
+   */
+  support?: () => Promise<SupportInfo>;
 };
 
 /** Words in a private (Nano) reply. */
 export const NANO_MAX_WORDS = 60;
+/** Words in a crisis-mode (Nano) reply. */
+export const NANO_CRISIS_MAX_WORDS = 50;
+
+/** Used when the support info cannot be read: no contact, no number to dial, the helpline directory. */
+export const NO_SUPPORT_INFO: SupportInfo = {
+  contact: null,
+  emergency: 'your local emergency number',
+  region: 'other',
+  helplineUrl: 'https://findahelpline.com',
+};
+
+/** The user asks for something to do (private route): only then is an activity offered at once. */
+const ASKS_FOR_ACTIVITY =
+  /\b(what (can|should|could) i do|what (would|might|could) help|something (to do|that (might|could|would) help)|any (ideas|tips)|give me something|help me (feel|calm|relax|cope)|how (can|do) i (feel better|calm down|cope)|distract me|what now)\b/;
 const NANO_TIMEOUT_MS = 15_000;
 const CLASSIFY_TIMEOUT_MS = 4_000;
 /** Longest user text kept in the conversation (the reply only reads MAX_INPUT_CHARS). */
@@ -200,6 +222,15 @@ export class LumiAgent implements LumiAgentApi {
     }
   }
 
+  private async supportInfo(): Promise<SupportInfo> {
+    if (!this.deps.support) return NO_SUPPORT_INFO;
+    try {
+      return (await this.deps.support()) ?? NO_SUPPORT_INFO;
+    } catch {
+      return NO_SUPPORT_INFO;
+    }
+  }
+
   private async nanoReady(): Promise<boolean> {
     try {
       return await this.deps.nano.available();
@@ -329,8 +360,10 @@ export class LumiAgent implements LumiAgentApi {
     const decision = routeMessage(raw, history);
     let r = decision.route;
 
-    // Safety first: crisis is answered even past the caps, with no model and nothing sent.
-    if (r === 'crisis') return this.fromTemplate(T.crisisReply(), 'crisis');
+    // Safety first: crisis is answered even past the caps, with no model and nothing sent. The
+    // rest of that conversation stays in crisis mode (on the phone only, no breaks or plans).
+    if (inCrisisMode(history, this.now().getTime())) return this.crisisFollowUpReply(raw, history, r === 'crisis');
+    if (r === 'crisis') return this.fromTemplate(T.crisisReply(await this.supportInfo()), 'crisis');
 
     if (this.userMessagesToday(history) >= AGENT_LIMITS.MAX_MESSAGES_PER_DAY) return this.fromTemplate(T.dailyCapReply(), r);
     if (raw.length > AGENT_LIMITS.MAX_INPUT_CHARS) return this.fromTemplate(T.tooLongReply(), r);
@@ -342,7 +375,7 @@ export class LumiAgent implements LumiAgentApi {
       } catch {
         // Keep the rules' decision.
       }
-      if (r === 'crisis') return this.fromTemplate(T.crisisReply(), 'crisis');
+      if (r === 'crisis') return this.fromTemplate(T.crisisReply(await this.supportInfo()), 'crisis');
     }
 
     switch (r) {
@@ -359,23 +392,80 @@ export class LumiAgent implements LumiAgentApi {
 
   // ---------- private and smalltalk (on the phone only) ----------
 
+  /**
+   * Listening first: the first private turns reflect and ask, with no activity and no card. An
+   * activity is offered only when the user asks for something to do (with the Breathe card), or
+   * as an option once they have been heard for two private turns.
+   */
+  private privateStage(raw: string, history: Turn[]): T.PrivateStage {
+    if (ASKS_FOR_ACTIVITY.test(normalize(raw))) return 'asked';
+    let heard = 0;
+    for (let i = history.length - 1; i >= 0 && heard < 2; i -= 1) {
+      const t = history[i];
+      if (t.role !== 'lumi') continue;
+      if (t.route !== 'private') break;
+      heard += 1;
+    }
+    return heard >= 2 ? 'offer' : 'listen';
+  }
+
   private async privateReply(raw: string, history: Turn[]): Promise<Turn> {
+    const stage = this.privateStage(raw, history);
     if (await this.nanoReady()) {
       try {
         const out = await withTimeout(
-          this.deps.nano.generate(buildNanoPrompt(raw, history.slice(-2)), { maxTokens: 160 }),
+          this.deps.nano.generate(buildNanoPrompt(raw, history.slice(-2), stage), { maxTokens: 160 }),
           this.deps.nanoTimeoutMs ?? NANO_TIMEOUT_MS,
         );
         const g = checkReply(out, numbersIn(raw), []);
-        if (g.ok) {
+        const s = g.ok ? checkSensitive(g.text, 'private') : g;
+        if (g.ok && s.ok) {
           const text = wordCount(g.text) > NANO_MAX_WORDS ? trimWords(g.text, NANO_MAX_WORDS) : g.text;
-          return this.lumi({ text, route: 'private', via: 'nano', suggestions: T.PRIVATE_SUGGESTIONS, cards: [T.breatheCard('A slow breath can ease a heavy moment')] });
+          return this.lumi({ text, route: 'private', via: 'nano', suggestions: T.privateSuggestions(stage), cards: T.privateCards(stage) });
         }
       } catch {
         // Fall through to the written reply.
       }
     }
-    return this.fromTemplate(T.privateReply(this.rand()), 'private');
+    return this.fromTemplate(T.privateReply(this.rand(), stage), 'private');
+  }
+
+  // ---------- crisis mode (on the phone only: templates, then Nano with a crisis prompt) ----------
+
+  /**
+   * A message later in a crisis conversation. "I'm not safe" and new risk words get the support
+   * card again; "I'm safe for now" gets a gentle reply; anything else is listened to by Nano with
+   * the crisis prompt, or a written reply. Never the cloud, never a break, game, streak or plan.
+   */
+  private async crisisFollowUpReply(raw: string, history: Turn[], risk: boolean): Promise<Turn> {
+    const info = await this.supportInfo();
+    const lastLumi = [...history].reverse().find((t) => t.role === 'lumi');
+    const kind = crisisFollowUp(raw, lastLumi, info);
+    if (kind === 'unsafe') return this.fromTemplate(T.crisisUnsafeReply(info), 'crisis');
+    if (risk) return this.fromTemplate(T.crisisAgainReply(info), 'crisis');
+    if (kind === 'safe') return this.fromTemplate(T.crisisSafeReply(info), 'crisis');
+    if (kind === 'contact') return this.fromTemplate(T.crisisContactReply(info), 'crisis');
+
+    const fallback = T.crisisListenReply(info, this.rand());
+    if (await this.nanoReady()) {
+      try {
+        // The trusted contact never goes into a prompt, not even Nano's.
+        const recent = crisisThread(history)
+          .slice(-4)
+          .map((t) => ({ ...t, text: redactContact(t.text, info) }));
+        const prompt = buildNanoCrisisPrompt(redactContact(raw.slice(0, AGENT_LIMITS.MAX_INPUT_CHARS), info), recent);
+        const out = await withTimeout(this.deps.nano.generate(prompt, { maxTokens: 120 }), this.deps.nanoTimeoutMs ?? NANO_TIMEOUT_MS);
+        const g = checkReply(out, numbersIn(raw), []);
+        const s = g.ok ? checkSensitive(g.text, 'crisis') : g;
+        if (g.ok && s.ok && numbersIn(g.text).length === 0) {
+          const text = wordCount(g.text) > NANO_CRISIS_MAX_WORDS ? trimWords(g.text, NANO_CRISIS_MAX_WORDS) : g.text;
+          return this.lumi({ text, route: 'crisis', via: 'nano', suggestions: fallback.suggestions });
+        }
+      } catch {
+        // The written reply is used.
+      }
+    }
+    return this.fromTemplate(fallback, 'crisis');
   }
 
   private async smalltalkReply(raw: string): Promise<Turn> {

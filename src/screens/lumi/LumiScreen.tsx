@@ -1,6 +1,7 @@
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { X } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { EyeOff, HeartHandshake, Info, MessageCircle, Sparkles, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,23 +13,28 @@ import { t } from '../../i18n';
 import type { RootParamList } from '../../navigation/types';
 import { color, font, leading, space, text, tracking } from '../../theme';
 import { ErrorState, Skeleton } from '../../ui';
+import { IconBadge } from '../../ui/IconBadge';
+import { InfoSheet } from '../../ui/InfoSheet';
 import {
   Arrive,
+  ChatWelcome,
   Composer,
+  type ComposerHandle,
   FailedLine,
   LUMI_INDENT,
   LumiAvatar,
   LumiRow,
+  MetaLine,
   PendingBlock,
+  StarterGrid,
   Suggestions,
   TimeHeader,
-  TraceChips,
   TypingIndicator,
   UserRow,
-  ViaLine,
 } from './ChatParts';
 import { LumiCard } from './LumiCards';
-import { needsTimeHeader, parseEntry, quickReplies, startsGroup, traceLabels, viaBadge } from './present';
+import { needsTimeHeader, quickReplies, startsGroup, traceLabels, traceSummary, viaBadge } from './present';
+import { parseLumiParams } from './touchpoints';
 import { useKeyboardInset } from './useKeyboardInset';
 import { useLumiAgent } from './useLumiAgent';
 
@@ -37,20 +43,25 @@ type Nav = NativeStackNavigationProp<RootParamList, 'Lumi'>;
 type Row = { turn: Turn; first: boolean; header: boolean };
 
 const LOCAL = 'local-';
+/** Wait for the modal's slide before raising the keyboard, or Android drops the focus. */
+const FOCUS_DELAY_MS = 380;
 
 /**
  * Lumi's chat. Everything goes through the agent API (src/agent/index.ts): the opening for the
  * entry point, each message, and the Yes or Not now on a pending change. The list is inverted so
  * the newest message sits just above the composer, and the composer rides the keyboard.
+ * A [prompt] param is sent once as the user's message when the chat is ready; [focus] raises the
+ * keyboard (see openLumi.ts).
  */
 export default function LumiScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootParamList, 'Lumi'>>();
-  const entry = parseEntry(route.params?.entry);
+  const { entry } = parseLumiParams(route.params);
   const agent = useLumiAgent();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
   const s = t.lumi;
+  const c = t.lumi.chat;
 
   const [turns, setTurns] = useState<Turn[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -58,12 +69,18 @@ export default function LumiScreen() {
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const [answering, setAnswering] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [info, setInfo] = useState(false);
+  const input = useRef<ComposerHandle>(null);
   // Messages that arrived while the screen is open get a soft entrance; history appears still.
   const fresh = useRef(new Set<string>());
   const alive = useRef(true);
+  // The params object whose prompt and focus were already handled (each open sends at most once).
+  const handled = useRef<object | null>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       alive.current = false;
+      if (focusTimer.current) clearTimeout(focusTimer.current);
     },
     [],
   );
@@ -125,6 +142,24 @@ export default function LumiScreen() {
     }
   };
 
+  // A touch point's question (prompt) and keyboard (focus), once per open, after the chat loads.
+  // Re-renders keep the same params object, and the params are cleared once handled.
+  useEffect(() => {
+    const raw = route.params;
+    if (status !== 'ready' || sending || !raw || handled.current === raw) return;
+    handled.current = raw;
+    const { prompt, focus } = parseLumiParams(raw);
+    if (!prompt && !focus) return;
+    if (prompt) void send(prompt);
+    if (focus) {
+      if (focusTimer.current) clearTimeout(focusTimer.current);
+      focusTimer.current = setTimeout(() => input.current?.focus(), FOCUS_DELAY_MS);
+    }
+    navigation.setParams({ prompt: undefined, focus: undefined });
+    // send is recreated each render; the guard above keeps this to one run per params object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, sending, route.params, navigation]);
+
   const retry = () => {
     if (!failed) return;
     const { id, text: body } = failed;
@@ -168,7 +203,9 @@ export default function LumiScreen() {
     return out.reverse();
   }, [turns]);
 
-  const replies = sending || failed ? [] : quickReplies(turns, s.starters);
+  // Before the first message: the welcome on top and the four starters by the composer.
+  const unstarted = status === 'ready' && !turns.some((x) => x.role === 'user');
+  const replies = sending || failed || unstarted ? [] : quickReplies(turns, s.starters);
 
   const renderItem = ({ item }: { item: Row }) => {
     const { turn, first, header } = item;
@@ -182,13 +219,11 @@ export default function LumiScreen() {
         </Arrive>
       );
     }
-    const labels = traceLabels(turn.trace);
     return (
       <Arrive animate={animate}>
         {header ? <TimeHeader ts={turn.ts} /> : null}
         <LumiRow first={first || header} text={turn.text}>
-          <ViaLine via={viaBadge(turn)} />
-          <TraceChips labels={labels} />
+          <MetaLine via={viaBadge(turn)} trace={traceSummary(traceLabels(turn.trace))} />
           {turn.cards?.map((card, i) => (
             <View key={`${card.type}${i}`} style={styles.stretch}>
               <LumiCard card={card} onStartBreak={startBreak} />
@@ -210,12 +245,16 @@ export default function LumiScreen() {
       onLayout={keyboard.onLayout}
     >
       <View style={[styles.header, { paddingTop: insets.top + space.xs }]}>
-        <LumiAvatar size={44} pose="happy" />
-        <View style={styles.headerText} accessible accessibilityRole="header" accessibilityLabel={`${s.title}. ${s.privacy}`}>
+        <LumiAvatar size={44} pose={sending ? 'idea' : 'happy'} />
+        <View style={styles.headerText} accessible accessibilityRole="header" accessibilityLabel={c.headerA11y}>
           <Text style={styles.name}>{s.title}</Text>
-          <Text style={styles.privacy}>{s.privacy}</Text>
+          <View style={styles.statusRow}>
+            <View style={styles.statusDot} />
+            <Text style={styles.status}>{c.status}</Text>
+          </View>
         </View>
-        <IconButton icon={X} accessibilityLabel={s.close} onPress={close} style={styles.close} />
+        <IconButton icon={Info} accessibilityLabel={c.info} onPress={() => setInfo(true)} style={styles.headerButton} />
+        <IconButton icon={X} accessibilityLabel={s.close} onPress={close} style={styles.headerButton} />
       </View>
 
       {status === 'loading' ? (
@@ -240,16 +279,50 @@ export default function LumiScreen() {
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
-          ListHeaderComponent={sending ? <TypingIndicator /> : undefined}
+          // Inverted: the header sits by the composer, the footer at the top.
+          ListHeaderComponent={
+            sending ? (
+              <TypingIndicator />
+            ) : unstarted ? (
+              <StarterGrid items={c.starterCards} disabled={sending} onPick={(x) => void send(x)} />
+            ) : undefined
+          }
+          ListFooterComponent={unstarted ? <ChatWelcome /> : undefined}
           showsVerticalScrollIndicator={false}
         />
       )}
 
       <View style={styles.dock}>
         <Suggestions items={replies} disabled={sending || status !== 'ready'} onPick={(x) => void send(x)} />
-        <Composer value={draft} onChange={setDraft} onSend={() => void send(draft)} sending={sending || status !== 'ready'} />
+        <Composer ref={input} value={draft} onChange={setDraft} onSend={() => void send(draft)} sending={sending || status !== 'ready'} />
       </View>
+
+      <PrivacySheet visible={info} onClose={() => setInfo(false)} />
     </View>
+  );
+}
+
+/** The info button's sheet: what stays on the phone and what goes to Gemini. */
+function PrivacySheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const p = t.lumi.privacySheet;
+  const rows: { icon: LucideIcon; title: string; body: string }[] = [
+    { icon: HeartHandshake, title: p.feelingsTitle, body: p.feelingsBody },
+    { icon: Sparkles, title: p.planTitle, body: p.planBody },
+    { icon: EyeOff, title: p.videosTitle, body: p.videosBody },
+    { icon: MessageCircle, title: p.chatTitle, body: p.chatBody },
+  ];
+  return (
+    <InfoSheet visible={visible} title={p.title} closeLabel={p.close} closeA11y={p.closeA11y} onClose={onClose}>
+      {rows.map((r) => (
+        <View key={r.title} style={styles.sheetRow} accessible accessibilityLabel={`${r.title}. ${r.body}`}>
+          <IconBadge icon={r.icon} fg={color.primaryInk} bg={color.primarySoft} size={40} shape="circle" />
+          <View style={styles.sheetText}>
+            <Text style={styles.sheetTitle}>{r.title}</Text>
+            <Text style={styles.sheetBody}>{r.body}</Text>
+          </View>
+        </View>
+      ))}
+    </InfoSheet>
   );
 }
 
@@ -259,7 +332,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingHorizontal: space.md,
+    paddingStart: space.md,
+    paddingEnd: space.xs,
     paddingBottom: space.sm,
     backgroundColor: color.paper,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -267,8 +341,10 @@ const styles = StyleSheet.create({
   },
   headerText: { flex: 1, gap: space['3xs'] },
   name: { fontFamily: font.displayMedium, fontSize: text.md, lineHeight: leading.md, letterSpacing: tracking.head, color: color.ink },
-  privacy: { fontFamily: font.body, fontSize: text.xs, lineHeight: leading.xs, color: color.muted },
-  close: { backgroundColor: color.paper },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space['2xs'] + 2 },
+  statusDot: { width: space.xs, height: space.xs, borderRadius: space['2xs'], backgroundColor: color.sage },
+  status: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.muted },
+  headerButton: { backgroundColor: color.paper },
 
   list: { flex: 1 },
   // Inverted: paddingTop is the space above the composer, paddingBottom the space under the header.
@@ -281,5 +357,10 @@ const styles = StyleSheet.create({
   skelBubble: { flex: 1, marginEnd: space.xl },
   skelUser: { marginStart: LUMI_INDENT + space.xl },
 
-  dock: { backgroundColor: color.paper, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.rule, paddingTop: space['2xs'] },
+  dock: { backgroundColor: color.paper, paddingTop: space['2xs'] },
+
+  sheetRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  sheetText: { flex: 1, gap: space['3xs'] },
+  sheetTitle: { fontFamily: font.bodyMedium, fontSize: text.body, lineHeight: leading.body, color: color.ink },
+  sheetBody: { fontFamily: font.body, fontSize: text.sm, lineHeight: leading.sm, color: color.muted },
 });

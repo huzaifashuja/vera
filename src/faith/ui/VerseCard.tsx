@@ -18,7 +18,7 @@ export function VerseCard({
 }: {
   verse: Verse;
   variant?: 'today' | 'break';
-  /** Opens the verse full screen with its recitation. */
+  /** Optional tap action (none in Vera: the verse is text only, no recitation). */
   onPress?: () => void;
 }) {
   const small = variant === 'break';

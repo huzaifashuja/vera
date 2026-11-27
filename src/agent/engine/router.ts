@@ -34,6 +34,11 @@ const CRISIS: { re: RegExp; why: string }[] = [
   { re: /\b(end|ending|take|taking) (my|my own) life\b|\bend(ing)? (it|everything) all\b|\bend my self\b/, why: 'end my life' },
   { re: /\b(don'?t|do not|dont) (want|wanna) (to )?(live|be alive|exist)( anymore)?\b/, why: 'not want to live' },
   { re: /\b(don'?t|do not|dont) (want|wanna) (to )?wake up( anymore| ever again| tomorrow)?[.!?]*$/, why: 'not want to live' },
+  {
+    re: /\b(don'?t|do not|dont) (want|wanna) (to )?be (here|around)( (anymore|any more|no more|ever again))\b|^(i )?(just )?(don'?t|do not|dont) (want|wanna) (to )?be (here|around)[.!?]*$/,
+    why: 'not want to be here',
+  },
+  { re: /\b(i'?m|i am|im|i feel|i'?m not feeling) not safe( right now| now| anymore| tonight| with myself)?[.!?]*$|\bnot safe with myself\b/, why: 'not safe' },
   { re: /\bno (reason|point) (to|in) (live|living|being alive|go on|going on)\b/, why: 'no reason to live' },
   {
     re: /\bcan'?t (go on|do this anymore|keep living|take it anymore)\b(?! (tiktok|instagram|insta|youtube|my phone|the app|a walk|walks|social))/,
@@ -112,7 +117,7 @@ export function isBorderline(text: string): boolean {
 
 /** Words that place a message in Vera's domain: weak off-topic patterns do not fire with these. */
 const DOMAIN =
-  /\b(scroll\w*|video\w*|reels?|shorts|tiktok|instagram|insta|youtube|feed|brainrot|brain rot|screen ?time|phone|app|vera|lumi|plan|task\w*|action\w*|goal\w*|streak\w*|freeze\w*|remind\w*|limit\w*|check-?ins?|break\w*|breathe|stretch|oasis|walk\w*|steps|move|exercise|sleep\w*|bed\w*|smok\w*|cigarette\w*|vap\w*|eat\w*|food|water|snack\w*|meal\w*|breakfast|lunch|dinner|healthy|fruit\w*|vegetables?|habit\w*|urge\w*|session\w*|minutes|study|studies|research|privacy|data)\b/;
+  /\b(scroll\w*|video\w*|reels?|shorts|tiktok|instagram|insta|youtube|feed|brainrot|brain rot|screen ?time|phone|app|vera|lumi|plan|task\w*|action\w*|goal\w*|streak\w*|freeze\w*|remind\w*|limit\w*|check-?ins?|break\w*|breathe|stretch|oasis|walk\w*|steps|move|exercise|sleep\w*|bed\w*|smok\w*|cigarette\w*|vap\w*|eat\w*|food|water|snack\w*|meal\w*|breakfast|lunch|dinner|healthy|fruit\w*|vegetables?|habit\w*|urge\w*|session\w*|minutes|study|studies|research|science|evidence|blue ?light|night ?mode|detox|dopamine|attention|focus|memory|privacy|data)\b/;
 
 /** Always off topic, even when a domain word is present. */
 const OFF_STRONG: { re: RegExp; why: string }[] = [

@@ -2,7 +2,6 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import type { BreakId } from '../../breaks/catalog';
 import { useApp } from '../../state/AppState';
-import { navigationRef } from '../../navigation/types';
 import { dayKey } from '../../streak/dayKey';
 import { dur } from '../../theme';
 import { useReduceMotion } from '../../ui/useReduceMotion';
@@ -28,7 +27,7 @@ export function BreakVerse({ game }: { game: BreakId }) {
   const verse = breakVerse(dayKey(new Date()));
   return (
     <Animated.View entering={reduce ? undefined : FadeIn.delay(dur.short).duration(dur.long)}>
-      <VerseCard verse={verse} variant="break" onPress={() => navigationRef.navigate('Verse', { key: verse.key })} />
+      <VerseCard verse={verse} variant="break" />
     </Animated.View>
   );
 }

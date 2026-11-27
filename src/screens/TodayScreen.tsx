@@ -10,7 +10,6 @@ import {
   Clock,
   Repeat,
   Footprints,
-  MessageCircle,
   Moon,
   Smartphone,
   Sparkles,
@@ -27,7 +26,6 @@ import type { DayMeasures } from '../plan/dayMetrics';
 import { DIRECTION } from '../plan/targets';
 import { recomputeStreak } from '../db/streak';
 import { t } from '../i18n';
-import { navigationRef } from '../navigation/types';
 import { dayKey } from '../streak/dayKey';
 import { rescheduleNotifications } from '../streak/notifications';
 import { buildStrip, type StreakState, type StripDay } from '../streak/streakEngine';
@@ -36,7 +34,6 @@ import { useApp } from '../state/AppState';
 import { color, font, goalTint, hitTarget, leading, space, text, tracking, type GoalKey } from '../theme';
 import { Body, EmptyState, ErrorState, Label, Screen, Skeleton } from '../ui';
 import { LogoMark } from '../ui/Logo';
-import { MascotTip } from '../ui/MascotTip';
 import type { MascotPose } from '../ui/MascotImage';
 import { loadBrainrotToday, type BrainrotToday } from '../plan/brainrotToday';
 import { limitValue } from '../plan/limits';
@@ -44,8 +41,9 @@ import { Reveal } from '../ui/Atmosphere';
 import { Card } from '../ui/Card';
 import { IconBadge } from '../ui/IconBadge';
 import { StreakHero, type DayProgress } from '../ui/StreakHero';
-import { Chip, ListGroup, ListItem, SectionHeader, StatTile, TileGrid } from '../ui/Widgets';
+import { Chip, SectionHeader, StatTile, TileGrid } from '../ui/Widgets';
 import { BreaksToday } from './today/BreaksToday';
+import { LumiToday } from './today/LumiToday';
 import { VerseToday } from './today/VerseToday';
 
 const GOAL_ICON: Record<GoalKey, LucideIcon> = {
@@ -228,7 +226,6 @@ export default function TodayScreen() {
           reelLimit={settings.reelDailyLimit}
           brainrotLimit={limitValue(settings, 'brainrot_minutes')}
           onFeed={() => navigation.navigate('Feed' as never)}
-          onTalk={() => navigationRef.navigate('Lumi', { entry: 'today' })}
         />
       )}
     </Screen>
@@ -257,7 +254,6 @@ function Ready({
   reelLimit,
   brainrotLimit,
   onFeed,
-  onTalk,
   goals,
 }: {
   data: Loaded;
@@ -270,7 +266,6 @@ function Ready({
   reelLimit: number;
   brainrotLimit: number;
   onFeed: () => void;
-  onTalk: () => void;
   goals: GoalKey[];
 }) {
   const { state, strip, progress, actions, note, screenMin, steps, stepsNotShared, reels, measures, rot } = data;
@@ -324,35 +319,25 @@ function Ready({
         <StreakHero state={state} strip={strip} done={doneCount} total={actions.length} progress={progress} />
       </Reveal>
 
-      {tip ? (
-        <Reveal index={1}>
-          <MascotTip
-            message={tip}
-            detail={tipDetail}
-            pose={tipPose}
-            tone={paused || restored != null ? 'accent' : 'surface'}
-            bob={!paused && restored == null && !!milestone}
-            onPress={onTalk}
-            actionLabel={t.lumi.entry.talk}
-            accessibilityHint={t.lumi.entry.todayHint}
-          />
-        </Reveal>
-      ) : (
-        // Nothing to say right now: the chat is still one tap away.
-        <Reveal index={1}>
-          <ListGroup>
-            <ListItem
-              icon={MessageCircle}
-              fg={color.primaryInk}
-              bg={color.primarySoft}
-              title={t.lumi.entry.talk}
-              subtitle={t.lumi.entry.todayRow}
-              onPress={onTalk}
-              chevron
-            />
-          </ListGroup>
-        </Reveal>
-      )}
+      {/* Lumi's card: the line for this moment, today's numbers and questions that open the chat. */}
+      <Reveal index={1}>
+        <LumiToday
+          message={tip}
+          detail={tipDetail}
+          pose={tipPose}
+          tone={paused || restored != null ? 'accent' : 'surface'}
+          bob={!paused && restored == null && !!milestone}
+          context={{
+            done: doneCount,
+            total: actions.length,
+            videoMinutes: screenMin,
+            streak: state.current,
+            paused,
+            over: rotOver || reelsOver,
+            late,
+          }}
+        />
+      </Reveal>
 
       {/* The opt-in daily verse (src/faith); nothing renders unless the user chose it. */}
       <VerseToday
@@ -366,9 +351,9 @@ function Ready({
         <Reveal index={2} style={[styles.sectionHead, styles.gap]}>
           <SectionHeader title={t.today.actionsTitle} />
           <Card>
-            {/* Lumi appears once per screen: here only when Lumi has nothing else to say. */}
+            {/* Lumi appears once per screen: the Lumi card above already shows her. */}
             <EmptyState
-              mascot={!tip}
+              mascot={false}
               title={t.today.emptyTitle}
               body={goals.length > 0 ? t.today.emptyBodyGoals : t.today.emptyBody}
               actionLabel={goals.length > 0 ? t.today.editGoals : t.today.emptyAction}

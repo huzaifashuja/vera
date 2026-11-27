@@ -5,6 +5,7 @@
  */
 import type { ToolDef } from '../types';
 import { suggestBreak } from './breaks';
+import { explainVera } from './explain';
 import { forget, getMemory, remember } from './memory';
 import { getResearch } from './research';
 import { setLimit, setReminder } from './settings';
@@ -23,6 +24,7 @@ const TOOLS: ToolDef[] = [
   getStreak,
   suggestBreak,
   getResearch,
+  explainVera,
   getMemory,
   // write
   swapAction,
@@ -40,6 +42,7 @@ export const TOOL_NAMES = [
   'get_streak',
   'suggest_break',
   'get_research',
+  'explain_vera',
   'get_memory',
   'swap_action',
   'mark_action_done',

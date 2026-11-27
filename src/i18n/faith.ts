@@ -17,10 +17,10 @@ export const faith = {
   settings: {
     section: 'Daily Quran verse',
     toggle: 'Daily Quran verse',
-    toggleHint: "For Muslim users. A short verse on Today, after Breathe and Stretch, and in Lumi's brainrot check-in. Tap a verse to hear its recitation.",
+    toggleHint: "For Muslim users. A short verse on Today, after Breathe and Stretch, and in Lumi's brainrot check-in.",
     about: 'About the verses',
     aboutBody:
-      'Arabic text from the Tanzil Project (tanzil.net), Uthmani text, copied unchanged. English translation by Marmaduke Pickthall (1930), public domain. Recitation by Mishary Rashid Alafasy, from EveryAyah (everyayah.com), stored on this phone. Verses are picked on this phone from a short list, with no added commentary. Tap a verse to hear it.',
+      'Arabic text from the Tanzil Project (tanzil.net), Uthmani text, copied unchanged. English translation by Marmaduke Pickthall (1930), public domain. Verses are picked on this phone from a short list, with no added commentary.',
     aboutA11yHint: 'Opens tanzil.net in your browser',
   },
 
@@ -30,24 +30,6 @@ export const faith = {
     a11y: (reference: string, english: string) => `Verse for today, ${reference}. ${english}`,
     breakA11y: (reference: string, english: string) => `${reference}. ${english}`,
     translation: 'Translation by Pickthall',
-    openHint: 'Opens the verse with its recitation',
-  },
-
-  /** The full-screen verse with its recitation (src/screens/VerseScreen.tsx). */
-  screen: {
-    close: 'Close the verse',
-    recitedBy: (reciter: string) => `Recited by ${reciter}`,
-    translation: 'Translation by Pickthall',
-    play: 'Play the recitation',
-    pause: 'Pause the recitation',
-    replay: 'Play the recitation again',
-    back: 'Back 5 seconds',
-    forward: 'Forward 5 seconds',
-    progress: 'Recitation position',
-    progressValue: (at: string, total: string) => `${at} of ${total}`,
-    silent: 'Your phone is on silent, so the recitation is paused. Tap play to listen.',
-    noAudio: 'The recitation for this verse is not available.',
-    notFound: 'This verse could not be found.',
-    goBack: 'Go back',
+    openHint: 'Shows the verse',
   },
 } as const;

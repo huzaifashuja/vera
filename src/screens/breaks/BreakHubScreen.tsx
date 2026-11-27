@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { MessageCircle, Sparkles, X } from 'lucide-react-native';
+import { Sparkles, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -19,6 +19,7 @@ import { color, font, hitTarget, leading, radius, space, text, tracking } from '
 import { Button, Chip, ErrorState, IconBadge, ListGroup, ListItem, NightCard, Reveal, Screen, SectionHeader, Skeleton } from '../../ui';
 import { MascotTip } from '../../ui/MascotTip';
 import type { MascotPose } from '../../ui/MascotImage';
+import { AskLumiRow } from '../lumi/AskLumiRow';
 
 type Nav = NativeStackNavigationProp<RootParamList, 'Breaks'>;
 
@@ -87,7 +88,7 @@ export default function BreakHubScreen({ embedded = false }: { embedded?: boolea
 
   return (
     <View style={styles.root}>
-      <Screen contentStyle={styles.content}>
+      <Screen contentStyle={styles.content} fab={embedded}>
         {embedded ? null : (
           <View style={styles.bar}>
             <IconButton icon={X} accessibilityLabel={s.hub.close} onPress={close} />
@@ -149,17 +150,7 @@ export default function BreakHubScreen({ embedded = false }: { embedded?: boolea
 
             {/* Not sure which break fits: Lumi's chat, which can also start one. */}
             <Reveal index={3}>
-              <ListGroup>
-                <ListItem
-                  icon={MessageCircle}
-                  fg={color.primaryInk}
-                  bg={color.primarySoft}
-                  title={t.lumi.entry.talk}
-                  subtitle={t.lumi.entry.hubRow}
-                  onPress={() => navigationRef.navigate('Lumi', { entry: 'chat' })}
-                  chevron
-                />
-              </ListGroup>
+              <AskLumiRow title={t.lumi.entry.hubRow} question={t.lumi.touch.prompts.whichBreak} pose="happy" />
             </Reveal>
 
             {ctx.history.length ? (

@@ -8,6 +8,7 @@ import { t } from '../../i18n';
 import { color, font, goalTint, hitTarget, leading, radius, space, text, tracking, type GoalKey } from '../../theme';
 import { Button, Card, Chip, IconBadge } from '../../ui';
 import { timeOfDay } from './present';
+import { SupportCard } from './SupportCard';
 import { UsageChart } from './UsageChart';
 
 type Props = {
@@ -39,6 +40,8 @@ export function LumiCard({ card, onStartBreak }: Props) {
       return <ResearchCard card={card} />;
     case 'memory':
       return <MemoryCard card={card} />;
+    case 'support':
+      return <SupportCard card={card} />;
     default:
       return null;
   }

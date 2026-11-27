@@ -30,6 +30,8 @@ export function traceLabel(trace: Pick<ToolTrace, 'tool' | 'args' | 'ok'>): stri
       return s.streak;
     case 'suggest_break':
       return s.suggestBreak;
+    case 'explain_vera':
+      return s.explain;
     case 'get_research':
       return s.research;
     case 'get_memory':
@@ -63,6 +65,21 @@ export function traceLabels(trace: ToolTrace[] | undefined): string[] {
     if (label && !out.includes(label)) out.push(label);
   }
   return out;
+}
+
+/**
+ * The trace labels as one quiet line: "Checked your week and today's plan". A label that starts
+ * with the same verb as the first drops it; the others continue in lower case.
+ */
+export function traceSummary(labels: string[]): string | null {
+  const list = labels.map((l) => l.trim()).filter(Boolean);
+  if (!list.length) return null;
+  const [first, ...rest] = list;
+  const verb = first.split(' ')[0];
+  const tail = rest.map((l) => (l.startsWith(`${verb} `) ? l.slice(verb.length + 1) : l.charAt(0).toLowerCase() + l.slice(1)));
+  if (!tail.length) return first;
+  const last = tail.pop()!;
+  return [first, ...tail].join(', ') + ` and ${last}`;
 }
 
 export type ViaBadge = 'phone' | 'gemini' | null;

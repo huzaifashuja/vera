@@ -1,73 +1,80 @@
-import { BREAKS, type BreakId } from '../../breaks/catalog';
-import { doiUrl, REFERENCES, type ReferenceId } from '../../research/references';
+import { rank, questionArg } from '../knowledge/match';
+import {
+  APP_FINDINGS,
+  doiLink,
+  RESEARCH,
+  RESEARCH_TOPICS,
+  STRENGTH_WORDS,
+  type ResearchEntry,
+  type ResearchTopic,
+} from '../knowledge/research';
 import type { ToolDef, ToolResult } from '../types';
-import { enumArg } from './args';
 
-/**
- * The finding lines the app already shows (src/i18n/en.ts, Insights; and src/breaks/catalog.ts),
- * so Lumi never words a study differently from the app. Tests check they still match en.ts.
- */
-export const APP_FINDINGS: Partial<Record<ReferenceId, string>> = {
-  chiossi2023:
-    'In a study of 60 adults, 10 minutes of TikTok lowered how often people remembered a planned task from 80% to 49%.',
-  nguyen2025: 'A review of 71 studies links heavy short-video use with weaker attention.',
-  kheirinejad2022: 'In one study, every 5 min of phone use in bed went with falling asleep about 4 min later.',
-};
+export { APP_FINDINGS, RESEARCH_TOPICS, type ResearchTopic };
 
-/** Limits of each study, from docs/RESEARCH.md and catalog.ts, so the model does not overstate them. */
-const CAVEATS: Partial<Record<ReferenceId, string>> = {
-  nguyen2025: 'Mostly cross-sectional: an association, not proof of cause.',
-  kheirinejad2022: 'The direction of cause is not known.',
-  skorkaBrown2014: 'The studies used Tetris and measured food, drink, drug and other cravings, not the urge to scroll.',
-  skorkaBrown2015: 'The studies used Tetris and measured food, drink, drug and other cravings, not the urge to scroll.',
-  berman2008: 'The study used real nature photos and walks; the game is a lighter, illustrated version.',
-};
+/** At most this many entries per answer. */
+export const MAX_RESEARCH_RESULTS = 3;
 
-const breakRefs = (id: BreakId) => BREAKS[id].evidence.refs.map((r) => ({ id: r.id, finding: BREAKS[id].evidence.finding }));
-const appRef = (id: ReferenceId) => ({ id, finding: APP_FINDINGS[id]! });
+export const NO_STUDY = "No verified study in Vera's library covers that.";
 
-export const RESEARCH_TOPICS = [
-  'short_video_attention',
-  'sleep_phone',
-  'breaks',
-  'cravings',
-  'breathing',
-  'micro_breaks',
-  'nature_attention',
-] as const;
-export type ResearchTopic = (typeof RESEARCH_TOPICS)[number];
+/** What the model reads for one entry: short strings only. */
+export function researchData(e: ResearchEntry) {
+  const [main, ...more] = e.sources;
+  return {
+    id: e.id,
+    ...(e.myth ? { myth: e.myth } : {}),
+    finding: e.finding,
+    strength: e.strength,
+    strength_words: STRENGTH_WORDS[e.strength],
+    caveat: e.caveat,
+    citation: main.short,
+    year: main.year,
+    url: doiLink(main.doi),
+    ...(more.length ? { also: more.map((s) => s.short) } : {}),
+    vera_feature: e.feature,
+  };
+}
 
-const TOPICS: Record<ResearchTopic, { id: ReferenceId; finding: string }[]> = {
-  short_video_attention: [appRef('chiossi2023'), appRef('nguyen2025')],
-  sleep_phone: [appRef('kheirinejad2022')],
-  breaks: [...breakRefs('oasis_blocks'), ...breakRefs('breathe'), ...breakRefs('stretch'), ...breakRefs('find_suki')],
-  cravings: breakRefs('oasis_blocks'),
-  breathing: breakRefs('breathe'),
-  micro_breaks: breakRefs('stretch'),
-  nature_attention: breakRefs('find_suki'),
-};
+/** Entries for a question and/or topic, best first (empty when nothing in the library fits). */
+export function findResearch(question: string | null, topic: ResearchTopic | null): ResearchEntry[] {
+  return rank(RESEARCH, question, topic, MAX_RESEARCH_RESULTS);
+}
 
 export const getResearch: ToolDef = {
   name: 'get_research',
   description:
-    "The verified studies Vera cites on a topic, with the exact finding line the app uses, its limits and the DOI link. Only cite studies this returns, and keep to the finding as written. Topics: short_video_attention (short videos and attention or memory, behind the brainrot limit), sleep_phone (phone use in bed and sleep), breaks (all break games), cravings (Oasis Blocks), breathing (Breathe), micro_breaks (Stretch), nature_attention (Find Lumi). There are no studies here on other topics (for example habit forming or diet): then say Vera has no study to point to.",
+    "Vera's library of verified studies (each checked on doi.org). Call it for any science question: is brainrot real, does scrolling hurt attention or sleep, why the 10 minute brainrot limit, blue light, screen time, digital detox, streaks, how long habits take, steps, sleep, breaks. Pass the user's question in their words, and a topic if one clearly fits. Returns up to 3 entries with the finding, its strength, one caveat, the citation and a doi.org link, plus the Vera feature it explains. Answer only with what it returns, in its words; say the strength and the caveat. If it returns ok false, say Vera has no verified study on that, and do not guess.",
   parameters: {
     type: 'object',
-    properties: { topic: { type: 'string', description: 'The topic.', enum: [...RESEARCH_TOPICS] } },
-    required: ['topic'],
+    properties: {
+      question: { type: 'string', description: "The user's question, in their words." },
+      topic: { type: 'string', description: 'Optional topic, if one clearly fits.', enum: [...RESEARCH_TOPICS] },
+    },
   },
   kind: 'read',
   async run(args): Promise<ToolResult> {
-    const topic = enumArg(args, 'topic', RESEARCH_TOPICS);
-    if (!topic.ok) return { ok: false, error: `No verified studies on that topic. ${topic.error}` };
-    const refs = TOPICS[topic.value].map(({ id, finding }) => {
-      const ref = REFERENCES[id];
-      return { id, short: ref.cite, finding, url: doiUrl(ref), ...(CAVEATS[id] ? { caveat: CAVEATS[id] } : {}) };
-    });
+    const question = questionArg(args);
+    const rawTopic = args.topic;
+    const topic =
+      typeof rawTopic === 'string' && (RESEARCH_TOPICS as readonly string[]).includes(rawTopic) ? (rawTopic as ResearchTopic) : null;
+    if (!question && !topic) {
+      return { ok: false, error: `Pass the user's question, or a topic: one of ${RESEARCH_TOPICS.join(', ')}.` };
+    }
+    const found = findResearch(question, topic);
+    if (found.length === 0) return { ok: false, error: `${NO_STUDY} Say so honestly; do not answer from memory.` };
+    const results = found.map(researchData);
     return {
       ok: true,
-      data: { topic: topic.value, refs },
-      cards: [{ type: 'research', refs: refs.map(({ id, short, finding, url }) => ({ id, short, finding, url })) }],
+      data: { results },
+      cards: [
+        {
+          type: 'research',
+          // One row per paper (two entries can share their main paper; the first one's finding is shown).
+          refs: found
+            .filter((e, i) => found.findIndex((o) => o.sources[0].id === e.sources[0].id) === i)
+            .map((e) => ({ id: e.sources[0].id, short: e.sources[0].short, finding: e.finding, url: doiLink(e.sources[0].doi) })),
+        },
+      ],
     };
   },
 };

@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 
 import AccessibilityReader from '../../modules/accessibility-reader';
 import { hasSetting, kvGet, kvSet } from '../db/settings';
+import { sosAnswered } from '../support/contact';
 import { getAvailability, getGrantedTypes } from '../health';
 import { checkNotifications } from '../native/usePermissions';
 import { resetTo, type SetupParamList } from '../navigation/types';
@@ -16,6 +17,7 @@ import { useApp } from '../state/AppState';
  * through screens that are already done:
  *
  *   Faith        until the verse question was answered on this phone (remembered per account)
+ *   Support      until the optional "someone you trust" contact was saved or skipped (same)
  *   Permissions  until every permission is allowed (Health Connect counts once any type is)
  *   Model        until Gemini Nano is downloaded, or the phone cannot run it
  *   Apps         always on first setup; after logging back in only when an app is switched off
@@ -40,9 +42,10 @@ async function safe<T>(task: () => Promise<T>, fallback: T): Promise<T> {
 
 /** Reads the phone's current state for the steps above. */
 export async function readPhoneState(): Promise<PhoneState> {
-  const [faithAnswered, accessibility, usage, notifications, battery, healthAvailability, granted, model, apps, restoring] =
+  const [faithAnswered, supportAnswered, accessibility, usage, notifications, battery, healthAvailability, granted, model, apps, restoring] =
     await Promise.all([
       safe(() => hasSetting('faithVerse'), false),
+      safe(() => sosAnswered(), false),
       safe(() => AccessibilityReader.isServiceEnabled(), false),
       safe(() => AccessibilityReader.hasUsageAccess(), false),
       checkNotifications(),
@@ -57,6 +60,7 @@ export async function readPhoneState(): Promise<PhoneState> {
   const health = healthAvailability !== 'available' || Object.values(granted).some(Boolean);
   return {
     faithAnswered,
+    supportAnswered,
     permissionsAll: accessibility && usage && notifications && battery && health,
     modelReady: model?.state === 'ready' || model?.state === 'unsupported',
     appsAllOn: !!apps && Object.values(apps.apps).every(Boolean),

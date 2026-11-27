@@ -1,9 +1,12 @@
 import { getDb } from '../db';
 import { hasSetting, kvGet, kvSet, loadSettings, saveSetting, type DataSources, type HealthOptIn } from '../db/settings';
+import { SOS_ANSWERED_KEY, SOS_CONTACT_KEY } from '../support/contact';
+import { readContact, type SosContact } from '../support/rules';
 
 /**
  * Settings that belong to this phone, not the account: the data sources, the Health Connect
- * types, Wi-Fi only downloads and the verses already shown (no-repeat history). They never leave
+ * types, Wi-Fi only downloads, the verses already shown (no-repeat history) and the optional
+ * "someone you trust" contact (src/support). They never leave
  * the phone. The verse preference itself is also in the account (src/sync/profileMap.ts); it is
  * kept here too for accounts whose profile does not have it yet. Logging out clears the phone, so
  * these are kept per account in `phone_memory` first and brought back when the same account logs
@@ -17,6 +20,10 @@ export type PhoneMemory = {
   /** Only present when the user answered the verse question. */
   faithVerse?: boolean;
   faithHistory?: string;
+  /** The optional "someone you trust" contact (src/support): phone only, never synced. */
+  sosContact?: SosContact;
+  /** The setup step for it was answered (saved or "Not now"). */
+  sosAnswered?: boolean;
 };
 
 const FAITH_HISTORY_KEY = 'faith_verse_history';
@@ -46,6 +53,9 @@ export function readMemory(json: string | null): PhoneMemory | null {
   if (isBool(r.modelWifiOnly)) out.modelWifiOnly = r.modelWifiOnly;
   if (isBool(r.faithVerse)) out.faithVerse = r.faithVerse;
   if (typeof r.faithHistory === 'string') out.faithHistory = r.faithHistory;
+  const sos = readContact(r.sosContact);
+  if (sos) out.sosContact = sos;
+  if (isBool(r.sosAnswered)) out.sosAnswered = r.sosAnswered;
   return out;
 }
 
@@ -59,6 +69,9 @@ export async function rememberPhoneSettings(userId: string): Promise<void> {
       const history = await kvGet(FAITH_HISTORY_KEY);
       if (history) memory.faithHistory = history;
     }
+    const sos = readContact(await kvGet(SOS_CONTACT_KEY));
+    if (sos) memory.sosContact = sos;
+    if ((await kvGet(SOS_ANSWERED_KEY)) === '1') memory.sosAnswered = true;
     const db = await getDb();
     await db.runAsync(
       'INSERT OR REPLACE INTO phone_memory (user_id, json, saved_at) VALUES (?, ?, ?)',
@@ -87,6 +100,8 @@ export async function restorePhoneSettings(userId: string, { keepFaith = false }
     if (memory.modelWifiOnly != null) await saveSetting('modelWifiOnly', memory.modelWifiOnly);
     if (memory.faithVerse != null && !keepFaith) await saveSetting('faithVerse', memory.faithVerse);
     if (memory.faithHistory) await kvSet(FAITH_HISTORY_KEY, memory.faithHistory);
+    if (memory.sosContact) await kvSet(SOS_CONTACT_KEY, JSON.stringify(memory.sosContact));
+    if (memory.sosAnswered) await kvSet(SOS_ANSWERED_KEY, '1');
     return memory;
   } catch (e) {
     console.warn(`[phone memory] not restored: ${String(e)}`);

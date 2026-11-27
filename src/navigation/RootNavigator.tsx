@@ -1,4 +1,4 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,8 +12,8 @@ import BaselineScreen from '../screens/setup/BaselineScreen';
 import CaptureScreen from '../screens/CaptureScreen';
 import BreakHubScreen from '../screens/breaks/BreakHubScreen';
 import BreakScreen from '../screens/breaks/BreakScreen';
-import VerseScreen from '../screens/VerseScreen';
 import LumiScreen from '../screens/lumi/LumiScreen';
+import { LumiFab } from '../screens/lumi/LumiFab';
 import EditGoalsScreen from '../screens/EditGoalsScreen';
 import EvalsScreen from '../screens/EvalsScreen';
 import FaithScreen from '../screens/setup/FaithScreen';
@@ -26,6 +26,8 @@ import ReadinessScreen from '../screens/setup/ReadinessScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import TodayScreen from '../screens/TodayScreen';
 import WelcomeScreen from '../screens/setup/WelcomeScreen';
+import SupportScreen from '../screens/setup/SupportScreen';
+import SupportContactScreen from '../screens/support/SupportContactScreen';
 import { useApp } from '../state/AppState';
 import { GuideTour } from '../ui/GuideTour';
 import { TAB_BAR_BASE } from '../ui/guideLayout';
@@ -55,6 +57,7 @@ function SetupNavigator() {
       <SetupStack.Screen name="Baseline" component={BaselineScreen} />
       <SetupStack.Screen name="Readiness" component={ReadinessScreen} />
       <SetupStack.Screen name="Faith" component={FaithScreen} />
+      <SetupStack.Screen name="Support" component={SupportScreen} />
       <SetupStack.Screen name="Permissions" component={PermissionsScreen} />
       <SetupStack.Screen name="Model" component={ModelScreen} />
       <SetupStack.Screen name="Apps" component={AppsScreen} />
@@ -85,6 +88,17 @@ function TabNavigator() {
     <View style={styles.fill}>
       <View style={styles.fill} importantForAccessibility={touring ? 'no-hide-descendants' : 'auto'}>
         <Tabs.Navigator
+          // The tab bar plus Lumi's floating button just above it, on the main tabs only.
+          tabBar={(props) => (
+            <>
+              <BottomTabBar {...props} />
+              <LumiFab
+                tab={props.state.routes[props.state.index]?.name ?? ''}
+                bottom={TAB_BAR_BASE + insets.bottom + space.sm}
+                hidden={touring}
+              />
+            </>
+          )}
           screenOptions={({ route }) => {
             const Icon = ICONS[route.name];
             return {
@@ -157,7 +171,6 @@ export function RootNavigator({ initial }: { initial: 'Auth' | 'Setup' | 'Tabs' 
       <Root.Screen name="Capture" component={CaptureScreen} options={{ animation: 'slide_from_right' }} />
       <Root.Screen name="Breaks" component={BreakHubScreen} options={{ animation: 'slide_from_bottom' }} />
       <Root.Screen name="Break" component={BreakScreen} options={{ animation: 'fade' }} />
-      <Root.Screen name="Verse" component={VerseScreen} options={{ animation: 'fade' }} />
       <Root.Screen
         name="Lumi"
         component={LumiScreen}
@@ -167,6 +180,11 @@ export function RootNavigator({ initial }: { initial: 'Auth' | 'Setup' | 'Tabs' 
         name="Evals"
         component={EvalsScreen}
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <Root.Screen
+        name="SupportContact"
+        component={SupportContactScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom', contentStyle: { backgroundColor: color.paper } }}
       />
     </Root.Navigator>
   );
