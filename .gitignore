@@ -66,6 +66,7 @@ video/public/demo/
 video/public/vera/clips/
 video/public/vera/demo/
 video/public/vera/voice/
+video/public/vera/voice-original/
 
 # Model eval: screenshots and captions captured from real feeds stay local
 tools/model-eval/data/
