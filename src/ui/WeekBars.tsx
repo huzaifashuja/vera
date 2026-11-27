@@ -62,10 +62,10 @@ export function WeekBars({ days, values, format = (v) => v.toLocaleString(), sur
             : color.paper3
           : today
             ? night
-              ? color.primaryGlow
+              ? color.accent // today in coral on the navy hero
               : color.primary
             : night
-              ? color.primary
+              ? color.primaryGlow // forest does not read on navy; light sage does (8.1:1)
               : color.primaryGlow;
         const pct = empty ? 0 : Math.max(4, (v / max) * 100);
         const isActive = active === i;
