@@ -99,7 +99,7 @@ adb logcat -s VeraA11y        # native log
 **Breaks:**
 - Every break opens its intro first: steps to play, this round's goal and the studies. Not now stores nothing; Start starts the clock.
 - Find Lumi: every hidden thing has a dark outline and can be spotted on the sand and in the sky.
-- Oasis Blocks: open squares, sand and placed blocks are easy to tell apart.
+- Moss Blocks: open squares, moss and placed blocks are easy to tell apart.
 
 **Offline:**
 - Airplane mode: the app opens with the cached or starter plan, with no spinner hanging longer than 15 s.

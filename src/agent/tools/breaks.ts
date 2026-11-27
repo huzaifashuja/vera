@@ -20,7 +20,7 @@ const FOR_NEED: Record<BreakNeed, { id: BreakId; reason: string }> = {
 export const suggestBreak: ToolDef = {
   name: 'suggest_break',
   description:
-    "Pick one short break game for right now (Oasis Blocks, Breathe with Lumi, Stretch break, Find Lumi) from the user's own data: the open scrolling session, today's videos, the time of day, their goals and which breaks they finish. Returns the break, its length, its adaptive level and why. Give `reason` only when the user said what they need: urge_to_scroll, stress, tired_body, tired_eyes or wind_down. The card lets the user start it.",
+    "Pick one short break game for right now (Moss Blocks, Breathe with Lumi, Stretch break, Find Lumi) from the user's own data: the open scrolling session, today's videos, the time of day, their goals and which breaks they finish. Returns the break, its length, its adaptive level and why. Give `reason` only when the user said what they need: urge_to_scroll, stress, tired_body, tired_eyes or wind_down. The card lets the user start it.",
   parameters: {
     type: 'object',
     properties: {

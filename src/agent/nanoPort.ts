@@ -33,7 +33,3 @@ export const nanoPort: NanoPort = {
   },
 };
 
-/** Tests and the Capture screen: forget the cached status (e.g. after Nano finished downloading). */
-export function resetNanoStatus(): void {
-  cached = null;
-}

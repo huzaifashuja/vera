@@ -52,12 +52,8 @@ export const TOOL_NAMES = [
   'remember',
   'forget',
 ] as const;
-export type ToolName = (typeof TOOL_NAMES)[number];
 
 export function getTools(): ToolDef[] {
   return [...TOOLS];
 }
 
-export function getTool(name: string): ToolDef | undefined {
-  return TOOLS.find((t) => t.name === name);
-}

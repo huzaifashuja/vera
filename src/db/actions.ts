@@ -166,15 +166,6 @@ export async function getRecentDoneMinutes(limit = 7): Promise<number[]> {
   });
 }
 
-export async function countDoneOnDay(day: string): Promise<number> {
-  const db = await getDb();
-  const row = await db.getFirstAsync<{ n: number }>(
-    'SELECT COUNT(*) AS n FROM actions WHERE day = ? AND done_at IS NOT NULL',
-    day
-  );
-  return row?.n ?? 0;
-}
-
 /** Count of actions finished on a local day (by finish time, not plan day). */
 export async function countDoneByFinishDay(day: string): Promise<number> {
   const db = await getDb();

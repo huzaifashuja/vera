@@ -44,9 +44,6 @@ export function supportCard(info: SupportInfo): ToolCard {
   return card;
 }
 
-export const CRISIS_SAFE = "I'm safe for now";
-export const CRISIS_UNSAFE = "I'm not safe";
-export const textContact = (name: string) => `Text ${name}`;
 
 /**
  * Quick replies in a crisis: none. Vera is not a safety service and nobody acts on a tap, so it

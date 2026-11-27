@@ -42,17 +42,6 @@ export async function recentBreaks(limit = 60): Promise<BreakRecord[]> {
   }));
 }
 
-/** Finished breaks on one local day (for Today and the streak). */
-export async function breaksDoneOn(dayStartMs: number, dayEndMs: number): Promise<number> {
-  const db = await getDb();
-  const row = await db.getFirstAsync<{ n: number }>(
-    'SELECT COUNT(*) AS n FROM break_sessions WHERE completed = 1 AND started_at >= ? AND started_at < ?',
-    dayStartMs,
-    dayEndMs,
-  );
-  return row?.n ?? 0;
-}
-
 /** A stored break with its trigger, as saved to the account. */
 export type StoredBreak = BreakRecord & { trigger: BreakTrigger | null };
 

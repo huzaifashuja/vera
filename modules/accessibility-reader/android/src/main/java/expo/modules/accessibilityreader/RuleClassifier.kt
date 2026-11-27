@@ -5,7 +5,7 @@ import java.util.Locale
 
 /**
  * Keyword/hashtag fallback classifier. Gives every video its instant label, and is the only
- * classifier in Rules mode or until SmolVLM2 is downloaded and can run.
+ * classifier in Rules mode and on phones without Gemini Nano.
  */
 object RuleClassifier {
   data class Result(

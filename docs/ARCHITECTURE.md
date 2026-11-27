@@ -2,14 +2,15 @@
 
 Vera helps people keep small healthy habits. It notices what they watch on Instagram Reels, YouTube Shorts and TikTok, keeps a Duolingo-style daily streak of small actions, and nudges gently when scrolling turns heavy or endless. Everything about the videos themselves stays on the phone. Only daily totals go to the cloud, where Gemini writes the next day's plan.
 
-AI is used in two places with very different jobs, and both run through Firebase AI Logic:
+AI runs in five places, split by how sensitive the data is. The first four run through Firebase AI Logic:
 
-| | On-device classifier (Gemini Nano) | Gemini (in the cloud) |
-|---|---|---|
-| Job | Label each video: brainrot and AI-generated | Write today's 3 to 5 small actions |
-| Runs | On the phone, in `ONLY_ON_DEVICE` mode, for each video that needs it. Android only allows it while Vera is in front | From the app, once a day, through Firebase AI Logic (`GoogleAIBackend`) |
-| Sees | One video's text and up to four screenshots (one 2x2 grid image) | Daily numbers and setup answers |
-| Never sees | Anything from other apps. It cannot reach the cloud at all | Captions, screenshots, app content, accounts |
+| Job | Where | Sees | Never sees |
+|---|---|---|---|
+| Label each video: brainrot, AI-made and content signals (section 3) | Gemini Nano on the phone, `ONLY_ON_DEVICE`. Android only allows it while Vera is in front | One video's text and up to four screenshots (one 2x2 grid image) | Anything from other apps. It cannot reach the cloud at all |
+| Lumi's replies about feelings (section 4a) | Gemini Nano on the phone, `ONLY_ON_DEVICE`; a written reply without Nano | The user's message and the private part of the chat | The cloud |
+| Write today's 3 to 5 small actions (section 4) | Cloud Gemini (`GoogleAIBackend`), once a day | Daily numbers and setup answers | Captions, screenshots, app content, accounts |
+| Lumi's coaching answers with tools (section 4a) | Cloud Gemini with function calling | The message, recent turns, a snapshot of numbers and settings, tool results | Captions, screenshots, feelings, the trusted contact |
+| Find the right study or guide for a question (section 4a) | `kbSearch` Cloud Function: Vertex AI embeddings and Firestore vector search | The question the coach passes to a tool | The user's numbers or anything private |
 
 Vera uses one on-device model, Gemini Nano. On the Capture screen (Settings, then **Capture and model**) the user picks Gemini Nano or keyword Rules with no model; Rules is also the fallback on phones that do not have Nano. Videos are never sent to cloud Gemini, on purpose. Section 3 explains the on-device path from input to output.
 
@@ -472,6 +473,25 @@ From these the planner works out in code (`src/plan/ai/progression.ts`):
 - Set the six limits as described above, and return a limit the user set unchanged.
 - Only numbers from the data, no medical claims, no shame, no emoji, never mention specific videos, moods or diagnoses.
 
+## 4a. Lumi, the coach, and its knowledge base
+
+Lumi is a chat coach (route `Lumi`, `src/agent`, full spec in `docs/AGENT.md`). An on-phone router sends each message one of five ways: crisis (a fixed caring reply and a support card with the trusted contact, emergency services and findahelpline.com, no model), private (feelings, Gemini Nano on the phone only), off topic (a scope reply), small talk, and coach (cloud Gemini with 14 tools). Tools that change something (swap a task, set a limit, a reminder, snooze check-ins, remember or forget) only run after the user taps Yes, and guardrails check every reply for medical claims, numbers that are not the user's and links that were not returned by a tool. The conversation and what Lumi remembers stay on the phone.
+
+Science and how-Vera-works questions are answered only from Vera's knowledge base (`docs/KNOWLEDGE.md`):
+
+```mermaid
+flowchart LR
+  Q[Coach question] --> T[get_research or explain_vera]
+  T --> F["kbSearch Cloud Function<br/>sign-in and App Check"]
+  F --> E["gemini-embedding-001<br/>Vertex AI, 768 dims"]
+  E --> V[("Firestore vector search<br/>kb_chunks, cosine")]
+  V --> T
+  T -- off, offline, slow or no match --> L["On-phone library<br/>research.ts, app.ts"]
+  T --> A[Answer only from the results, with doi.org links]
+```
+
+Documents are verified studies (doi.org link required), how-Vera-works topics and the team's own guides. The team adds an article as a markdown file in `knowledge/articles` and runs `npm run kb:upload`; the `kbUpsert` function (admin key only) splits, embeds and stores it.
+
 ## 5. Notifications and check-ins
 
 ### Check-ins from the accessibility service
@@ -591,7 +611,7 @@ A break is a short game that gives the user something else to do with their hand
 
 | Game | What the user does | About |
 |---|---|---|
-| Oasis Blocks | Fit falling pieces into a grid and clear rows toward a target | 3 min |
+| Moss Blocks | Fit falling pieces into a grid and clear rows toward a target | 3 min |
 | Breathe with Lumi | Follow a slow breathing guide (4 s in, 6 s out) | 2 min |
 | Stretch break | Three guided stretches, each held with a countdown | 2 min |
 | Find Lumi | Find Lumi and hidden items in a desert scene | 1 min |
@@ -602,12 +622,12 @@ A break is a short game that gives the user something else to do with their hand
 
 | Situation | Game | Points |
 |---|---|---|
-| Session brainrot at or above the limit (at half the limit: half the points) | Oasis Blocks | +3 (+1.5) |
-| Videos today at 80% or more of the limit | Oasis Blocks | +1.5 |
+| Session brainrot at or above the limit (at half the limit: half the points) | Moss Blocks | +3 (+1.5) |
+| Videos today at 80% or more of the limit | Moss Blocks | +1.5 |
 | Session 15 min or longer (8 min: half) | Stretch | +3 (+1.5) |
 | Screen time at 80% or more of the limit | Stretch | +1.5 |
 | Movement goal | Stretch | +0.5 |
-| Late night, 23:00 to 05:00 | Breathe | +4 (Oasis Blocks -3, Stretch and Find Lumi -1) |
+| Late night, 23:00 to 05:00 | Breathe | +4 (Moss Blocks -3, Stretch and Find Lumi -1) |
 | Sleep goal and after 21:00 | Breathe | +2.5 |
 | Always | Breathe +0.5, Find Lumi +0.3 | |
 | Session 10 min or longer with 5 or more brainrot minutes | Find Lumi | +2 |
@@ -629,7 +649,7 @@ Each game has a level from 1 to 10, starting at 2. The level is a staircase over
 | Breathe | 5 + level breaths, at most 12. 4 s in, 6 s out |
 | Stretch | 3 stretches, held 20 s + 5 s for every 3 levels, at most 40 s. At night only gentle seated stretches |
 | Find Lumi | 2 + level/2 hidden items, at most 7, in 60 s. The items shrink as the level rises |
-| Oasis Blocks | A 6 x 6 grid (7 from level 4, 8 from level 8). Target of 2 + level/2 rows, at most 8. Some cells start filled. Harder pieces from level 3 and from level 7. 180 s |
+| Moss Blocks | A 6 x 6 grid (7 from level 4, 8 from level 8). Target of 2 + level/2 rows, at most 8. Some cells start filled. Harder pieces from level 3 and from level 7. 180 s |
 
 ### History
 
@@ -847,6 +867,10 @@ Anonymous sign-ins let anyone with the app create a user. Vera adds no rate limi
 | Break history (`break_sessions`: game, times, level, score, what opened it) | Firestore, owner-only, plus the phone | until the account is deleted |
 | Guest data (an anonymous Firebase user) | The same as a signed-in user: totals and plans in Firestore behind the security rules, the session kept on the phone. No email is stored | until the account is deleted. Saving progress adds an email to the same user |
 | Plan requests to Gemini | Daily totals and allowlisted setup answers only, sent through Firebase AI Logic. Never captions, screenshots or app content | not stored by the app |
+| Lumi conversation and what Lumi remembers (up to 20 notes) | phone only (SQLite) | until cleared, log out or delete account |
+| Lumi coaching requests | the message, recent turns and a numbers snapshot, to cloud Gemini through Firebase AI Logic. Feelings and crisis messages never go | not stored by the app |
+| Knowledge-base searches | only the question a tool passes, to the `kbSearch` function | not stored |
+| Someone you trust (name and number) | phone only (`kv`, and `phone_memory` through a log out). Never synced, never in a prompt | until removed or delete account |
 
 **Delete account** in Settings deletes the account and everything stored in it, then this phone's data. **Log out** clears this phone's personal data but keeps the account. Gemini Nano runs only on the phone (`ONLY_ON_DEVICE`, checked on every answer), so screenshots and captions never leave it for classification. Android keeps Gemini Nano itself; Vera does not delete it.
 

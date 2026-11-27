@@ -8,7 +8,7 @@ Yes), and starts breaks. It only talks about Vera's domain. The contract is `src
 
 - Short-video use: scrolling time, videos, brainrot and AI-made videos, sessions, check-ins, urges to scroll.
 - The five goals: move more, sleep better, eat well, smoke less, scroll less; the daily plan and its actions.
-- Streaks, freezes, reminders, breaks (Oasis Blocks, Breathe, Stretch, Find Lumi).
+- Streaks, freezes, reminders, breaks (Moss Blocks, Breathe, Stretch, Find Lumi).
 - How the user feels about these habits (stress, boredom, low mood around scrolling or sleep).
 - How Vera works and what stays on the phone; the studies the app cites (`src/research/references.ts` only).
 

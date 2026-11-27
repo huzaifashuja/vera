@@ -24,7 +24,7 @@ POC bug fixes, then screen time (UsageStats), the app shell and setup screen, st
 - `google-services.json` is gitignored: each developer adds their own. Firebase libraries are built with Kotlin 2.4, so `plugins/withKotlinMetadataSkip.js` skips the metadata check.
 
 ## Lumi, the conversational coach (`src/agent`, spec `docs/AGENT.md`)
-- One agent behind an on-phone router: crisis (fixed safety reply, no model), private (Gemini Nano on the phone only, `NanoChat.kt`; written reply if no Nano), off_topic (scope reply), smalltalk, coach (cloud Gemini with 13 tools via Firebase AI Logic function calling).
+- One agent behind an on-phone router: crisis (fixed safety reply, no model), private (Gemini Nano on the phone only, `NanoChat.kt`; written reply if no Nano), off_topic (scope reply), smalltalk, coach (cloud Gemini with 14 tools via Firebase AI Logic function calling).
 - Write tools (swap action, mark done, limits, reminder, snooze check-ins, remember, forget) never run until the user taps Yes. Guardrails check every reply; memory and the conversation stay on the phone (SQLite).
 - Gemini 3 needs each function call sent back with its thought signature and tool results in a user turn (`engine/cloudModel.ts`).
 - Chat UI `src/screens/lumi`, route `Lumi` (`vera://lumi?entry=...`); entry points on Today, Breaks, Settings and the check-in boxes.

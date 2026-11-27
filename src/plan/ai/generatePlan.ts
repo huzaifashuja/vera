@@ -1,9 +1,9 @@
 // Today's plan, written by cloud Gemini through Firebase AI Logic.
 //
-// This used to be the generate-plan edge function. The planning logic moved here unchanged:
+// The daily planner, called from the app through Firebase AI Logic:
 // progression.ts (adaptive difficulty), features.ts (feature engineering and the check-in
 // recommendation), validate.ts (validation and baseline sanitising), guidelines.ts (the evidence
-// layer) and prompt.ts (the prompt). Only the model call is new.
+// layer) and prompt.ts (the prompt).
 //
 // Cloud only, on purpose: the plan needs only numeric daily totals and allowlisted setup answers,
 // never what the user watched, and keeping it off the phone leaves Gemini Nano free for labelling
@@ -118,7 +118,7 @@ function cloudModel(model: string): GenerativeModel {
     systemInstruction: SYSTEM,
     generationConfig: {
       responseMimeType: 'application/json',
-      // The same Gemini schema the edge function sent (prompt.ts).
+      // The Gemini response schema (prompt.ts).
       responseSchema: RESPONSE_SCHEMA as never,
       temperature: 0.6,
       ...(thinkingConfig ? { thinkingConfig: thinkingConfig as never } : {}),

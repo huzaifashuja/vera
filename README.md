@@ -111,7 +111,14 @@ Accounts, saved data, the daily plan and App Check all use one Firebase project.
    This publishes [firestore.rules](firestore.rules) and [firestore.indexes.json](firestore.indexes.json) (see [firebase.json](firebase.json)). The rules let each user read and write only `users/{their uid}` and what is under it, and nothing else.
 6. Firebase AI Logic: open it in the console and choose the **Gemini Developer API**. The Gemini key stays inside Firebase, so it is not in the app or in `.env`.
 7. App Check: register the Android app with **Play Integrity** for builds from Google Play. A build installed from an APK (development, or the judges' build) cannot pass Play Integrity, so it uses the **debug provider**: add a debug token under App Check, Manage debug tokens, and put the same value in `APP_CHECK_DEBUG_TOKEN` in `.env`. Debug builds use the debug provider on their own; a release APK also needs `APP_CHECK_DEBUG=true`. Firebase AI Logic refuses calls without a valid App Check token.
-8. Build and run:
+8. Lumi's knowledge base (needs the Blaze plan; without it Lumi uses the library built into the app): enable the Vertex AI API (shown as Agent Platform API) in the Google Cloud console, then
+   ```bash
+   firebase functions:secrets:set KB_ADMIN_KEY   # the same value as KB_ADMIN_KEY in .env
+   firebase deploy --only functions,firestore
+   npm run kb:upload
+   ```
+   See [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md).
+9. Build and run:
    ```bash
    npx expo prebuild --platform android --no-clean
    npx expo run:android
@@ -119,21 +126,21 @@ Accounts, saved data, the daily plan and App Check all use one Firebase project.
 
 `plugins/withKotlinMetadataSkip.js` is applied at prebuild. Firebase's current Android libraries are built with Kotlin 2.4, which is newer than the Kotlin this Expo SDK compiles with, so the plugin skips Kotlin's metadata version check. Remove it once Expo moves to Kotlin 2.4 or newer.
 
-Data layout in Firestore: `users/{uid}` (the profile), and under it `daily_aggregates/{day}`, `plans/{day}`, `user_actions/{id}` and `break_sessions/{id}`. A guest is an anonymous user; adding an email links it to the same user (`linkWithCredential`, in `src/auth`), so the data stays. Delete account runs on the phone: it deletes the user's documents, then the user. There is no email confirmation step and no server function.
+Data layout in Firestore: `users/{uid}` (the profile), and under it `daily_aggregates/{day}`, `plans/{day}`, `user_actions/{id}` and `break_sessions/{id}`. A guest is an anonymous user; adding an email links it to the same user (`linkWithCredential`, in `src/auth`), so the data stays. Delete account runs on the phone: it deletes the user's documents, then the user. There is no email confirmation step. The only server code is the knowledge base (`functions/`: `kbSearch` and `kbUpsert`); its collections `kb_docs` and `kb_chunks` are closed to the app.
 
 ## Remote Config
 
-`src/firebase/remoteConfig.ts` reads optional parameters from the Firebase console at start, over the `.env` defaults: `nudges_enabled`, `nudge_max_per_day`, `nudge_cooldown_min`, `nudge_low_mood_min`, `nudge_rage_bait_min`, `nudge_doom_news_min`, `nudge_comparison_min`, `nudge_distress_videos`, `nudge_long_session_min`, `nudge_late_night_min`, `model_queue_max`, `model_frames`, `nano_preview` and `gemini_model`. A missing or invalid value keeps the default. The brainrot limit is not among them: the daily plan sets it per user.
+`src/firebase/remoteConfig.ts` reads optional parameters from the Firebase console at start, over the `.env` defaults: `nudges_enabled`, `nudge_max_per_day`, `nudge_cooldown_min`, `nudge_low_mood_min`, `nudge_rage_bait_min`, `nudge_doom_news_min`, `nudge_comparison_min`, `nudge_distress_videos`, `nudge_long_session_min`, `nudge_late_night_min`, `model_queue_max`, `model_frames`, `nano_preview`, `gemini_model`, `sort_every_videos`, `sort_max_per_day`, `sort_notice_min` and `kb_cloud` (Lumi's knowledge base on or off). A missing or invalid value keeps the default. The brainrot limit is not among them: the daily plan sets it per user.
 
 ## How Vera uses Firebase AI Logic
 
-Vera makes two kinds of AI calls. They are split on purpose, so that what someone watches never leaves the phone.
+Vera splits its AI calls on purpose, so that what someone watches, and how someone feels, never leaves the phone.
 
 | | Labelling videos | The daily plan |
 |---|---|---|
 | Model | Gemini Nano, on the phone | Cloud Gemini |
 | Mode | `ONLY_ON_DEVICE` | Gemini Developer API (`GoogleAIBackend`) |
-| Sees | One video's caption, on-screen text and one screenshot | Daily totals and allowlisted setup answers only |
+| Sees | One video's caption, on-screen text and up to four screenshots (one 2x2 grid) | Daily totals and allowlisted setup answers only |
 | Code | [NanoClassifier.kt](modules/accessibility-reader/android/src/main/java/expo/modules/accessibilityreader/NanoClassifier.kt) | [src/plan/ai/generatePlan.ts](src/plan/ai/generatePlan.ts) |
 
 **Videos, on the phone only.** Gemini Nano runs through Firebase AI Logic in `ONLY_ON_DEVICE` mode, with no cloud fallback. The code also checks that each answer's `inferenceSource` is `ON_DEVICE` and throws the answer away otherwise. Phones without Nano label videos with keyword rules instead. Two things to know:
@@ -144,6 +151,8 @@ Vera makes two kinds of AI calls. They are split on purpose, so that what someon
 
 **Lumi, the coaching agent.** An on-phone router decides where each message is answered. Crisis messages get a fixed, caring safety reply on the phone with one tap to the user's trusted contact, 112 (Europe) or a crisis line directory. Feelings are answered by Gemini Nano on the phone only. Coaching questions go to cloud Gemini with function calling over Vera's own data (usage, plan, streak, limits, breaks, a verified research library and a guide to the app); any change waits for the user's tap. Lumi only talks about Vera's domain and has no web access. See [docs/AGENT.md](docs/AGENT.md).
 
+**Lumi's knowledge base, Firestore vector search.** Science and how-Vera-works questions are answered only from Vera's knowledge base: verified studies (each with a doi.org link), app topics and the team's own guides. The `kbSearch` Cloud Function embeds the question with `gemini-embedding-001` (Vertex AI) and runs a Firestore vector search; only the question is sent. New articles are markdown files in `knowledge/articles`, uploaded with `npm run kb:upload`. If the search is off or unreachable, Lumi uses the same library built into the app. See [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md).
+
 **Why the split.** Video content is the most private thing Vera sees, so only the model on the phone ever handles it. The plan needs nothing but numbers, so a stronger cloud model is fine there. App Check ([src/firebase/init.ts](src/firebase/init.ts)) guards every Firebase AI Logic call from the app.
 
 ## Checks
@@ -151,6 +160,7 @@ Vera makes two kinds of AI calls. They are split on purpose, so that what someon
 ```bash
 npm run typecheck
 npm test
+cd functions && npm test && cd ..
 cd android && ./gradlew :accessibility-reader:testDebugUnitTest && cd ..
 ```
 
@@ -160,3 +170,5 @@ cd android && ./gradlew :accessibility-reader:testDebugUnitTest && cd ..
 - [docs/AGENT.md](docs/AGENT.md): how Lumi works
 - [docs/TESTING.md](docs/TESTING.md): on-phone test checklist
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app works
+- [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md): Lumi's knowledge base and how to add articles
+- [docs/RESEARCH.md](docs/RESEARCH.md): the verified studies the app cites

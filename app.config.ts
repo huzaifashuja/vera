@@ -7,7 +7,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * Reads .env directly. Expo CLI loads it for Metro, but the Gradle step that embeds this config
  * in the APK runs plain Node, which does not, so without this the build ships empty values.
  * Only the APP SETTINGS group of .env goes into `extra` (shipped in the app, readable by anyone
- * holding the APK). Secrets such as GEMINI_API_KEY and the private SmolVLM2 links are never
+ * holding the APK). Server secrets such as KB_ADMIN_KEY are never
  * read here: they are never shipped in the app.
  */
 function readDotEnv(): Record<string, string> {
