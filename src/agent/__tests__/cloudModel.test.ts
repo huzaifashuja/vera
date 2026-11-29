@@ -47,4 +47,29 @@ describe('cloud model adapter', () => {
       { role: 'model', parts: [{ text: 'here' }] },
     ]);
   });
+
+  const turn = (role: 'user' | 'lumi', text: string, route: Turn['route']): Turn => ({ id: text, role, text, ts: 1, route });
+  const planExchange = [
+    { role: 'user', parts: [{ text: 'my plan?' }] },
+    { role: 'model', parts: [{ text: 'here' }] },
+  ];
+
+  test('private turns do not use up the history window', () => {
+    const coach = [turn('user', 'my plan?', 'coach'), turn('lumi', 'here', 'coach')];
+    const quiet = Array.from({ length: 10 }, (_, i) => [turn('user', `sad ${i}`, 'private'), turn('lumi', `kind ${i}`, 'private')]).flat();
+    expect(cloudHistory([...coach, ...quiet], 12)).toEqual(planExchange);
+  });
+
+  test('the window keeps the latest cloud turns and starts with the user', () => {
+    const turns = ['a', 'b', 'c'].flatMap((x) => [turn('user', `q${x}`, 'coach'), turn('lumi', `r${x}`, 'coach')]);
+    expect(cloudHistory(turns, 3)).toEqual([
+      { role: 'user', parts: [{ text: 'qc' }] },
+      { role: 'model', parts: [{ text: 'rc' }] },
+    ]);
+  });
+
+  test('a private message is dropped even when another reply was saved in between', () => {
+    const turns = [turn('user', 'i feel sad', 'private'), turn('user', 'my plan?', 'coach'), turn('lumi', 'here', 'coach'), turn('lumi', 'kind', 'private')];
+    expect(cloudHistory(turns)).toEqual(planExchange);
+  });
 });

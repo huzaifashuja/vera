@@ -43,7 +43,7 @@ Order matters; the first match wins.
    skips it) and editable in Settings > Support, which also has "If you are in danger". Name and
    number stay on this phone only (SQLite kv, kept per account in `phone_memory` through a log
    out); never synced, never in any prompt, cloud or Nano (`redactContact` strips it from the
-   crisis thread before Nano sees it).
+   messages before Nano sees them).
 2. **private**: the user talks about how they feel, or about what they watched in detail. Answered
    by Gemini Nano on the phone only (`NanoPort`), or a written reply when Nano is missing or fails.
    Never the cloud. Listening first: reflect the feeling, say it makes sense, ask one open
@@ -60,6 +60,10 @@ Order matters; the first match wins.
 Rules are deterministic and unit tested; when Nano is available it may confirm a borderline
 private/coach decision, but rules can only be overridden toward more privacy, never less.
 
+**History.** Private and crisis replies from Nano get the last 4 messages (`NANO_HISTORY_TURNS`),
+with the trusted contact removed. Before a cloud call every private and crisis exchange is stripped
+(`cloudHistory`), and only then is the 12-turn window cut.
+
 ## Tools (src/agent/tools)
 
 Read (run at once): `get_today`, `get_usage` (range: today, week, two weeks; minutes, videos,
@@ -75,7 +79,7 @@ captions, OCR text or video titles.
 
 ## The loop (coach route)
 
-system prompt (persona, scope, safety, style) + snapshot + last 12 turns + the user message
+system prompt (persona, scope, safety, style) + snapshot + last 12 turns that are not private or crisis + the user message
 -> model -> function calls? run read tools (max 5 steps), turn write tools into one PendingAction
 and stop -> final text -> guardrails -> turn with cards, pending action and up to 3 suggestions.
 Confirm Yes runs the tool, then Lumi says what changed in one sentence (template, no model call).

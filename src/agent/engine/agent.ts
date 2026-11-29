@@ -20,9 +20,17 @@ import {
   type UserSnapshot,
   type Via,
 } from '../types';
-import { crisisFollowUp, crisisThread, inCrisisMode, redactContact } from './crisis';
+import { crisisFollowUp, inCrisisMode, redactContact } from './crisis';
 import { checkReply, checkSensitive, collectNumbers, numbersIn, trimWords, wordCount } from './guardrails';
-import { buildNanoClassifyPrompt, buildNanoCrisisPrompt, buildNanoPrompt, buildNanoSmalltalkPrompt, buildSystemPrompt, OUT_OF_SCOPE } from './prompt';
+import {
+  buildNanoClassifyPrompt,
+  buildNanoCrisisPrompt,
+  buildNanoPrompt,
+  buildNanoSmalltalkPrompt,
+  buildSystemPrompt,
+  NANO_HISTORY_TURNS,
+  OUT_OF_SCOPE,
+} from './prompt';
 import { confirmPrivacy, isBorderline, isIdentityQuestion, normalize, route as routeMessage } from './router';
 import * as T from './templates';
 
@@ -123,22 +131,26 @@ export function emptySnapshot(now: Date): UserSnapshot {
   };
 }
 
+const staysOnPhone = (t: Turn) => t.route === 'private' || t.route === 'crisis';
+
 /**
  * The recent turns the cloud may see: private and crisis exchanges are left out entirely, so a
- * feeling shared with Nano never reaches the cloud later. Consecutive turns of one role merge, and
- * the list starts with the user.
+ * feeling shared with Nano never reaches the cloud later. They are stripped before the window of
+ * [limit] turns is cut, so a long private stretch does not push the coach conversation out of it.
+ * Consecutive turns of one role merge, and the list starts with the user.
  */
-export function cloudHistory(turns: Turn[]): ModelContent[] {
+export function cloudHistory(turns: Turn[], limit: number = AGENT_LIMITS.HISTORY_TURNS): ModelContent[] {
   const kept: Turn[] = [];
   for (const t of turns) {
-    if (t.role === 'lumi' && (t.route === 'private' || t.route === 'crisis')) {
-      while (kept.length && kept[kept.length - 1].role === 'user') kept.pop();
+    if (staysOnPhone(t)) {
+      // For user turns saved without a route: the messages this reply answered go too.
+      if (t.role === 'lumi') while (kept.length && kept[kept.length - 1].role === 'user') kept.pop();
       continue;
     }
     if (t.text.trim()) kept.push(t);
   }
   const out: ModelContent[] = [];
-  for (const t of kept) {
+  for (const t of kept.slice(-limit)) {
     const role = t.role === 'user' ? 'user' : 'model';
     const last = out[out.length - 1];
     if (last && last.role === role) last.parts.push({ text: t.text });
@@ -276,6 +288,8 @@ export class LumiAgent implements LumiAgentApi {
     }
 
     const reply = await this.reply(raw, history, entry);
+    // The user's message carries its reply's route, so cloudHistory can strip it on its own.
+    user.route = reply.route;
     await this.save([user, reply]);
     if (reply.pending) await this.expireOlderPending(history);
     return { turns: [user, reply] };
@@ -409,14 +423,21 @@ export class LumiAgent implements LumiAgentApi {
     return heard >= 2 ? 'offer' : 'listen';
   }
 
+  /**
+   * The last messages of the conversation, for Nano only. The trusted contact never goes into a
+   * prompt, not even Nano's (an earlier crisis reply may name them).
+   */
+  private nanoRecent(history: Turn[], info: SupportInfo): Turn[] {
+    return history.slice(-NANO_HISTORY_TURNS).map((t) => ({ ...t, text: redactContact(t.text, info) }));
+  }
+
   private async privateReply(raw: string, history: Turn[]): Promise<Turn> {
     const stage = this.privateStage(raw, history);
     if (await this.nanoReady()) {
       try {
-        const out = await withTimeout(
-          this.deps.nano.generate(buildNanoPrompt(raw, history.slice(-2), stage), { maxTokens: 160 }),
-          this.deps.nanoTimeoutMs ?? NANO_TIMEOUT_MS,
-        );
+        const info = await this.supportInfo();
+        const prompt = buildNanoPrompt(redactContact(raw, info), this.nanoRecent(history, info), stage);
+        const out = await withTimeout(this.deps.nano.generate(prompt, { maxTokens: 160 }), this.deps.nanoTimeoutMs ?? NANO_TIMEOUT_MS);
         const g = checkReply(out, numbersIn(raw), []);
         const s = g.ok ? checkSensitive(g.text, 'private') : g;
         if (g.ok && s.ok) {
@@ -449,11 +470,7 @@ export class LumiAgent implements LumiAgentApi {
     const fallback = T.crisisListenReply(info, this.rand());
     if (await this.nanoReady()) {
       try {
-        // The trusted contact never goes into a prompt, not even Nano's.
-        const recent = crisisThread(history)
-          .slice(-4)
-          .map((t) => ({ ...t, text: redactContact(t.text, info) }));
-        const prompt = buildNanoCrisisPrompt(redactContact(raw.slice(0, AGENT_LIMITS.MAX_INPUT_CHARS), info), recent);
+        const prompt = buildNanoCrisisPrompt(redactContact(raw.slice(0, AGENT_LIMITS.MAX_INPUT_CHARS), info), this.nanoRecent(history, info));
         const out = await withTimeout(this.deps.nano.generate(prompt, { maxTokens: 120 }), this.deps.nanoTimeoutMs ?? NANO_TIMEOUT_MS);
         const g = checkReply(out, numbersIn(raw), []);
         const s = g.ok ? checkSensitive(g.text, 'crisis') : g;
@@ -495,7 +512,7 @@ export class LumiAgent implements LumiAgentApi {
       // The snapshot's copy is enough.
     }
     const system = buildSystemPrompt({ snapshot: { ...snapshot, memory: facts }, memory: facts, entry, tools });
-    const contents: ModelContent[] = [...cloudHistory(history.slice(-AGENT_LIMITS.HISTORY_TURNS)), { role: 'user', parts: [{ text: raw }] }];
+    const contents: ModelContent[] = [...cloudHistory(history), { role: 'user', parts: [{ text: raw }] }];
 
     const trace: ToolTrace[] = [];
     const cards: ToolCard[] = [];

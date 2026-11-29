@@ -75,10 +75,13 @@ export function buildSystemPrompt(args: { snapshot: UserSnapshot; memory: readon
     .join('\n\n');
 }
 
-function recentLines(recent: Turn[], max = 2): string[] {
+/** Past messages in a private or crisis prompt for Nano. */
+export const NANO_HISTORY_TURNS = 4;
+
+function recentLines(recent: Turn[]): string[] {
   return recent
     .filter((t) => t.text.trim())
-    .slice(-max)
+    .slice(-NANO_HISTORY_TURNS)
     .map((t) => `${t.role === 'user' ? 'User' : 'Lumi'}: ${t.text.slice(0, 300)}`);
 }
 
@@ -113,7 +116,7 @@ export function buildNanoPrompt(message: string, recent: Turn[], stage: 'listen'
  * agent removes it first (redactContact).
  */
 export function buildNanoCrisisPrompt(message: string, recent: Turn[]): string {
-  const lines = recentLines(recent, 4);
+  const lines = recentLines(recent);
   return [
     'You are Lumi, a calm and caring companion. The user told you earlier that they are in a very dark place, and may be thinking about ending their life or hurting themselves.',
     'Reply in at most 45 words, plain warm English. Listen and stay with them: reflect what they said, tell them they matter, and ask at most one gentle open question.',

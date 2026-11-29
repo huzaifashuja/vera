@@ -21,19 +21,6 @@ export function inCrisisMode(history: Turn[], now: number): boolean {
   return false;
 }
 
-/** The crisis turns of the current crisis conversation (from its first support card on). */
-export function crisisThread(history: Turn[]): Turn[] {
-  let start = -1;
-  for (let i = history.length - 1; i >= 0; i -= 1) {
-    const t = history[i];
-    if (t.role === 'lumi' && t.route !== 'crisis') break;
-    if (t.role === 'lumi' && hasSupportCard(t)) start = i;
-  }
-  if (start < 0) return [];
-  // The user message that started it comes just before Lumi's first crisis reply.
-  return history.slice(Math.max(0, start - 1));
-}
-
 export type CrisisFollowUp = 'unsafe' | 'safe' | 'contact' | 'talk';
 
 const UNSAFE = /\bnot safe\b|\bunsafe\b|\b(don'?t|do not|dont) feel safe\b|\b(i'?m|i am|im) in danger\b|^(no|nope|not really)[.!]*$/;

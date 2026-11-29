@@ -34,8 +34,9 @@ export type Turn = {
   role: 'user' | 'lumi';
   text: string;
   ts: number;
-  /** Lumi turns only. */
+  /** On a user turn: the route of the reply to it. */
   route?: Route;
+  /** Lumi turns only. */
   via?: Via;
   /** Rich result to render under the bubble (a chart, the plan, a break to start). */
   cards?: ToolCard[];

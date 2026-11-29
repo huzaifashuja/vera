@@ -1,4 +1,4 @@
-import { CRISIS_MODE_MS, crisisFollowUp, crisisThread, inCrisisMode, redactContact } from '../engine/crisis';
+import { CRISIS_MODE_MS, crisisFollowUp, inCrisisMode, redactContact } from '../engine/crisis';
 import { checkSensitive } from '../engine/guardrails';
 import * as T from '../engine/templates';
 import type { SupportInfo, Turn } from '../types';
@@ -30,11 +30,6 @@ describe('crisis mode', () => {
     expect(inCrisisMode([], 2)).toBe(false);
     const h = [lumi('crisis', 0, true), lumi('crisis', 10), lumi('crisis', CRISIS_MODE_MS, true)];
     expect(inCrisisMode(h, CRISIS_MODE_MS + 5)).toBe(true);
-  });
-
-  test('the thread starts at the message before the first card', () => {
-    const h = [user('how much', 1), lumi('coach', 2), user('kms', 3), lumi('crisis', 4, true), user('ok', 5), lumi('crisis', 6)];
-    expect(crisisThread(h).map((t) => t.id)).toEqual(['u3', 'l4', 'u5', 'l6']);
   });
 });
 
