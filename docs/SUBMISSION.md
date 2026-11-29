@@ -58,7 +58,7 @@ Vera started as a capture prototype before the contest (an accessibility service
 
 ## Testing instructions for judges
 
-1. Install the APK from the GitHub Release on an Android phone (Android 8 or newer). On a Pixel 10 or Galaxy S25 family phone with the AICore developer preview on, the on-device parts use Gemini Nano; on other phones those parts fall back to rules and written replies (never to the cloud), and everything else works.
+1. Install the APK from the [GitHub Release](https://github.com/huzaifashuja/vera/releases/latest) on an Android phone (Android 8 or newer). On a Pixel 10 or Galaxy S25 family phone with the AICore developer preview on, the on-device parts use Gemini Nano; on other phones those parts fall back to rules and written replies (never to the cloud), and everything else works.
 2. Open Vera and tap **Continue as a guest** (no login needed). Pick goals and answer the short setup.
 3. Allow the accessibility service and usage access when asked, then scroll Instagram Reels, YouTube Shorts or TikTok for a minute.
 4. Back in Vera: see Today, Feed and Insights; tap Lumi's card and ask "How did I do this week?", "Make today easier" or "Is brainrot real?" (answered from the verified studies, with doi.org links).

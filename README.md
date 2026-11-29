@@ -6,7 +6,7 @@ An Android app built with React Native, Expo SDK 58 and a Kotlin accessibility m
 
 ## Try it (judges and testers)
 
-1. Install the APK from the GitHub Release on an Android 8+ phone. With Gemini Nano (Pixel 10 or Galaxy S25 family, AICore developer preview on) the on-device parts use Nano; elsewhere they fall back to rules and written replies, never to the cloud.
+1. Install the APK from the [GitHub Release](https://github.com/huzaifashuja/vera/releases/latest) on an Android 8+ phone. With Gemini Nano (Pixel 10 or Galaxy S25 family, AICore developer preview on) the on-device parts use Nano; elsewhere they fall back to rules and written replies, never to the cloud.
 2. Open Vera and tap **Continue as a guest**. No login is needed.
 3. Allow the accessibility service and usage access, scroll Instagram Reels, YouTube Shorts or TikTok for a minute, then come back to Vera and talk to Lumi.
 
