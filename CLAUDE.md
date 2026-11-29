@@ -1,7 +1,7 @@
 # Vera (resume-poc, formerly Sukoon)
 
 ## What this is
-Hackathon app for sustaining healthy behaviours. It grew out of a POC that checked whether an Android AccessibilityService can read captions and titles from TikTok, Instagram and YouTube, with screenshot OCR as backup. Full plan: `C:\Users\PC\.claude\plans\pasted-content-id-f4cd-deep-oud-hashed-hamming.md`.
+Hackathon app for sustaining healthy behaviours. It grew out of a POC that checked whether an Android AccessibilityService can read captions and titles from TikTok, Instagram and YouTube, with screenshot OCR as backup.
 
 ## Capture pipeline (native, `modules/accessibility-reader`)
 1. The service only receives events from the target apps (a `packageNames` filter in `accessibility_service_config.xml` and `onServiceConnected`), so banking and other apps never reach it. Leaving a target app is noticed by `FrontCheck`: while a session runs, the service checks the window in front about once a second and ends the session after 2 s elsewhere.
@@ -55,7 +55,7 @@ Tone (`Tones.kt`): brainrot, low_mood, distress, rage_bait, doom_news, compariso
 - Layout: white cards on linen (`ui/Card`, `ui/Widgets`: StatTile, TileGrid, ListGroup, ListItem, Chip), with a dark hero card per screen (`NightCard`: soft forest and coral light plus fine hill lines from `Aurora`) and a staggered `Reveal` on load. Never nest a card in a card.
 - Type: Fraunces for display (200 for hero numerals, 300 for titles, 700 for headings), Figtree for body.
 - react-native-svg percentage sizes render wrong here, so give SVG layers measured sizes.
-- Rules kept from Hallmark (`.claude/skills/hallmark`):
+- Rules kept from the Hallmark design skill:
   - no tracked uppercase labels;
   - no text joined with middle dots, no em dashes, no emoji icons;
   - 48dp tap targets;

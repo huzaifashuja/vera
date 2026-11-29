@@ -172,3 +172,7 @@ cd android && ./gradlew :accessibility-reader:testDebugUnitTest && cd ..
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app works
 - [docs/KNOWLEDGE.md](docs/KNOWLEDGE.md): Lumi's knowledge base and how to add articles
 - [docs/RESEARCH.md](docs/RESEARCH.md): the verified studies the app cites
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). The Quran verse text comes from the Tanzil Project (tanzil.net, credited in the app) and the English translation by Marmaduke Pickthall (1930, public domain).
