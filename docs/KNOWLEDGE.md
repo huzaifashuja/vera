@@ -48,6 +48,10 @@ in Secret Manager. Never commit it.
 ```
 firebase use <project-id>
 firebase functions:secrets:set KB_ADMIN_KEY     # paste the value from .env
+# For a non-interactive deploy, first create functions/.env (not committed) with:
+#   EMBED_MODEL=gemini-embedding-001
+#   EMBED_LOCATION=europe-west1
+#   KB_MAX_DISTANCE=0.45
 firebase deploy --only functions,firestore:indexes,firestore:rules
 npm run kb:upload
 ```

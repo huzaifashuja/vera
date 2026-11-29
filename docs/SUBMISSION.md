@@ -56,6 +56,13 @@ Vera started as a capture prototype before the contest (an accessibility service
 - Built **Lumi's knowledge base** on Firebase: Cloud Functions, Vertex AI embeddings and Firestore vector search over verified studies and app guides, with an upload pipeline for new articles.
 - Added breaks games, lying-down check-ins, streak freezes and repair, guest mode, account restore, a verified research library with DOI links, the Vera rebrand and the Lumi mascot.
 
+## Pre-existing work and third-party material
+
+- **Our own earlier code:** the capture prototype listed above (accessibility capture, rules labeller, early planner) was written by our team before 11 Nov 2026. The SmolVLM2 experiment and the Supabase backend were removed and are not part of this build.
+- **Open-source libraries:** React Native, Expo, React Native Firebase, ML Kit text recognition and the other packages in `package.json`, each under its own licence.
+- **Content:** Quran verses in Arabic from Tanzil (copied verbatim and credited with a link, as its licence asks), English by Pickthall (1930, public domain). Fonts Fraunces and Figtree (SIL Open Font License). Studies are cited by DOI and never copied.
+- **Tools:** we used AI coding assistants while building.
+
 ## Testing instructions for judges
 
 1. Install the APK from the [GitHub Release](https://github.com/huzaifashuja/vera/releases/latest) on an Android phone (Android 8 or newer). On a Pixel 10 or Galaxy S25 family phone with the AICore developer preview on, the on-device parts use Gemini Nano; on other phones those parts fall back to rules and written replies (never to the cloud), and everything else works.
